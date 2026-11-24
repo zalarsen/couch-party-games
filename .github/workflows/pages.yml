@@ -1,4 +1,4 @@
-name: Deploy games
+name: Redirect legacy GitHub Pages links
 
 on:
   push:
@@ -27,10 +27,31 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/configure-pages@v5
-      - name: Build games
-        env:
-          CONTROLLER_RELAY_ORIGIN: ${{ vars.CONTROLLER_RELAY_ORIGIN }}
-        run: python3 build-site.py dist --relay "$CONTROLLER_RELAY_ORIGIN"
+      - name: Build redirect pages
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          import runpy
+          from urllib.parse import quote
+
+          games = runpy.run_path('build-site.py')['PAGES']
+          for route in ('', *games, 'phone'):
+              path = f'{quote(route)}/' if route else ''
+              target = f'https://zacharylarsen.dev/couch-party-games/{path}'
+              destination = Path('dist') / route
+              destination.mkdir(parents=True, exist_ok=True)
+              (destination / 'index.html').write_text(
+                  '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">\n'
+                  '<title>Couch Party Games moved</title>\n'
+                  '<meta name="robots" content="noindex">\n'
+                  f'<link rel="canonical" href="{target}">\n'
+                  f'<script>location.replace({json.dumps(target)} + location.search + location.hash);</script>\n'
+                  f'<noscript><meta http-equiv="refresh" content="0;url={target}"></noscript>\n'
+                  f'</head><body><a href="{target}">Open Couch Party Games</a></body></html>\n',
+                  encoding='utf-8',
+              )
+          PY
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist

@@ -6,9 +6,11 @@ On macOS, open `Play.command` with Python 3 installed. Blitz Hoops uses Wi-Fi ph
 
 ## Hosting
 
-Enable GitHub Actions as the GitHub Pages publishing source. The workflow builds the games from an explicit list of browser assets. For a local static build, run `python3 build-site.py dist` with a fresh output directory.
+Play at [zacharylarsen.dev/couch-party-games](https://zacharylarsen.dev/couch-party-games/). The `zalarsen/zacharylarsen-dev` portfolio deployment builds the browser assets from this repository's `main` branch and publishes them to Bunny Storage. After updating the games, run **Deploy to Bunny CDN** in the portfolio repository to publish the latest version. GitHub Pages serves redirects for existing links.
 
-To enable phone controllers on the hosted games, set the repository Actions variable `CONTROLLER_RELAY_ORIGIN` to the public HTTPS origin of a running Joinstick relay and rerun the workflow. The generated phone page uses the same domain and path prefix as the games. The relay runs separately and needs WebSocket support. The relay address is public.
+For a local static build, run `python3 build-site.py dist` with a fresh output directory. Pass `--relay https://your-relay.example` to include the phone controller page.
+
+To change the relay for the hosted games, set the `CONTROLLER_RELAY_ORIGIN` Actions variable in the portfolio repository and rerun its deployment. The generated phone page uses the same domain and path prefix as the games. The relay runs separately and needs WebSocket support. The relay address is public.
 
 For a Node hosting service, use `phone-controllers` as the root directory, `npm ci` as the build command, and `npm start` as the start command. The relay respects the service's `PORT` setting.
 
