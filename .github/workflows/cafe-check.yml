@@ -1,0 +1,25 @@
+name: Verify cafe controls and progression
+on:
+  push:
+    branches: [cafe-controls-check]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test 'Oscar Cafe/tests/simulation.test.cjs'
+      - run: npm ci --prefix phone-controllers
+      - run: npm install --no-save playwright pngjs && npx playwright install --with-deps chromium
+      - name: Exercise paired phones and new drinks
+        run: |
+          node phone-controllers/server.js --port 3131 > /tmp/cafe-relay.log 2>&1 &
+          python3 -c 'from pathlib import Path; from runpy import run_path; run_path("build-site.py")["build"](Path("/tmp/cafe-site"),"http://127.0.0.1:3131")'
+          python3 -m http.server 8128 --bind 127.0.0.1 --directory /tmp/cafe-site > /tmp/cafe-site.log 2>&1 &
+          node cafe-browser-check.mjs
+      - if: failure()
+        run: cat /tmp/cafe-relay.log /tmp/cafe-site.log
