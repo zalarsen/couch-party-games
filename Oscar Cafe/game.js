@@ -200,7 +200,7 @@ function paintNotice() {
     const title = resume ? 'Resume campaign' : day ? 'Continue campaign' : 'Start campaign';
     const ready = localMode() === 'phones';
     row.append(actionButton(ready ? title : title + ' on this screen', () => start(localMode()), true),
-      actionButton('Learn the café', () => start(localMode(), true)));
+      actionButton(relay && !ready ? 'Learn on this screen' : 'Learn the café', () => start(localMode(), true)));
   } else if (isPaused()) {
     text.append(element('strong', waiting ? 'Waiting for a player' : 'Shift paused'),
       element('p', waiting ? 'Reconnect a phone to continue, or switch both controls to this screen.'
@@ -451,8 +451,10 @@ function step() {
   const now = performance.now();
   const elapsed = Math.min(.25, (now - lastTime) / 1000);
   lastTime = now;
+  // The relay still publishes the spectator state while both controls share the screen.
+  const pads = relay?.sample() ?? [];
   if (mode !== 'practice') {
-    connected = new Set(relay?.sample().map(pad => pad.index) ?? []);
+    connected = new Set(pads.map(pad => pad.index));
     for (const id of connected) {
       if (seats.includes(id)) continue;
       const vacant = seats.findIndex(seat => seat === null || !connected.has(seat));
