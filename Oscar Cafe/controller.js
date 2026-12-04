@@ -6,31 +6,132 @@ const make = (tag, text, className) => {
 };
 
 export function createCafeController(root, send) {
+  const title = make('h2');
+  title.tabIndex = -1;
+  const colors = window.couchProfiles.colors;
+  const coatLabel = make('label', 'Cat color', 'cafe-coat');
+  const swatch = make('span');
+  swatch.setAttribute('aria-hidden', 'true');
+  const coat = make('select');
+  const automatic = new Option('Automatic', '');
+  coat.add(automatic);
+  for (const [id, [label]] of Object.entries(colors)) coat.add(new Option(label, id));
+  coat.onchange = () => send({action: 'coat', value: coat.value});
+  coatLabel.append(swatch, coat);
+
+  const movement = make('div', '', 'cafe-movement');
+  const stick = make('button', '', 'cafe-stick');
+  stick.type = 'button';
+  stick.setAttribute('aria-label', 'Move your cat. Drag or use the arrow keys.');
+  const thumb = make('span');
+  stick.append(thumb);
+  const stationControls = make('div', '', 'cafe-station-controls');
+  const locationStatus = make('p', '', 'cafe-location-status');
+  const interact = make('button', 'Interact', 'cafe-button primary');
+  interact.type = 'button';
+  interact.onclick = () => {
+    stop();
+    send({action: 'interact'});
+  };
+  stationControls.append(locationStatus, interact);
+  movement.append(stick, stationControls);
+  const content = make('div');
+  root.append(title, coatLabel, movement, content);
+
+  let pointer = null;
+  let axes = [0, 0];
+  let pulse;
+  const keys = new Set();
+  const arrows = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]};
+  const sendAxes = () => send({action: 'move', value: axes});
+  function steer(x, y) {
+    const scale = Math.max(1, Math.hypot(x, y));
+    axes = [x / scale, y / scale];
+    thumb.style.transform = 'translate(' + axes[0] * 31 + 'px,' + axes[1] * 31 + 'px)';
+    if (!pulse) {
+      sendAxes();
+      pulse = setInterval(sendAxes, 50);
+    }
+  }
+  function stop() {
+    const previous = pointer;
+    pointer = null;
+    if (previous !== null && stick.hasPointerCapture(previous)) stick.releasePointerCapture(previous);
+    keys.clear();
+    if (!pulse) return;
+    clearInterval(pulse);
+    pulse = undefined;
+    axes = [0, 0];
+    thumb.style.transform = '';
+    sendAxes();
+  }
+  function drag(event) {
+    const {left, top, width, height} = stick.getBoundingClientRect();
+    steer((event.clientX - left - width / 2) / 34, (event.clientY - top - height / 2) / 34);
+  }
+  stick.onpointerdown = event => {
+    if (pointer !== null || event.button !== 0) return;
+    event.preventDefault();
+    stop();
+    pointer = event.pointerId;
+    stick.setPointerCapture(pointer);
+    drag(event);
+  };
+  stick.onpointermove = event => {
+    if (event.pointerId === pointer) drag(event);
+  };
+  stick.onpointerup = stick.onpointercancel = stick.onlostpointercapture = event => {
+    if (event.pointerId === pointer) stop();
+  };
+  function keyboard(event, pressed) {
+    if (!Object.hasOwn(arrows, event.key) || pointer !== null) return;
+    event.preventDefault();
+    if (pressed) keys.add(event.key);
+    else keys.delete(event.key);
+    if (!keys.size) return stop();
+    const [x, y] = [...keys].reduce(([x, y], key) => [x + arrows[key][0], y + arrows[key][1]], [0, 0]);
+    steer(x, y);
+  }
+  stick.onkeydown = event => keyboard(event, true);
+  stick.onkeyup = event => keyboard(event, false);
+  stick.onblur = () => { if (keys.size) stop(); };
+  window.addEventListener('blur', stop);
+  window.addEventListener('pagehide', stop);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+
   let signature, cancel = () => {}, memoryKey, revealed = false, pendingChoice;
   const update = info => {
-    const next = JSON.stringify(info);
+    const {color, ...state} = info ?? {};
+    coatLabel.hidden = !color || !['lobby', 'active', 'shop'].includes(state.phase);
+    if (color) {
+      automatic.textContent = 'Automatic · ' + colors[color.automatic][0];
+      coat.value = color.choice;
+      swatch.style.backgroundColor = colors[color.choice || color.automatic][1];
+    }
+    movement.hidden = state.phase !== 'active';
+    if (movement.hidden) stop();
+    const next = JSON.stringify(state);
     if (next === signature) return;
     signature = next;
     cancel();
     cancel = () => {};
-    const focused = pendingChoice || (root.contains(document.activeElement) && document.activeElement.dataset.choice);
+    const focused = pendingChoice || (content.contains(document.activeElement) && document.activeElement.dataset.choice);
     pendingChoice = undefined;
-    root.replaceChildren();
+    content.replaceChildren();
+    title.textContent = info?.name || 'Oscar’s Cat Cafe';
     if (!info) {
-      root.append(make('p', 'Waiting for the café…'));
+      content.append(make('p', 'Waiting for the café…'));
       return;
     }
-    const {phase, name, held, orders, cats, day, shop, cash, station, destination, stationNames,
-      handoff, dishes, training} = info;
-    const heading = make('h2', name || 'Oscar’s Cat Cafe');
-    heading.tabIndex = -1;
-    root.append(heading);
+    const {phase, held, orders, cats, day, shop, cash, station, destination, nearby,
+      stationNames, handoff, dishes, training} = state;
     const button = (group, label, action, target, value, disabled = false) => {
       const el = make('button', label, 'cafe-button');
       el.type = 'button';
       el.disabled = disabled;
-      el.dataset.choice = [action, target, value?.choice ?? value ?? ''].join('/');
+      el.dataset.choice = [action, target, JSON.stringify(value?.choice ?? value ?? '')].join('/');
       el.onclick = () => {
+        if (action === 'travel') stop();
         if (action === 'ingredient') {
           pendingChoice = el.dataset.choice;
           group.querySelectorAll('button').forEach(option => { option.disabled = true; });
@@ -41,42 +142,51 @@ export function createCafeController(root, send) {
       return el;
     };
     const group = title => {
-      root.append(make('h3', title));
+      content.append(make('h3', title));
       const row = make('div', '', 'cafe-actions');
-      root.append(row);
+      content.append(row);
       return row;
     };
     if (phase === 'lobby' || phase === 'spectator' || phase === 'paused' || phase === 'final' || phase === 'trained') {
-      root.append(make('p', info.note));
+      content.append(make('p', info.note));
     }
     if (phase === 'shop') {
-      root.append(make('p', 'Shared funds · $' + cash));
+      content.append(make('p', 'Shared funds · $' + cash));
       const choices = group('Café upgrades');
       for (const item of shop) {
         const itemGroup = make('div', '', 'cafe-upgrade');
-        button(itemGroup, item.name + (item.owned ? ' · Installed' : ' · $' + item.cost),
-          'buy', day, item.id, item.owned || cash < item.cost);
-        itemGroup.append(make('small', item.description));
+        const details = make('div', '', 'upgrade-details');
+        const maxed = item.level === item.max;
+        details.append(make('strong', item.name + ' · ' + item.level + '/' + item.max));
+        if (item.current) details.append(make('small', 'Current · ' + item.current));
+        if (item.next) details.append(make('small', 'Next · ' + item.next));
+        itemGroup.append(details);
+        if (!maxed) button(itemGroup, item.unlocked ? 'Upgrade · $' + item.cost : 'After shift ' + (item.level + 1),
+          'buy', day, {id: item.id, level: item.level + 1}, !item.unlocked || cash < item.cost);
+        else itemGroup.append(make('small', 'Max level'));
         choices.append(itemGroup);
       }
-      button(root, 'Open next shift', 'next', day);
+      button(content, 'Open next shift', 'next', day);
     }
     if (phase === 'active') {
       const workStation = held?.status === 'ready' ? 'service' : held?.prep;
-      const where = station ? 'At ' + stationNames[station] : 'Walking to ' + stationNames[destination] + '…';
-      const locations = group('Choose a station');
+      const where = station ? 'At ' + stationNames[station] : nearby ? 'Near ' + stationNames[nearby]
+        : destination ? 'Walking to ' + stationNames[destination] + '…' : 'Walk up to a station.';
+      locationStatus.textContent = where;
+      interact.disabled = !nearby;
+      interact.textContent = nearby ? 'Use ' + stationNames[nearby] : 'Interact';
+      const locations = group('Station shortcuts');
       locations.classList.add('cafe-locations');
       for (const [id, title] of Object.entries(stationNames)) {
         const move = button(locations, title, 'travel', id, undefined, id === destination);
         move.classList.toggle('next-stop', id === workStation && id !== destination);
       }
-      root.append(make('p', where, 'cafe-location-status'));
       if (handoff && (held.status === 'ready' || held.prep !== station)) {
-        button(root, 'Hand off to teammate', 'handoff', held.id);
+        button(content, 'Hand off to teammate', 'handoff', held.id);
       }
       if (held && station !== workStation) {
-        root.append(make('p', held.icon + ' ' + held.recipe + ' · Head to ' + stationNames[workStation] + '.'));
-        if (held.status === 'prep') button(root, 'Return ticket', 'release', held.id);
+        content.append(make('p', held.icon + ' ' + held.recipe + ' · Head to ' + stationNames[workStation] + '.'));
+        if (held.status === 'prep') button(content, 'Return ticket', 'release', held.id);
       }
     }
     if (phase === 'active' && !held && station === 'tickets') {
@@ -109,7 +219,7 @@ export function createCafeController(root, send) {
       else button(table, 'Clear one table · ' + dishes + ' waiting', 'clear').classList.add('primary');
     }
     if (phase === 'active' && !held && station && !['tickets', 'fosters', 'dining'].includes(station)) {
-      root.append(make('p', 'Head to Tickets for an order or Foster room to care for the cats.'));
+      content.append(make('p', 'Head to Tickets for an order or Foster room to care for the cats.'));
     }
     if (phase === 'active' && held && station === (held.status === 'ready' ? 'service' : held.prep)) {
       const {id, kind, icon, recipe, status, pattern, step, attempt, errors, ingredients} = held;
@@ -148,6 +258,71 @@ export function createCafeController(root, send) {
           pour.textContent = 'Stop pour';
           frame = requestAnimationFrame(animate);
         };
+      } else if (kind === 'whisk') {
+        const direction = step % 2 ? 1 : -1;
+        const guide = make('p', (held.lastMiss ? 'Rhythm broke. ' : '') +
+          'Swipe left and right in a steady rhythm, or tap the arrows.');
+        const progress = make('p', step + ' / ' + held.strokes + ' strokes · ' + (direction === -1 ? 'Left next' : 'Right next'),
+          'recipe-progress');
+        progress.setAttribute('aria-live', 'polite');
+        const bowl = make('div', direction === -1 ? '←' : '→', 'cafe-whisk');
+        bowl.setAttribute('aria-hidden', 'true');
+        const choices = make('div', '', 'cafe-actions');
+        let sent = false;
+        const submit = stroke => {
+          if (sent) return;
+          sent = true;
+          send({action: 'whisk', target: id, value: {direction: stroke, attempt}});
+          // A very early or late relay message may be ignored. Let the player try again.
+          setTimeout(() => { sent = false; }, 160);
+        };
+        for (const [stroke, label] of [[-1, '← Left'], [1, 'Right →']]) {
+          const control = make('button', label, 'cafe-button' + (direction === stroke ? ' primary' : ''));
+          control.type = 'button';
+          control.dataset.choice = 'whisk/' + stroke;
+          control.onclick = () => { pendingChoice = control.dataset.choice; submit(stroke); };
+          choices.append(control);
+        }
+        let swipe;
+        bowl.onpointerdown = event => {
+          if (swipe || event.button !== 0) return;
+          swipe = {id: event.pointerId, x: event.clientX};
+          bowl.setPointerCapture(event.pointerId);
+        };
+        bowl.onpointerup = event => {
+          if (swipe?.id !== event.pointerId) return;
+          const distance = event.clientX - swipe.x;
+          swipe = undefined;
+          if (Math.abs(distance) >= 28) submit(Math.sign(distance));
+        };
+        bowl.onpointercancel = bowl.onlostpointercapture = () => { swipe = undefined; };
+        area.append(guide, bowl, choices, progress);
+      } else if (kind === 'measure') {
+        const target = pattern[step];
+        const tolerance = held.tolerance[step];
+        const ingredient = ingredients[step];
+        const prompt = make('p', ingredient + ' · Target ' + target + ' mL (±' + tolerance + ' mL)', 'cafe-recipe');
+        const label = make('label', 'Measured amount', 'cafe-measure');
+        const slider = make('input');
+        slider.type = 'range';
+        slider.min = 0;
+        slider.max = 100;
+        slider.value = 0;
+        const readout = make('span', '0 mL');
+        slider.oninput = () => { readout.textContent = slider.value + ' mL'; };
+        label.append(slider, readout);
+        const confirm = make('button', 'Add ' + ingredient.toLowerCase(), 'cafe-button primary');
+        confirm.type = 'button';
+        confirm.dataset.choice = 'measure/add';
+        confirm.onclick = () => {
+          pendingChoice = confirm.dataset.choice;
+          confirm.disabled = true;
+          send({action: 'measure', target: id, value: {amount: slider.valueAsNumber, attempt}});
+        };
+        const progress = make('p', (step + 1) + ' / ' + ingredients.length +
+          (held.lastMiss ? ' · Outside the target range. Try again.' : ''), 'recipe-progress');
+        progress.setAttribute('aria-live', 'polite');
+        area.append(prompt, label, confirm, progress);
       } else {
         if (memoryKey !== id) {
           memoryKey = id;
@@ -191,8 +366,8 @@ export function createCafeController(root, send) {
       if (status === 'prep') button(area, 'Return ticket', 'release', id);
     }
     if (focused) {
-      const replacement = [...root.querySelectorAll('button')].find(el => el.dataset.choice === focused && !el.disabled);
-      (replacement || heading).focus({preventScroll: true});
+      const replacement = [...content.querySelectorAll('button')].find(el => el.dataset.choice === focused && !el.disabled);
+      (replacement || title).focus({preventScroll: true});
     }
   };
   return {update};

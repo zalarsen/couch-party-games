@@ -18,14 +18,14 @@ h1 em {color:#823b47;font-weight:inherit}
 .floor-station {position:absolute;z-index:2;transform:translate(-50%,-50%);padding:.15rem clamp(.25rem,1.2vw,.65rem);
   font-size:clamp(.64rem,1.8vw,1rem);font-weight:800;white-space:nowrap;border-radius:99px;background:#fff1d7;color:#733749;
   border:1px solid #bc6878;box-shadow:0 2px #a8586645}
+.floor-station.nearby {outline:2px solid #99512c;outline-offset:2px}
 .floor-station.occupied {background:#ffd47d;border-color:#99512c}
 .floor-worker {position:absolute;z-index:4;transform:translate(-50%,-81%);width:clamp(32px,7%,70px);
-  transition:left 100ms linear,top 100ms linear}
+  transition:left 50ms linear,top 50ms linear}
 .floor-worker::before {content:'';position:absolute;bottom:-2%;left:13%;width:74%;height:13%;border-radius:50%;
   background:#633f4c42;z-index:-1}
-.floor-worker img {display:block;width:100%;transform:scaleX(var(--face,1));transform-origin:center 93%}
-.worker-1 img {filter:hue-rotate(34deg) saturate(1.2)}
-.floor-worker.walking img {animation:walk .24s ease-in-out infinite alternate}
+.floor-worker svg {display:block;width:100%;color:var(--cat-fur,#ffd79d);transform:scaleX(var(--face,1));transform-origin:center 93%}
+.floor-worker.walking svg {animation:walk .24s ease-in-out infinite alternate}
 @keyframes walk {to {transform:translateY(-7%) rotate(5deg) scaleX(var(--face,1))}}
 .worker-number {position:absolute;z-index:1;left:50%;transform:translate(-50%,-22%);display:grid;place-items:center;
   width:1.2em;height:1.2em;border-radius:50%;background:#8f3a65;color:#fff;font-weight:900;font-size:clamp(.72rem,1.7vw,1.05rem)}
@@ -44,7 +44,7 @@ h1 em {color:#823b47;font-weight:inherit}
 .plum img {filter:hue-rotate(304deg) saturate(.72)}
 .cream img {filter:saturate(.42) brightness(1.06)}
 @media(prefers-reduced-motion:reduce) {
-  .floor-worker,.floor-worker.walking img,.floor-guest {transition:none;animation:none}
+  .floor-worker,.floor-worker.walking svg,.floor-guest {transition:none;animation:none}
 }
 .statusbar {margin:1rem 0 .7rem;display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem}
 .statusbar>div {display:grid;padding:.48rem .8rem;border:1px solid #df9f8c;border-radius:.75rem;background:#fffaf2}

@@ -20,7 +20,7 @@
   };
   const accents = {
     blitz: 'Helmet color', hoops: 'Jersey stripe', track: 'Running shoes',
-    bedrock: 'Mining helmet', ringout: 'Player outline', cafe: 'Cat badge',
+    bedrock: 'Mining helmet', ringout: 'Player outline', cafe: 'Cat coat',
   };
   const colors = {
     teal: ['Teal', '#65e7cb'], blue: ['Blue', '#7abaff'], violet: ['Violet', '#be99ff'],

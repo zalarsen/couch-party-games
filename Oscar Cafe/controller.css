@@ -57,3 +57,26 @@ body[data-game=cafe] .controller-footer {margin-top:auto;min-height:44px}
 .recipe-progress {color:#813c59;font-weight:800}
 body[data-game=cafe] .cafe-pad {box-shadow:0 6px 22px #af69591c}
 body[data-game=cafe] main {padding-top:max(1rem,env(safe-area-inset-top))}
+.cafe-pad [hidden] {display:none!important}
+.cafe-coat {display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;font-size:.86rem;margin-bottom:.65rem}
+.cafe-coat span {width:1rem;height:1rem;border:1px solid #9d6076;border-radius:50%}
+.cafe-coat select {min-height:44px;color:#602b41;background:#fff9ee;border:1px solid #b95f7b;
+  border-radius:.55rem;padding:.25rem;font:inherit;max-width:100%}
+.cafe-movement {display:flex;align-items:center;gap:1rem;margin:.6rem 0 1rem}
+.cafe-stick {display:grid;place-items:center;flex:0 0 112px;width:112px;height:112px;padding:0;
+  border:1px solid #ba7288;border-radius:50%;background:radial-gradient(circle,#ffe3d5 35%,#f4c3bb);
+  box-shadow:inset 0 3px 8px #9b4a6733;touch-action:none;cursor:grab;user-select:none}
+.cafe-stick:active {cursor:grabbing}
+.cafe-stick:focus-visible,.cafe-coat select:focus-visible {outline:3px solid #93436a;outline-offset:2px}
+.cafe-stick span {width:43px;height:43px;border-radius:50%;background:#8d4465;
+  border:2px solid #76344f;box-shadow:0 3px 4px #682e5244;pointer-events:none}
+.cafe-station-controls {min-width:0}
+.cafe-station-controls .cafe-button {box-shadow:none}
+.upgrade-details {flex:1 1 10rem;display:grid;gap:.1rem}
+.upgrade-details small {padding:0}
+.cafe-whisk {display:grid;place-items:center;min-height:76px;margin:.45rem 0 .65rem;touch-action:none;
+  user-select:none;border:5px solid #ffe5bb;border-radius:1rem;background:#bfd3a0;color:#314a34;
+  font-size:2rem;font-weight:900;cursor:ew-resize}
+.cafe-measure {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 .65rem;align-items:center;margin:.3rem 0 .5rem}
+.cafe-measure input {grid-row:2;min-width:0;min-height:44px;width:100%;accent-color:#8d4465}
+.cafe-measure span {grid-row:2;font-variant-numeric:tabular-nums}
