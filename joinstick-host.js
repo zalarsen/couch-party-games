@@ -29,7 +29,7 @@
       const bit = buttonMap.indexOf(number);
       return buttonStates[bit < 0 ? 0 : (mask >> bit) & 1];
     })));
-  const heartbeatTimeout = {blitz: 1400, track: 1400, ringout: 1500, hoops: 1600, bedrock: 1250}[game];
+  const heartbeatTimeout = {blitz: 1400, track: 1400, ringout: 1500, hoops: 1600, cafe: 1400, bedrock: 1250}[game];
   const players = new Map();
   let nextId = 1_000_000;
   let describe, onBlitzCommand, bedrockMessage, ringoutMessage, cafeMessage;
@@ -54,6 +54,9 @@
     let suppressAxes = false;
     let resetInputs = false;
     switch (game) {
+      case 'cafe':
+        suppressAxes = expired || player.heartbeat === undefined;
+        break;
       case 'blitz':
         if (!down) player.canceled = false;
         break;
@@ -199,6 +202,8 @@
         }
         break;
       case 'cafe':
+        if (data.cafePulse === true) player.heartbeat = now;
+        if (data.cafeCancel === true) player.heartbeat = -Infinity;
         if (data.cafe && room.connected(slot)) cafeMessage?.(player.index, data.cafe);
         break;
       case 'hoops':

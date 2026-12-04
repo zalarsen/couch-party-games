@@ -6,132 +6,45 @@ const make = (tag, text, className) => {
 };
 
 export function createCafeController(root, send) {
-  const title = make('h2');
-  title.tabIndex = -1;
-  const colors = window.couchProfiles.colors;
-  const coatLabel = make('label', 'Cat color', 'cafe-coat');
-  const swatch = make('span');
-  swatch.setAttribute('aria-hidden', 'true');
-  const coat = make('select');
-  const automatic = new Option('Automatic', '');
-  coat.add(automatic);
-  for (const [id, [label]] of Object.entries(colors)) coat.add(new Option(label, id));
-  coat.onchange = () => send({action: 'coat', value: coat.value});
-  coatLabel.append(swatch, coat);
-
-  const movement = make('div', '', 'cafe-movement');
-  const stick = make('button', '', 'cafe-stick');
-  stick.type = 'button';
-  stick.setAttribute('aria-label', 'Move your cat. Drag or use the arrow keys.');
-  const thumb = make('span');
-  stick.append(thumb);
-  const stationControls = make('div', '', 'cafe-station-controls');
-  const locationStatus = make('p', '', 'cafe-location-status');
-  const interact = make('button', 'Interact', 'cafe-button primary');
-  interact.type = 'button';
-  interact.onclick = () => {
-    stop();
-    send({action: 'interact'});
-  };
-  stationControls.append(locationStatus, interact);
-  movement.append(stick, stationControls);
-  const content = make('div');
-  root.append(title, coatLabel, movement, content);
-
-  let pointer = null;
-  let axes = [0, 0];
-  let pulse;
-  const keys = new Set();
-  const arrows = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]};
-  const sendAxes = () => send({action: 'move', value: axes});
-  function steer(x, y) {
-    const scale = Math.max(1, Math.hypot(x, y));
-    axes = [x / scale, y / scale];
-    thumb.style.transform = 'translate(' + axes[0] * 31 + 'px,' + axes[1] * 31 + 'px)';
-    if (!pulse) {
-      sendAxes();
-      pulse = setInterval(sendAxes, 50);
-    }
-  }
-  function stop() {
-    const previous = pointer;
-    pointer = null;
-    if (previous !== null && stick.hasPointerCapture(previous)) stick.releasePointerCapture(previous);
-    keys.clear();
-    if (!pulse) return;
-    clearInterval(pulse);
-    pulse = undefined;
-    axes = [0, 0];
-    thumb.style.transform = '';
-    sendAxes();
-  }
-  function drag(event) {
-    const {left, top, width, height} = stick.getBoundingClientRect();
-    steer((event.clientX - left - width / 2) / 34, (event.clientY - top - height / 2) / 34);
-  }
-  stick.onpointerdown = event => {
-    if (pointer !== null || event.button !== 0) return;
-    event.preventDefault();
-    stop();
-    pointer = event.pointerId;
-    stick.setPointerCapture(pointer);
-    drag(event);
-  };
-  stick.onpointermove = event => {
-    if (event.pointerId === pointer) drag(event);
-  };
-  stick.onpointerup = stick.onpointercancel = stick.onlostpointercapture = event => {
-    if (event.pointerId === pointer) stop();
-  };
-  function keyboard(event, pressed) {
-    if (!Object.hasOwn(arrows, event.key) || pointer !== null) return;
-    event.preventDefault();
-    if (pressed) keys.add(event.key);
-    else keys.delete(event.key);
-    if (!keys.size) return stop();
-    const [x, y] = [...keys].reduce(([x, y], key) => [x + arrows[key][0], y + arrows[key][1]], [0, 0]);
-    steer(x, y);
-  }
-  stick.onkeydown = event => keyboard(event, true);
-  stick.onkeyup = event => keyboard(event, false);
-  stick.onblur = () => { if (keys.size) stop(); };
-  window.addEventListener('blur', stop);
-  window.addEventListener('pagehide', stop);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
-
   let signature, cancel = () => {}, memoryKey, revealed = false, pendingChoice;
+  let gamepadChoice;
   const update = info => {
-    const {color, ...state} = info ?? {};
-    coatLabel.hidden = !color || !['lobby', 'active', 'shop'].includes(state.phase);
-    if (color) {
-      automatic.textContent = 'Automatic · ' + colors[color.automatic][0];
-      coat.value = color.choice;
-      swatch.style.backgroundColor = colors[color.choice || color.automatic][1];
-    }
-    movement.hidden = state.phase !== 'active';
-    if (movement.hidden) stop();
-    const next = JSON.stringify(state);
+    const next = JSON.stringify(info);
     if (next === signature) return;
     signature = next;
     cancel();
     cancel = () => {};
-    const focused = pendingChoice || (content.contains(document.activeElement) && document.activeElement.dataset.choice);
+    const focused = pendingChoice || (root.contains(document.activeElement) && document.activeElement.dataset.choice);
     pendingChoice = undefined;
-    content.replaceChildren();
-    title.textContent = info?.name || 'Oscar’s Cat Cafe';
+    root.replaceChildren();
     if (!info) {
-      content.append(make('p', 'Waiting for the café…'));
+      root.append(make('p', 'Waiting for the café…'));
       return;
     }
-    const {phase, held, orders, cats, day, shop, cash, station, destination, nearby,
-      stationNames, handoff, dishes, training} = state;
+    const {phase, name, held, orders, cats, day, shop, cash, station, destination, stationNames,
+      handoff, dishes, training, oven, gamepad, color} = info;
+    const heading = make('h2', name || 'Oscar’s Cat Cafe');
+    heading.tabIndex = -1;
+    root.append(heading);
+    if (color && ['lobby', 'active', 'shop'].includes(phase)) {
+      const colors = window.couchProfiles.colors;
+      const row = make('label', 'Cat coat', 'cafe-coat');
+      const select = make('select');
+      select.append(new Option('Automatic · ' + colors[color.automatic][0], ''));
+      for (const [id, [label]] of Object.entries(colors)) select.append(new Option(label, id));
+      select.value = color.choice;
+      select.onchange = () => send({action: 'coat', value: select.value});
+      row.append(select);
+      root.append(row);
+    }
+    if (gamepad) root.append(make('p', 'Left stick to move · A to act · bumpers to select', 'gamepad-hint'));
     const button = (group, label, action, target, value, disabled = false) => {
       const el = make('button', label, 'cafe-button');
       el.type = 'button';
       el.disabled = disabled;
-      el.dataset.choice = [action, target, JSON.stringify(value?.choice ?? value ?? '')].join('/');
+      if (action !== 'travel') el.dataset.gamepad = '';
+      el.dataset.choice = [action, target, value?.choice ?? value?.id ?? value ?? ''].join('/');
       el.onclick = () => {
-        if (action === 'travel') stop();
         if (action === 'ingredient') {
           pendingChoice = el.dataset.choice;
           group.querySelectorAll('button').forEach(option => { option.disabled = true; });
@@ -142,51 +55,46 @@ export function createCafeController(root, send) {
       return el;
     };
     const group = title => {
-      content.append(make('h3', title));
+      root.append(make('h3', title));
       const row = make('div', '', 'cafe-actions');
-      content.append(row);
+      root.append(row);
       return row;
     };
     if (phase === 'lobby' || phase === 'spectator' || phase === 'paused' || phase === 'final' || phase === 'trained') {
-      content.append(make('p', info.note));
+      root.append(make('p', info.note));
     }
     if (phase === 'shop') {
-      content.append(make('p', 'Shared funds · $' + cash));
+      root.append(make('p', 'Shared funds · $' + cash));
       const choices = group('Café upgrades');
       for (const item of shop) {
         const itemGroup = make('div', '', 'cafe-upgrade');
-        const details = make('div', '', 'upgrade-details');
-        const maxed = item.level === item.max;
-        details.append(make('strong', item.name + ' · ' + item.level + '/' + item.max));
-        if (item.current) details.append(make('small', 'Current · ' + item.current));
-        if (item.next) details.append(make('small', 'Next · ' + item.next));
-        itemGroup.append(details);
-        if (!maxed) button(itemGroup, item.unlocked ? 'Upgrade · $' + item.cost : 'After shift ' + (item.level + 1),
-          'buy', day, {id: item.id, level: item.level + 1}, !item.unlocked || cash < item.cost);
-        else itemGroup.append(make('small', 'Max level'));
+        const level = item.level + '/' + item.max;
+        const title = item.name + ' · ' + level;
+        button(itemGroup, title + (item.cost === undefined ? ' · Max' : item.locked ? ' · Locked' : ' · $' + item.cost),
+          'buy', day, {id: item.id, level: item.level}, item.locked || item.cost === undefined || cash < item.cost);
+        const note = item.locked ? item.id === 4 ? 'Next Recipe Book tier becomes available after another shift.'
+          : 'Requires Recipe Book tier 2.' : item.description;
+        itemGroup.append(make('small', note));
         choices.append(itemGroup);
       }
-      button(content, 'Open next shift', 'next', day);
+      button(root, 'Open next shift', 'next', day);
     }
     if (phase === 'active') {
       const workStation = held?.status === 'ready' ? 'service' : held?.prep;
-      const where = station ? 'At ' + stationNames[station] : nearby ? 'Near ' + stationNames[nearby]
-        : destination ? 'Walking to ' + stationNames[destination] + '…' : 'Walk up to a station.';
-      locationStatus.textContent = where;
-      interact.disabled = !nearby;
-      interact.textContent = nearby ? 'Use ' + stationNames[nearby] : 'Interact';
-      const locations = group('Station shortcuts');
+      const where = station ? 'At ' + stationNames[station] : destination ? 'Walking to ' + stationNames[destination] + '…' : 'Walk up to a station to interact.';
+      const locations = group('Choose a station');
       locations.classList.add('cafe-locations');
       for (const [id, title] of Object.entries(stationNames)) {
         const move = button(locations, title, 'travel', id, undefined, id === destination);
         move.classList.toggle('next-stop', id === workStation && id !== destination);
       }
+      root.append(make('p', where, 'cafe-location-status'));
       if (handoff && (held.status === 'ready' || held.prep !== station)) {
-        button(content, 'Hand off to teammate', 'handoff', held.id);
+        button(root, 'Hand off to teammate', 'handoff', held.id);
       }
       if (held && station !== workStation) {
-        content.append(make('p', held.icon + ' ' + held.recipe + ' · Head to ' + stationNames[workStation] + '.'));
-        if (held.status === 'prep') button(content, 'Return ticket', 'release', held.id);
+        root.append(make('p', held.icon + ' ' + held.recipe + ' · Head to ' + stationNames[workStation] + '.'));
+        if (held.status === 'prep') button(root, 'Return ticket', 'release', held.id);
       }
     }
     if (phase === 'active' && !held && station === 'tickets') {
@@ -213,30 +121,126 @@ export function createCafeController(root, send) {
         catRow.append(card);
       }
     }
+    if (phase === 'active' && !held && station === 'kitchen' && oven) {
+      const ovenPane = group('Oven · ' + oven.name);
+      const tray = make('div', '🥐', 'oven-window');
+      tray.classList.toggle('heating', oven.seconds > 0);
+      ovenPane.append(tray);
+      if (oven.seconds > 0) ovenPane.append(make('p', 'Baking · ' + oven.seconds + 's. Keep working while it bakes.'));
+      else button(ovenPane, oven.overdone ? 'Remove overdone bake' : 'Collect croissant', 'collect', oven.id).classList.add('primary');
+    }
     if (phase === 'active' && !held && station === 'dining') {
       const table = group('Clear tables');
       if (!dishes) table.append(make('p', 'All tables are clean.'));
       else button(table, 'Clear one table · ' + dishes + ' waiting', 'clear').classList.add('primary');
     }
-    if (phase === 'active' && !held && station && !['tickets', 'fosters', 'dining'].includes(station)) {
-      content.append(make('p', 'Head to Tickets for an order or Foster room to care for the cats.'));
+    if (phase === 'active' && !held && station && !oven && !['tickets', 'fosters', 'dining'].includes(station)) {
+      root.append(make('p', 'Head to Tickets for an order or Foster room to care for the cats.'));
     }
     if (phase === 'active' && held && station === (held.status === 'ready' ? 'service' : held.prep)) {
-      const {id, kind, icon, recipe, status, pattern, step, attempt, errors, ingredients} = held;
+      const {id, kind, icon, recipe, status, pattern, step, attempt, errors, ingredients, stages, stage, stageLabel} = held;
       const area = group(icon + ' ' + recipe);
       area.classList.add('cafe-minigame');
+      if (stages > 1 && status !== 'ready') area.append(make('p', 'Step ' + (stage + 1) + '/' + stages + ' · ' + stageLabel, 'recipe-progress'));
       if (status === 'ready') {
         area.append(make('p', 'Order ready!'));
         button(area, 'Serve order', 'serve', id).classList.add('primary');
-      } else if (kind === 'pour') {
-        area.append(make('p', errors ? 'Try again. Stop the pour in the green band.' : 'Start the pour, then tap again in the green band.'));
+      } else if (kind === 'bake') {
+        area.append(make('p', oven ? 'The oven is busy.' : 'Load the tray. Either barista can take it out when the timer rings.'));
+        button(area, 'Start bake', 'bake', id, undefined, !!oven).classList.add('primary');
+      } else if (kind === 'measure') {
+        const target = pattern[step];
+        const glass = make('div', '', 'measure-glass');
+        glass.append(make('span'));
+        const prompt = make('label', ingredients[step] + ' · Target ' + target + ' mL', 'cafe-measure');
+        const slider = make('input');
+        slider.type = 'range';
+        slider.min = '0';
+        slider.max = '100';
+        slider.value = '0';
+        const amount = make('output', '0 mL');
+        const updateFill = value => {
+          slider.value = value;
+          amount.value = value + ' mL';
+          glass.style.setProperty('--measure', value + '%');
+        };
+        slider.oninput = () => updateFill(slider.value);
+        prompt.append(slider, amount);
+        area.append(glass, prompt);
+        if (held.lastMiss) area.append(make('p', 'Outside the target range. Try again.'));
+        for (const delta of [-5, 5]) {
+          const adjust = make('button', delta > 0 ? '+5 mL' : '−5 mL', 'cafe-button');
+          adjust.type = 'button';
+          adjust.dataset.gamepad = '';
+          adjust.onclick = () => updateFill(Math.max(0, Math.min(100, Number(slider.value) + delta)));
+          area.append(adjust);
+        }
+        const measure = make('button', 'Add ingredient', 'cafe-button primary');
+        measure.type = 'button';
+        measure.dataset.gamepad = '';
+        measure.onclick = () => {
+          measure.disabled = true;
+          send({action: 'measure', target: id, value: {attempt, amount: Number(slider.value)}});
+        };
+        area.append(measure);
+      } else if (kind === 'whisk') {
+        area.append(make('p', 'Swipe clockwise around the bowl, starting at the glowing mark. Or tap the marked sides.'));
+        const bowl = make('div', '', 'whisk-bowl');
+        bowl.append(make('span', '🍵', 'whisk-center'));
+        const points = ['Top', 'Right', 'Bottom', 'Left'];
+        const pointButtons = points.map((label, choice) => button(bowl, label, 'ingredient', id, {choice, attempt}));
+        pointButtons[pattern[step]].classList.add('next-point');
+        area.append(bowl, make('p', step + ' / ' + pattern.length + ' whisk strokes', 'recipe-progress'));
+        let pointer = null;
+        let trace = [];
+        function drag(event) {
+          const box = bowl.getBoundingClientRect();
+          const x = event.clientX - box.left - box.width / 2;
+          const y = event.clientY - box.top - box.height / 2;
+          if (Math.hypot(x, y) < box.width * .19) return;
+          const side = (Math.round(Math.atan2(x, -y) / (Math.PI / 2)) + 4) % 4;
+          if (side !== pattern[step + trace.length]) return;
+          trace.push(side);
+          pointButtons.forEach((el, index) => el.classList.toggle('next-point', index === pattern[step + trace.length]));
+          bowl.style.setProperty('--strokes', String(step + trace.length));
+        }
+        bowl.onpointerdown = event => {
+          pointer = event.pointerId;
+          trace = [];
+          bowl.setPointerCapture(pointer);
+          drag(event);
+        };
+        bowl.onpointermove = event => { if (event.pointerId === pointer) drag(event); };
+        bowl.onpointerup = event => {
+          if (event.pointerId !== pointer) return;
+          pointer = null;
+          if (trace.length) send({action: 'whisk', target: id, value: {attempt, trace}});
+        };
+        bowl.onpointercancel = () => {
+          pointer = null;
+          pointButtons.forEach((el, index) => el.classList.toggle('next-point', index === pattern[step]));
+          bowl.style.removeProperty('--strokes');
+        };
+      } else if (kind === 'pour' || kind === 'fizz') {
+        const fizz = kind === 'fizz';
+        const center = fizz ? [530, 930, 1240][step] : 945;
+        const tolerance = training ? 495 : fizz ? 190 : 225;
+        const startText = fizz ? 'Charge bubble' : 'Start pour';
+        area.append(make('p', fizz ? 'Bubble ' + (step + 1) + ' of 3 · Pop when the rings overlap.'
+          : errors ? 'Try again. Stop the pour in the green band.' : 'Start the pour, then tap again in the green band.'));
         const meter = make('div', '', 'cafe-pour');
         if (training) meter.classList.add('training');
         meter.setAttribute('aria-label', 'Pour meter');
+        meter.style.setProperty('--zone-start', ((center - tolerance) / 18) + '%');
+        meter.style.setProperty('--zone-end', ((center + tolerance) / 18) + '%');
         meter.append(make('span'), make('i'));
-        area.append(meter);
+        const animation = make('div', '', fizz ? 'fizz-glass' : 'pour-cup');
+        animation.setAttribute('aria-hidden', 'true');
+        animation.append(make('span'), make('i'));
+        area.append(animation, meter);
         const needle = meter.lastChild;
-        const pour = make('button', 'Start pour', 'cafe-button primary');
+        const pour = make('button', startText, 'cafe-button primary');
+        pour.dataset.gamepad = '';
         area.append(pour);
         let start = null;
         let frame;
@@ -244,85 +248,22 @@ export function createCafeController(root, send) {
         const finish = elapsed => {
           cancel();
           pour.disabled = true;
-          send({action: 'pour', target: id, value: {elapsed, attempt}});
+          send({action: kind, target: id, value: {elapsed, attempt}});
         };
         function animate(now) {
           const elapsed = Math.max(0, now - start);
           needle.style.left = Math.min(100, elapsed / 18) + '%';
+          animation.style.setProperty('--fill', String(Math.min(1, elapsed / 1800)));
+          animation.style.setProperty('--ring', String(Math.max(.1, elapsed / center)));
           if (elapsed >= 1800) finish(1800);
           else frame = requestAnimationFrame(animate);
         }
         pour.onclick = () => {
           if (start !== null) return finish(Math.min(1800, performance.now() - start));
           start = performance.now();
-          pour.textContent = 'Stop pour';
+          pour.textContent = fizz ? 'Pop!' : 'Stop pour';
           frame = requestAnimationFrame(animate);
         };
-      } else if (kind === 'whisk') {
-        const direction = step % 2 ? 1 : -1;
-        const guide = make('p', (held.lastMiss ? 'Rhythm broke. ' : '') +
-          'Swipe left and right in a steady rhythm, or tap the arrows.');
-        const progress = make('p', step + ' / ' + held.strokes + ' strokes · ' + (direction === -1 ? 'Left next' : 'Right next'),
-          'recipe-progress');
-        progress.setAttribute('aria-live', 'polite');
-        const bowl = make('div', direction === -1 ? '←' : '→', 'cafe-whisk');
-        bowl.setAttribute('aria-hidden', 'true');
-        const choices = make('div', '', 'cafe-actions');
-        let sent = false;
-        const submit = stroke => {
-          if (sent) return;
-          sent = true;
-          send({action: 'whisk', target: id, value: {direction: stroke, attempt}});
-          // A very early or late relay message may be ignored. Let the player try again.
-          setTimeout(() => { sent = false; }, 160);
-        };
-        for (const [stroke, label] of [[-1, '← Left'], [1, 'Right →']]) {
-          const control = make('button', label, 'cafe-button' + (direction === stroke ? ' primary' : ''));
-          control.type = 'button';
-          control.dataset.choice = 'whisk/' + stroke;
-          control.onclick = () => { pendingChoice = control.dataset.choice; submit(stroke); };
-          choices.append(control);
-        }
-        let swipe;
-        bowl.onpointerdown = event => {
-          if (swipe || event.button !== 0) return;
-          swipe = {id: event.pointerId, x: event.clientX};
-          bowl.setPointerCapture(event.pointerId);
-        };
-        bowl.onpointerup = event => {
-          if (swipe?.id !== event.pointerId) return;
-          const distance = event.clientX - swipe.x;
-          swipe = undefined;
-          if (Math.abs(distance) >= 28) submit(Math.sign(distance));
-        };
-        bowl.onpointercancel = bowl.onlostpointercapture = () => { swipe = undefined; };
-        area.append(guide, bowl, choices, progress);
-      } else if (kind === 'measure') {
-        const target = pattern[step];
-        const tolerance = held.tolerance[step];
-        const ingredient = ingredients[step];
-        const prompt = make('p', ingredient + ' · Target ' + target + ' mL (±' + tolerance + ' mL)', 'cafe-recipe');
-        const label = make('label', 'Measured amount', 'cafe-measure');
-        const slider = make('input');
-        slider.type = 'range';
-        slider.min = 0;
-        slider.max = 100;
-        slider.value = 0;
-        const readout = make('span', '0 mL');
-        slider.oninput = () => { readout.textContent = slider.value + ' mL'; };
-        label.append(slider, readout);
-        const confirm = make('button', 'Add ' + ingredient.toLowerCase(), 'cafe-button primary');
-        confirm.type = 'button';
-        confirm.dataset.choice = 'measure/add';
-        confirm.onclick = () => {
-          pendingChoice = confirm.dataset.choice;
-          confirm.disabled = true;
-          send({action: 'measure', target: id, value: {amount: slider.valueAsNumber, attempt}});
-        };
-        const progress = make('p', (step + 1) + ' / ' + ingredients.length +
-          (held.lastMiss ? ' · Outside the target range. Try again.' : ''), 'recipe-progress');
-        progress.setAttribute('aria-live', 'polite');
-        area.append(prompt, label, confirm, progress);
       } else {
         if (memoryKey !== id) {
           memoryKey = id;
@@ -345,6 +286,7 @@ export function createCafeController(root, send) {
         else {
           recipeLine.textContent = revealed ? 'Tap the toppings in order.' : 'Memorize the toppings and tap them in order.';
           const peek = make('button', revealed ? 'Peek again' : 'Show toppings', 'cafe-button');
+          peek.dataset.gamepad = '';
           area.append(peek);
           let timer;
           cancel = () => clearTimeout(timer);
@@ -365,12 +307,26 @@ export function createCafeController(root, send) {
       }
       if (status === 'prep') button(area, 'Return ticket', 'release', id);
     }
+    if (gamepad) highlightGamepad();
     if (focused) {
-      const replacement = [...content.querySelectorAll('button')].find(el => el.dataset.choice === focused && !el.disabled);
-      (replacement || title).focus({preventScroll: true});
+      const replacement = [...root.querySelectorAll('button')].find(el => el.dataset.choice === focused && !el.disabled);
+      (replacement || heading).focus({preventScroll: true});
     }
   };
-  return {update};
+  function highlightGamepad(direction = 0) {
+    const choices = [...root.querySelectorAll('button[data-gamepad]:enabled')];
+    if (!choices.length) return;
+    const current = choices.findIndex(el => (el.dataset.choice || el.textContent) === gamepadChoice);
+    const index = current < 0 ? 0 : (current + direction + choices.length) % choices.length;
+    for (const el of choices) el.classList.toggle('gamepad-selected', el === choices[index]);
+    const selected = choices[index];
+    gamepadChoice = selected.dataset.choice || selected.textContent;
+    return selected;
+  }
+  return {update, gamepad(action) {
+    const selected = highlightGamepad(action === 'next' ? 1 : action === 'previous' ? -1 : 0);
+    if (action === 'activate') selected?.click();
+  }};
 }
 
 export function installCafePhone({send}) {
@@ -384,5 +340,10 @@ export function installCafePhone({send}) {
   document.getElementById('controls').append(root);
   const ui = createCafeController(root, command => send({cafe: command}));
   ui.update(null);
-  return ui;
+  const movement = document.getElementById('movement');
+  movement.hidden = true;
+  return {update(info) {
+    movement.hidden = info?.phase !== 'active';
+    ui.update(info);
+  }};
 }

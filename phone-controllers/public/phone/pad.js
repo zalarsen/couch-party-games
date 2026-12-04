@@ -24,7 +24,7 @@ const games = {
       [5, 'Pick minion'], [7, 'Pick upgrade'], [2, 'Summon'], [3, 'Upgrade'], [0, 'Join'], [1, 'Leave'],
     ], hint: 'Tap Join to claim a player. Tap a picker to choose equipment.',
   },
-  cafe: {title: 'Oscar’s Cat Cafe', actions: [], hint: 'Pick orders or care for fosters.'},
+  cafe: {title: 'Oscar’s Cat Cafe', move: 'Walk', actions: [], hint: 'Use the joystick or choose a station.'},
   ringout: {
     title: 'Ringout', move: 'Move', aim: true, actions: [
       [2, 'Push'], [0, 'Join'], [1, 'Dodge'], [3, 'Emote'], [5, 'Trick'], [9, 'Ready'],
@@ -95,10 +95,11 @@ const heartbeats = {
   track: {interval: 400, message: {trackPulse: true}},
   bedrock: {interval: 400, message: {bedrock: {live: true}}},
   hoops: {interval: 450, message: {hoopsPulse: true}},
+  cafe: {interval: 400, message: {cafePulse: true}},
   ringout: {interval: 500, message: {ringoutActive: true}},
 };
 const cancellations = {
-  blitz: {blitzActive: false}, hoops: {hoopsCancel: true}, ringout: {cancel: true}, track: {trackCancel: true},
+  cafe: {cafeCancel: true}, blitz: {blitzActive: false}, hoops: {hoopsCancel: true}, ringout: {cancel: true}, track: {trackCancel: true},
 };
 const departures = {blitz: {blitzLeave: true}, ringout: {leave: true}, bedrock: {bedrock: {leave: true}}};
 
@@ -180,7 +181,7 @@ function installStick(element) {
     const screenX = (event.clientX - left - width / 2) / (width * .35);
     const screenY = (event.clientY - top - height / 2) / (height * .35);
     // Undo the portrait viewport's clockwise quarter-turn before sending game axes.
-    const rotated=portrait.matches && !(gameKey==='bedrock' && bedrockController);
+    const rotated=portrait.matches && gameKey !== 'cafe' && !(gameKey==='bedrock' && bedrockController);
     if (setStick(stick, rotated ? screenY : screenX, rotated ? -screenX : screenY)) {
       publish(false, motion);
     }

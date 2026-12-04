@@ -60,7 +60,7 @@ test('cooperative care earns adoption funds once and opens a spot for another fo
   assert.equal(cafe.state.adopted[0], 'Miso');
 });
 
-test('shift progression unlocks recipes, ignores duplicate tier purchases, and restores campaign checkpoints', () => {
+test('shift progression unlocks recipes, charges upgrades once, and restores campaign checkpoints', () => {
   let cafe = createCafe({cash: 50}, () => .6);
   cafe.start();
   for (let day = 0; day < shifts.length; day++) {
@@ -82,12 +82,12 @@ test('shift progression unlocks recipes, ignores duplicate tier purchases, and r
     cafe.tick(shifts[day][1]);
     if (day === shifts.length - 1) break;
     if (day === 0) {
-      assert.equal(play(cafe, 0, 'buy', day, {id: 0, level: 1}), true);
-      assert.equal(play(cafe, 1, 'buy', day, {id: 0, level: 1}), false);
+      assert.equal(play(cafe, 0, 'buy', day, 0), true);
+      assert.equal(play(cafe, 1, 'buy', day, 0), false);
       cafe = createCafe(readCheckpoint(JSON.parse(JSON.stringify(cafe.snapshot()))), () => .6);
       assert.equal(cafe.state.cash, 28);
       assert.equal(cafe.state.day, 0);
-      assert.deepEqual(cafe.state.upgradeLevels, [1, 0, 0, 0]);
+      assert.deepEqual(cafe.state.upgrades, [0]);
       cafe.start();
       assert.equal(cafe.state.phase, 'shop');
       assert.equal(play(cafe, 0, 'next', day), true);
@@ -195,112 +195,105 @@ test('new intake keeps later adoption goals achievable after an exceptional open
   assert.deepEqual(cafe.state.cats.map(cat => cat.name), ['Mochi', 'Clementine']);
 });
 
-test('joystick steering is per player and station tasks require a nearby interaction', () => {
-  const cafe = createCafe();
+test('tier purchases charge once, unlock recipes in order, and affect the next shift', () => {
+  const {shopItems, recipeIds} = globalThis.oscarCafe;
+  const cafe = createCafe({cash: 250}, () => 0);
   cafe.start();
-  const [first, second] = cafe.state.crew;
-  const order = cafe.state.orders[0].id;
-  assert.equal(play(cafe, 0, 'move', null, [Infinity, 0]), false);
-  for (let step = 0; step < 8; step++) {
-    assert.equal(play(cafe, 0, 'move', null, [1, 0]), true);
-    cafe.tick(.1);
-  }
-  assert.ok(Math.abs(first.x - 39) < 2);
-  assert.equal(second.x, 15);
-  assert.equal(first.station, null);
-  assert.equal(play(cafe, 0, 'claim', order), false);
-  assert.equal(play(cafe, 0, 'move', null, [0, 0]), true);
-  assert.equal(cafe.nearby(0), 'espresso');
-  assert.equal(play(cafe, 0, 'interact'), true);
-  assert.equal(first.station, 'espresso');
-  assert.equal(play(cafe, 1, 'claim', order), true);
-});
-
-test('free movement stops on a lost input and survives a checkpoint without replaying it', () => {
-  const cafe = createCafe();
-  cafe.start();
-  play(cafe, 0, 'move', null, [0, 1]);
-  cafe.tick(.3);
-  const y = cafe.state.crew[0].y;
-  assert.ok(y > 42);
-  assert.equal(play(cafe, 0, 'interact'), false);
-  cafe.tick(.4);
-  assert.equal(cafe.state.crew[0].y, y);
-  const resumed = createCafe(readCheckpoint(JSON.parse(JSON.stringify(cafe.snapshot()))));
-  resumed.start();
-  resumed.tick(.2);
-  assert.equal(resumed.state.crew[0].y, y);
-  assert.equal(resumed.state.crew[0].station, null);
-});
-
-test('matcha requires a full alternating whisk streak at the espresso bar', () => {
-  const cafe = createCafe({day: 3});
-  cafe.start();
-  const matcha = cafe.state.orders[0];
-  assert.equal(matcha.recipe, 3);
-  play(cafe, 0, 'claim', matcha.id);
-  const stroke = direction => play(cafe, 0, 'whisk', matcha.id, {direction, attempt: matcha.attempt});
-  assert.equal(stroke(-1), false);
-  walk(cafe, 0, 'espresso');
-  assert.equal(stroke(-1), true);
-  assert.equal(stroke(1), false);
-  cafe.tick(1.2);
-  assert.equal(stroke(1), true);
-  assert.equal(matcha.errors, 1);
-  assert.equal(matcha.step, 0);
-  for (let i = 0; i < 8; i++) {
-    cafe.tick(.3);
-    assert.equal(stroke(i % 2 ? 1 : -1), true);
-  }
-  assert.equal(matcha.status, 'ready');
-  walk(cafe, 0, 'service');
-  assert.equal(play(cafe, 0, 'serve', matcha.id), true);
-  assert.equal(cafe.state.cash, 16);
-});
-
-test('mocha requires three accurate measurements and resumes midway through a drink', () => {
-  let cafe = createCafe({day: 4}, () => .5);
-  cafe.start();
-  let mocha = cafe.state.orders[0];
-  assert.equal(mocha.recipe, 4);
-  play(cafe, 0, 'claim', mocha.id);
-  walk(cafe, 0, 'espresso');
-  const measure = amount => play(cafe, 0, 'measure', mocha.id, {amount, attempt: mocha.attempt});
-  assert.equal(measure(-1), false);
-  assert.equal(measure(mocha.pattern[0] + 6), true);
-  assert.equal(mocha.step, 0);
-  assert.equal(measure(mocha.pattern[0] + 5), true);
-  assert.equal(mocha.step, 1);
-  cafe = createCafe(readCheckpoint(JSON.parse(JSON.stringify(cafe.snapshot()))));
-  cafe.start();
-  mocha = cafe.state.hands[0];
-  assert.equal(mocha.step, 1);
-  assert.equal(measure(mocha.pattern[1]), true);
-  assert.equal(measure(mocha.pattern[2]), true);
-  assert.equal(mocha.status, 'ready');
-});
-
-test('upgrade tiers carry forward, reject stale purchases, and migrate the old shop', () => {
-  let cafe = createCafe({cash: 200, upgrades: [0]});
-  cafe.start();
-  const legacy = {...cafe.snapshot(), upgrades: [0]};
-  delete legacy.upgradeLevels;
-  cafe = createCafe(readCheckpoint(legacy));
-  assert.deepEqual(cafe.state.upgradeLevels, [1, 0, 0, 0]);
-  cafe.start();
-  const buy = (day, level, player = 0) => play(cafe, player, 'buy', day, {id: 0, level});
   cafe.tick(shifts[0][1]);
-  assert.equal(buy(0, 2), false);
+  assert.equal(play(cafe, 0, 'buy', 0, {id: 4, level: 0}), true);
+  assert.equal(play(cafe, 1, 'buy', 0, {id: 4, level: 0}), false);
+  assert.equal(play(cafe, 1, 'buy', 0, {id: 4, level: 1}), false);
+  assert.equal(play(cafe, 0, 'buy', 0, {id: 3, level: 0}), true);
+  assert.equal(play(cafe, 0, 'buy', 0, {id: 3, level: 1}), true);
+  assert.equal(shopItems(0, cafe.state.upgrades)[3].level, 2);
+  assert.deepEqual(recipeIds(1, cafe.state.upgrades), [0, 1, 3]);
   play(cafe, 0, 'next', 0);
-  assert.equal(cafe.state.orders[0].patience, 45);
-  cafe.tick(shifts[1][1]);
-  assert.equal(buy(1, 2), true);
-  assert.equal(buy(1, 2, 1), false);
-  assert.equal(cafe.state.cash, 166);
-  play(cafe, 0, 'next', 1);
-  assert.equal(cafe.state.orders[0].patience, 50);
-  cafe.tick(shifts[2][1]);
-  assert.equal(buy(2, 3), true);
-  assert.equal(buy(2, 4), false);
-  assert.deepEqual(readCheckpoint(cafe.snapshot()).upgradeLevels, [3, 0, 0, 0]);
+  cafe.tick(6);
+  assert.equal(cafe.state.orders[1].recipe, 3);
+  const worker = cafe.state.crew[0];
+  cafe.tick(.2, [[1, 0]]);
+  assert.ok(worker.x > 22);
+});
+
+test('stick motion arrives near a station and releases without auto-walking', () => {
+  const cafe = createCafe();
+  cafe.start();
+  cafe.tick(.8, [[1, 0]]);
+  const worker = cafe.state.crew[0];
+  assert.equal(worker.station, 'espresso');
+  assert.equal(worker.destination, null);
+  const x = worker.x;
+  cafe.tick(1, [[.03, 0]]);
+  assert.equal(worker.x, x);
+  assert.equal(play(cafe, 0, 'claim', cafe.state.orders[0].id), false);
+});
+
+test('the croissant oven frees the first barista and lets the other finish it', () => {
+  const cafe = createCafe({day: 2, upgrades: [4, 4]}, () => 0);
+  cafe.start();
+  cafe.tick(6);
+  const croissant = cafe.state.orders.find(order => order.recipe === 5);
+  assert.ok(croissant);
+  assert.equal(play(cafe, 0, 'claim', croissant.id), true);
+  walk(cafe, 0, 'kitchen');
+  assert.equal(play(cafe, 0, 'bake', croissant.id), true);
+  assert.equal(cafe.state.hands[0], null);
+  const restored = createCafe(readCheckpoint(JSON.parse(JSON.stringify(cafe.snapshot()))));
+  restored.start();
+  walk(restored, 1, 'kitchen');
+  assert.equal(play(restored, 1, 'collect', croissant.id), false);
+  restored.tick(4);
+  assert.equal(play(restored, 1, 'collect', croissant.id), true);
+  assert.equal(restored.state.hands[1].stage, 1);
+  walk(restored, 1, 'espresso');
+  const held = restored.state.hands[1];
+  for (const choice of held.pattern) play(restored, 1, 'ingredient', held.id, {choice, attempt: held.attempt});
+  walk(restored, 1, 'service');
+  assert.equal(play(restored, 1, 'serve', held.id), true);
+  assert.equal(restored.state.cash, 25);
+});
+
+test('whisk and fizz orders each require a distinct second station before service', () => {
+  for (const [rank, recipe] of [[1, 3], [3, 6]]) {
+    const cafe = createCafe({day: 3, upgrades: Array(rank).fill(4)}, () => 0);
+    cafe.start();
+    cafe.tick(6);
+    const item = cafe.state.orders.find(order => order.recipe === recipe);
+    play(cafe, 0, 'claim', item.id);
+    walk(cafe, 0, recipe === 3 ? 'kitchen' : 'espresso');
+    if (recipe === 3) {
+      assert.equal(play(cafe, 0, 'whisk', item.id, {trace: [2, 1], attempt: item.attempt}), false);
+      assert.equal(play(cafe, 0, 'whisk', item.id, {trace: item.pattern, attempt: item.attempt}), true);
+    } else {
+      for (const elapsed of [530, 930, 1240]) {
+        assert.equal(play(cafe, 0, 'fizz', item.id, {elapsed, attempt: item.attempt}), true);
+      }
+    }
+    assert.equal(item.stage, 1);
+    assert.equal(item.status, 'prep');
+    walk(cafe, 0, recipe === 3 ? 'espresso' : 'kitchen');
+    if (recipe === 3) play(cafe, 0, 'pour', item.id, {elapsed: 945, attempt: item.attempt});
+    else for (const choice of item.pattern) play(cafe, 0, 'ingredient', item.id, {choice, attempt: item.attempt});
+    walk(cafe, 0, 'service');
+    assert.equal(play(cafe, 0, 'serve', item.id), true);
+  }
+});
+
+test('previous tier saves migrate and the Iced Mocha still uses measured pours', () => {
+  const legacy = createCafe({day: 4}).snapshot();
+  delete legacy.upgrades;
+  legacy.upgradeLevels = [2, 1, 0, 3];
+  const cafe = createCafe(readCheckpoint(legacy), () => 0);
+  assert.deepEqual(cafe.state.upgrades, [0, 0, 1, 3, 3, 3]);
+  cafe.start();
+  const mocha = cafe.state.orders[0];
+  assert.equal(mocha.recipe, 4);
+  assert.equal(play(cafe, 0, 'claim', mocha.id), true);
+  walk(cafe, 0, 'espresso');
+  assert.equal(play(cafe, 0, 'measure', mocha.id, {amount: 100, attempt: mocha.attempt}), true);
+  assert.equal(mocha.step, 0);
+  for (const amount of mocha.pattern) {
+    assert.equal(play(cafe, 0, 'measure', mocha.id, {amount, attempt: mocha.attempt}), true);
+  }
+  assert.equal(mocha.status, 'ready');
 });

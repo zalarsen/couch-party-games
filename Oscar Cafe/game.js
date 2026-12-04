@@ -1,11 +1,20 @@
 import {createCafeController} from './controller.js';
 
-const {createCafe, readCheckpoint, menu, shifts, upgrades, goal, stations, prepStation, medals, whiskStrokes, measureTolerance} = globalThis.oscarCafe;
+const {createCafe, readCheckpoint, menu, shifts, shopItems, recipeIds, goal, stations, workFor, medals} = globalThis.oscarCafe;
 const $ = id => document.getElementById(id);
 const setText = (node, text) => {
   if (node.textContent !== text) node.textContent = text;
 };
 const relay = window.couchJoinstick;
+const colors = window.couchProfiles.colors;
+const sharedCoats = [null, null];
+const phoneCoats = new Map();
+function coat(player) {
+  const shared = mode === 'practice' || !relay;
+  const profile = shared ? null : relay.profile(seats[player]);
+  return {choice: (shared ? sharedCoats[player] : phoneCoats.get(seats[player])) ?? '',
+    automatic: profile?.color ?? (player ? 'orange' : 'pink')};
+}
 const saveKey = 'couch-oscar-cafe-v1';
 let saved;
 try {
@@ -18,16 +27,9 @@ if (saved?.completed) cafe.state.phase = 'final';
 let mode = null;
 let connected = new Set();
 const seats = [null, null];
-const colors = window.couchProfiles.colors;
-const phoneCoats = new Map();
-const sharedCoats = new Map();
-
-function coat(player) {
-  const shared = mode === 'practice';
-  const profile = shared ? null : relay?.profile(seats[player]);
-  const choice = shared ? sharedCoats.get(player) : phoneCoats.get(seats[player]);
-  return {choice: choice ?? '', automatic: profile?.color ?? (player ? 'orange' : 'pink')};
-}
+const localPads = [null, null];
+const lastButtons = [{}, {}];
+let gamepads = [];
 let waiting = false;
 let manualPause = false;
 let campaign;
@@ -93,7 +95,8 @@ $('sound').onclick = async () => {
 };
 
 function label(player) {
-  return (mode !== 'practice' && relay?.label(seats[player])) || 'Player ' + (player + 1);
+  return (mode !== 'practice' && relay?.label(seats[player])) ||
+    (mode === 'practice' && localPads[player] !== null ? 'Gamepad ' : 'Player ') + (player + 1);
 }
 
 function start(nextMode, training = false) {
@@ -108,20 +111,14 @@ function start(nextMode, training = false) {
 }
 
 function handle(player, command) {
-  if (!command) return;
-  if (command.action === 'coat') {
-    if (!['lobby', 'active', 'shop'].includes(cafe.state.phase)) return;
-    const {value} = command;
-    if (value !== '' && (typeof value !== 'string' || !Object.hasOwn(colors, value))) return;
-    const shared = mode === 'practice';
-    const overrides = shared ? sharedCoats : phoneCoats;
-    const slot = shared ? player : seats[player];
-    if (value) overrides.set(slot, value);
-    else overrides.delete(slot);
+  if (command?.action === 'coat') {
+    if (command.value !== '' && (typeof command.value !== 'string' || !Object.hasOwn(colors, command.value))) return;
+    if (mode === 'practice' || !relay) sharedCoats[player] = command.value;
+    else phoneCoats.set(seats[player], command.value);
     render();
     return;
   }
-  if (isPaused() || !cafe.task(player, command) || command.action === 'move') return;
+  if (isPaused() || !command || !cafe.task(player, command)) return;
   if (['buy', 'next', 'adopt', 'serve'].includes(command.action)) save();
   if (command.action === 'adopt' || command.action === 'serve') {
     chime(command.action === 'adopt');
@@ -135,7 +132,6 @@ function handle(player, command) {
 }
 
 function setPause(value) {
-  if (value) cafe.stopSteering();
   manualPause = value;
   lastTime = performance.now();
   render();
@@ -153,35 +149,34 @@ instructions.addEventListener('close', () => {
 window.addEventListener('pagehide', save);
 
 function describe(ids = seats) {
-  const {phase, hands, orders, cats, crew, day, upgradeLevels, cash, training, dishes} = cafe.state;
+  const {phase, hands, orders, cats, crew, day, upgrades: owned, cash, training, dishes} = cafe.state;
+  const oven = orders.find(order => order.status === 'oven');
   const info = {phase: 'spectator', note: mode === 'practice' ? 'This shift uses the shared-screen controls.'
     : 'The café has two seats. Waiting for a spot to open.'};
   return Object.fromEntries([['_default', info], ...ids.flatMap((id, player) => id === null ? [] : [[id, {
     phase: isPaused() ? 'paused' : phase,
     name: label(player),
+    color: coat(player),
     note: waiting ? 'Waiting for the other controller. Your shift is paused.'
       : manualPause ? 'The shared screen paused the shift.' : phase === 'final' || phase === 'trained'
         ? 'See the shared screen for your results.' : 'Wait for the host to open the café.',
-    color: coat(player),
     station: crew[player].station,
-    nearby: phase === 'active' && !crew[player].station ? cafe.nearby(player) : null,
     destination: crew[player].destination,
     stationNames: day >= 2 ? stationNames : Object.fromEntries(Object.entries(stationNames).filter(([id]) => id !== 'dining')),
     handoff: !!(hands[player] &&
-      (hands[player].status === 'ready' || prepStation(menu[hands[player].recipe].kind) !== crew[player].station) &&
+      (hands[player].status === 'ready' || workFor(hands[player]).station !== crew[player].station) &&
       crew[player].station && crew[player].station === crew[1 - player].station && !hands[1 - player]),
     dishes: crew[player].station === 'dining' ? dishes : undefined,
     training,
     day, cash: phase === 'shop' ? cash : undefined,
     held: hands[player] ? {
       id: hands[player].id, icon: menu[hands[player].recipe].icon,
-      recipe: menu[hands[player].recipe].name, kind: menu[hands[player].recipe].kind,
-      prep: prepStation(menu[hands[player].recipe].kind),
-      ingredients: menu[hands[player].recipe].ingredients, status: hands[player].status,
+      recipe: menu[hands[player].recipe].name, kind: workFor(hands[player]).kind,
+      prep: workFor(hands[player]).station, stageLabel: workFor(hands[player]).label,
+      stage: hands[player].stage ?? 0, stages: menu[hands[player].recipe].stages?.length ?? 1,
+      ingredients: workFor(hands[player]).ingredients, status: hands[player].status,
       pattern: hands[player].pattern, step: hands[player].step, errors: hands[player].errors,
       attempt: hands[player].attempt, lastMiss: hands[player].lastMiss,
-      ...(menu[hands[player].recipe].kind === 'whisk' ? {strokes: whiskStrokes} : {}),
-      ...(menu[hands[player].recipe].kind === 'measure' ? {tolerance: measureTolerance} : {}),
     } : null,
     orders: hands[player] || crew[player].station !== 'tickets' ? [] : orders.filter(order => order.status === 'new').map(order => ({
       id: order.id, icon: menu[order.recipe].icon, name: menu[order.recipe].name,
@@ -191,11 +186,11 @@ function describe(ids = seats) {
       hungry: cat.food < 48, bored: cat.joy < 48,
       feed: cafe.canCare(cat, 'feed', cafe.state.time), play: cafe.canCare(cat, 'play', cafe.state.time),
     })),
-    shop: phase === 'shop' ? upgrades.map(({name, costs, effects, describe}, id) => {
-      const level = upgradeLevels[id];
-      return {id, name, level, max: costs.length, cost: costs[level], unlocked: level <= day,
-        current: level ? describe(effects[level]) : '', next: level < costs.length ? describe(effects[level + 1]) : ''};
-    }) : undefined,
+    oven: crew[player].station === 'kitchen' && oven && (!hands[player] || workFor(hands[player]).kind === 'bake') ? {
+      id: oven.id, name: menu[oven.recipe].name, seconds: Math.max(0, Math.ceil(oven.bakeAt - cafe.state.time)),
+      overdone: cafe.state.time > oven.bakeAt + 8,
+    } : undefined,
+    shop: phase === 'shop' ? shopItems(day, owned) : undefined,
   }]])]);
 }
 
@@ -203,8 +198,9 @@ relay?.describe(() => mode === 'practice'
   ? {_default: {phase: 'spectator', note: 'This shift uses the shared-screen controls.'}} : describe());
 relay?.onCafeMessage?.((id, command) => {
   const player = seats.indexOf(id);
-  if (player >= 0 && connected.has(id) &&
-    (mode === 'phones' || (!mode && command?.action === 'coat'))) handle(player, command);
+  if (player >= 0 && connected.has(id) && (mode === 'phones' || (!mode && command?.action === 'coat'))) {
+    handle(player, command);
+  }
 });
 
 function actionButton(title, fn, primary = false) {
@@ -218,7 +214,7 @@ const localMode = () => relay && seats.every(id => connected.has(id)) ? 'phones'
 function paintNotice() {
   const {phase, day, stats, note, training, resume} = cafe.state;
   const paired = seats.filter(id => connected.has(id)).length;
-  const key = JSON.stringify([phase, day, note, paired, waiting, manualPause, training]);
+  const key = JSON.stringify([phase, day, note, paired, waiting, manualPause, training, gamepads.length]);
   if (noticeKey === key) return;
   noticeKey = key;
   const text = element('div');
@@ -226,12 +222,14 @@ function paintNotice() {
   $('notice').classList.toggle('opening', phase === 'lobby');
   if (phase === 'lobby') {
     text.append(element('strong', relay ? paired + ' of 2 phones connected' : 'Your table is ready'),
-      element('p', relay ? 'Use the joystick to walk around, then interact at a station.'
-        : 'Pair two phones from All games, or play with both controllers on this screen.'));
+      element('p', relay ? 'Both players share the same café. Pick any station on your controller.'
+        : gamepads.length ? gamepads.length + ' gamepad' + (gamepads.length === 1 ? '' : 's') + ' detected. Use the stick to move.'
+          : 'Pair phones from All games, or use gamepads and shared-screen controls here.'));
     const title = resume ? 'Resume campaign' : day ? 'Continue campaign' : 'Start campaign';
     const ready = localMode() === 'phones';
     row.append(actionButton(ready ? title : title + ' on this screen', () => start(localMode()), true),
       actionButton(relay && !ready ? 'Learn on this screen' : 'Learn the café', () => start(localMode(), true)));
+    if (ready) row.append(actionButton('Use shared-screen controls', () => start('practice')));
   } else if (isPaused()) {
     text.append(element('strong', waiting ? 'Waiting for a player' : 'Shift paused'),
       element('p', waiting ? 'Reconnect a phone to continue, or switch both controls to this screen.'
@@ -268,11 +266,11 @@ function returnFromTraining() {
 
 let reportKey;
 function paintReport() {
-  const {phase, day, stats, adopted, served, history, cash, training} = cafe.state;
+  const {phase, day, stats, adopted, served, history, cash, training, upgrades: owned} = cafe.state;
   const report = $('report');
   report.hidden = !['shop', 'final', 'trained'].includes(phase) || isPaused();
   if (report.hidden) return;
-  const key = JSON.stringify([phase, day, cash, training, stats, adopted, history]);
+  const key = JSON.stringify([phase, day, cash, training, stats, adopted, history, owned]);
   if (key === reportKey) return;
   reportKey = key;
   const title = element('h2', phase === 'trained' ? 'You’re ready to open!' : phase === 'shop' ? 'Shift complete'
@@ -301,9 +299,13 @@ function paintReport() {
       item.classList.toggle('earned', objective.done);
       objectives.append(item);
     }
-    const next = ' Next on the menu: ' + menu[day + 1].name + '.';
-    body.append(summary, objectives,
-      element('p', (stats.bonus ? 'Shift goal bonus: $8. ' : '') + 'Buy upgrades or open the next shift from either controller.' + next));
+    const next = day === 2
+      ? ' Keep tables clear as the lunch rush picks up.' : '';
+    const menuLine = recipeIds(day + 1, owned).map(id => menu[id].name).join(' · ');
+    const shopLine = shopItems(day, owned).filter(item => item.level).map(item => item.name + ' ' + item.level + '/' + item.max).join(' · ');
+    body.append(summary, objectives, element('p', 'Next shift menu · ' + menuLine));
+    if (shopLine) body.append(element('p', 'Installed · ' + shopLine));
+    body.append(element('p', (stats.bonus ? '$8 shift bonus. ' : '') + 'Buy upgrades or open the next shift from either controller.' + next));
   } else {
     const stars = history.reduce((total, item) => total + item.stars, 0);
     summary.append(tile(String(served), 'Orders served'), tile(adopted.length + ' / ' + goal, 'Forever homes'),
@@ -343,26 +345,21 @@ const actors = [0, 1].map(player => {
   return {pawn, carried};
 });
 let floorRoster = '';
-const lastPositions = [];
 function paintFloor(state) {
   for (const [id, marker] of floorStations) {
     marker.hidden = id === 'dining' && state.day < 2;
     marker.classList.toggle('occupied', state.crew.some(worker => worker.station === id) && state.phase === 'active');
-    marker.classList.toggle('nearby', state.phase === 'active' &&
-      state.crew.some((worker, player) => !worker.station && cafe.nearby(player) === id));
   }
   state.crew.forEach((worker, player) => {
     const {pawn, carried} = actors[player];
     pawn.style.left = (worker.x + (player === 0 ? -2.5 : 2.5)) + '%';
     pawn.style.top = worker.y + (player === 0 ? 0 : 4) + '%';
     pawn.style.setProperty('--face', worker.facing ?? 1);
-    const color = coat(player);
-    pawn.style.setProperty('--cat-fur', colors[color.choice || color.automatic][1]);
-    const position = worker.x + '/' + worker.y;
-    pawn.classList.toggle('walking', state.phase === 'active' && !isPaused() && lastPositions[player] !== position);
-    lastPositions[player] = position;
-    const stop = stations[worker.station ?? worker.destination];
-    pawn.setAttribute('aria-label', label(player) + (stop ? ' · ' + stop.name : ''));
+    pawn.classList.toggle('walking', state.phase === 'active' && !isPaused() && !!worker.moving);
+    const selected = coat(player);
+    pawn.style.setProperty('--cat-fur', colors[selected.choice || selected.automatic][1]);
+    pawn.setAttribute('aria-label', label(player) + ' · ' + (worker.station ? stations[worker.station].name
+      : worker.destination ? 'Walking to ' + stations[worker.destination].name : 'On the floor'));
     const held = state.hands[player];
     setText(carried, held ? (held.status === 'ready' ? menu[held.recipe].icon : '🧾') : '');
   });
@@ -427,13 +424,15 @@ function render() {
   paintFloor(cafe.state);
 
   const nextBoard = JSON.stringify([
-    orders.map(order => [order.id, order.status, order.player, Math.ceil(order.expires - time), label(order.player)]),
+    orders.map(order => [order.id, order.status, order.stage, order.step, order.player, Math.ceil(order.expires - time),
+      order.bakeAt && Math.ceil(order.bakeAt - time), label(order.player)]),
     cats.map(cat => [cat.id, Math.floor(cat.food), Math.floor(cat.joy), cat.trust, cafe.canAdopt(cat)]),
   ]);
   if (boardsKey !== nextBoard) paintBoards(orders, cats, training, time);
   boardsKey = nextBoard;
+  paintDispatch();
   const statuses = seats.map((id, player) => label(player) + ' · ' +
-    (mode === 'practice' ? 'Shared screen' : connected.has(id) ? 'Connected' : 'Waiting for phone'));
+    (mode === 'practice' ? localPads[player] !== null ? 'Stick to move · A to act · bumpers to select' : 'Shared screen' : connected.has(id) ? 'Connected' : 'Waiting for phone'));
   if (playersKey !== statuses.join('|')) {
     playersKey = statuses.join('|');
     $('players').replaceChildren(...statuses.map(status => element('span', status)));
@@ -443,7 +442,7 @@ function render() {
   if (!$('practice').hidden) {
     const items = describe(['practice-0', 'practice-1']);
     practice.forEach((panel, player) => panel.update({
-      ...items['practice-' + player], name: 'Player ' + (player + 1),
+      ...items['practice-' + player], name: label(player), gamepad: localPads[player] !== null,
     }));
   }
 }
@@ -459,8 +458,13 @@ function paintBoards(orders, cats, training, time) {
     meter.classList.toggle('urgent', !training && order.expires - time <= 8);
     meter.setAttribute('aria-label', recipe.name + ' patience');
     body.append(element('strong', recipe.name), meter);
-    row.append(element('span', recipe.icon), body, element('small',
-      order.status === 'new' ? 'Open ticket' : (order.status === 'ready' ? 'Ready · ' : 'Preparing · ') + label(order.player)));
+    const ovenSeconds = Math.ceil(order.bakeAt - time);
+    const step = order.status === 'oven' ? ovenSeconds > 0 ? 'Oven · ' + ovenSeconds + 's' : 'Oven · Collect'
+      : order.status === 'new' ? 'Unclaimed' : order.status === 'ready' ? label(order.player) + ' · Serve'
+        : label(order.player) + ' · ' + workFor(order).label;
+    body.append(element('small', step, 'ticket-detail'));
+    row.append(element('span', recipe.icon), body,
+      element('small', training ? 'Practice' : Math.max(0, Math.ceil(order.expires - time)) + 's'));
     return row;
   });
   $('orders').replaceChildren(...(tickets.length ? tickets : [element('p', 'No orders waiting.')]));
@@ -488,6 +492,78 @@ function paintBoards(orders, cats, training, time) {
 
 }
 
+let dispatchKey;
+function paintDispatch() {
+  const {phase, crew, hands, orders, day, dishes} = cafe.state;
+  const dispatch = $('dispatch');
+  dispatch.hidden = phase !== 'active';
+  if (dispatch.hidden) return;
+  const oven = orders.find(order => order.status === 'oven');
+  const rows = crew.map((worker, player) => {
+    const held = hands[player];
+    const work = held && workFor(held);
+    const job = held ? held.status === 'ready' ? 'Serve ' + menu[held.recipe].name
+      : (menu[held.recipe].stages ? 'Step ' + ((held.stage ?? 0) + 1) + '/' + menu[held.recipe].stages.length + ' · ' : '') + work.label
+      : 'Free to grab a ticket or help';
+    const location = stations[worker.station]?.name ?? (worker.destination
+      ? 'Walking to ' + stations[worker.destination].name : 'On the floor');
+    return [label(player), location, job];
+  });
+  const ovenTime = oven ? Math.ceil(oven.bakeAt - cafe.state.time) : null;
+  const urgent = orders.filter(order => order.expires - cafe.state.time <= 8).length;
+  const key = JSON.stringify([rows, ovenTime, urgent, dishes, day]);
+  if (key === dispatchKey) return;
+  dispatchKey = key;
+  const strip = rows.map(([name, location, job], i) => {
+    const card = element('article', '', 'dispatch-player');
+    card.append(element('strong', (i + 1) + ' · ' + name), element('span', location), element('small', job));
+    return card;
+  });
+  if (oven || day >= 2 || urgent) {
+    const card = element('article', '', 'dispatch-alerts');
+    if (urgent) card.append(element('strong', urgent + (urgent === 1 ? ' guest is' : ' guests are') + ' about to leave'));
+    if (oven) card.append(element('span', ovenTime > 0 ? '🥐 Oven · ' + ovenTime + 's' : ovenTime < -8
+      ? '🥐 Overdone · Collect to retry' : '🥐 Ready · Either player can collect'));
+    if (day >= 2) card.append(element('small', dishes + ' of 3 tables need clearing'));
+    strip.push(card);
+  }
+  dispatch.replaceChildren(...strip);
+}
+
+function sampleGamepads() {
+  try {
+    return Array.from(navigator.getGamepads?.() ?? []).filter(pad => pad?.connected && pad.mapping === 'standard');
+  } catch {
+    return [];
+  }
+}
+
+function assignGamepads() {
+  for (let player = 0; player < 2; player++) {
+    if (!gamepads.some(pad => pad.index === localPads[player])) localPads[player] = null;
+  }
+  for (const pad of gamepads) {
+    if (localPads.includes(pad.index)) continue;
+    const open = localPads.indexOf(null);
+    if (open < 0) break;
+    localPads[open] = pad.index;
+  }
+  return localPads.map(index => gamepads.find(pad => pad.index === index));
+}
+
+function readGamepad(pad, player) {
+  const buttons = [0, 4, 5].map(button => !!pad?.buttons[button]?.pressed);
+  const previous = lastButtons[player];
+  lastButtons[player] = buttons;
+  if (!pad || isPaused()) return [0, 0];
+  if (buttons[1] && !previous[1]) practice[player].gamepad('previous');
+  if (buttons[2] && !previous[2]) practice[player].gamepad('next');
+  if (buttons[0] && !previous[0]) practice[player].gamepad('activate');
+  const dpadX = Number(!!pad.buttons[15]?.pressed) - Number(!!pad.buttons[14]?.pressed);
+  const dpadY = Number(!!pad.buttons[13]?.pressed) - Number(!!pad.buttons[12]?.pressed);
+  return [dpadX || pad.axes[0], dpadY || pad.axes[1]];
+}
+
 function step() {
   const now = performance.now();
   const elapsed = Math.min(.25, (now - lastTime) / 1000);
@@ -499,18 +575,16 @@ function step() {
     for (const id of connected) {
       if (seats.includes(id)) continue;
       const vacant = seats.findIndex(seat => seat === null || !connected.has(seat));
-      if (vacant >= 0) {
-        phoneCoats.delete(seats[vacant]);
-        seats[vacant] = id;
-      }
+      if (vacant >= 0) seats[vacant] = id;
     }
-    const wasWaiting = waiting;
     waiting = mode === 'phones' && ['active', 'shop'].includes(cafe.state.phase) &&
       seats.some(id => !connected.has(id));
-    if (waiting && !wasWaiting) cafe.stopSteering();
   }
+  gamepads = sampleGamepads();
   const before = cafe.state.phase;
-  if (!isPaused()) cafe.tick(elapsed);
+  const axes = mode === 'practice' ? assignGamepads().map(readGamepad)
+    : seats.map(id => pads.find(pad => pad.index === id)?.axes);
+  if (!isPaused()) cafe.tick(elapsed, axes);
   if (before !== cafe.state.phase || (cafe.state.phase === 'active' && now - lastSave >= 5000)) save();
   render();
 }

@@ -5,12 +5,20 @@
     {name: 'Espresso', icon: '☕', value: 7, kind: 'pour', ingredients: []},
     {name: 'Strawberry Latte', icon: '🍓', value: 10, kind: 'recipe', ingredients: ['Espresso', 'Milk', 'Strawberry', 'Foam']},
     {name: 'Peach Paw Toast', icon: '🍑', value: 12, kind: 'memory', ingredients: ['Peach', 'Honey', 'Cream', 'Berries']},
-    {name: 'Honey Matcha', icon: '🍵', value: 16, kind: 'whisk', ingredients: [], extraTime: 8},
-    {name: 'Iced Mocha', icon: '🧊', value: 20, kind: 'measure',
-      ingredients: ['Chocolate', 'Espresso', 'Milk'], extraTime: 12},
+    {name: 'Honey Matcha', icon: '🍵', value: 19, stages: [
+      {kind: 'whisk', label: 'Whisk the matcha', station: 'kitchen'},
+      {kind: 'pour', label: 'Pour the milk', station: 'espresso'},
+    ]},
+    {name: 'Iced Mocha', icon: '🧊', value: 20, kind: 'measure', ingredients: ['Chocolate', 'Espresso', 'Milk'], extraTime: 8},
+    {name: 'Honey Croissant', icon: '🥐', value: 23, stages: [
+      {kind: 'bake', label: 'Bake the croissant', station: 'kitchen'},
+      {kind: 'recipe', label: 'Glaze and plate', station: 'espresso', ingredients: ['Honey', 'Butter', 'Sugar', 'Plate']},
+    ]},
+    {name: 'Berry Fizz', icon: '🫐', value: 27, stages: [
+      {kind: 'fizz', label: 'Carbonate the berries', station: 'espresso'},
+      {kind: 'memory', label: 'Add the fruit garnish', station: 'kitchen', ingredients: ['Blueberry', 'Lemon', 'Mint', 'Ice']},
+    ]},
   ];
-  const whiskStrokes = 8;
-  const measureTolerance = [5, 4, 3];
   const roster = [
     ['Miso', 'ginger'], ['Plum', 'plum'], ['Sesame', 'cream'], ['Biscuit', 'ginger'],
     ['Poppy', 'plum'], ['Clover', 'cream'], ['Fig', 'ginger'], ['Chai', 'plum'], ['Taffy', 'cream'], ['Mochi', 'cream'], ['Clementine', 'ginger'],
@@ -25,15 +33,24 @@
     {orders: 4, homes: 1}, {orders: 4, homes: 2},
   ];
   const upgrades = [
-    {name: 'Patient Patrons', costs: [22, 34, 47], effects: [0, 12, 18, 24],
-      describe: effect => 'Orders get ' + effect + ' extra seconds.'},
-    {name: 'Cozy Cat Beds', costs: [25, 34, 46], effects: [0, 43, 56, 68],
-      describe: effect => 'Foster needs drop ' + effect + '% more slowly.'},
-    {name: 'Tip Jar', costs: [30, 32, 44], effects: [0, 3, 5, 8],
-      describe: effect => 'Earn $' + effect + ' extra per order.'},
-    {name: 'Express Aprons', costs: [36, 38, 50], effects: [0, 35, 45, 55],
-      describe: effect => 'Both baristas walk ' + effect + '% faster.'},
+    {name: 'Patient Patrons', tiers: [[22, '+12 seconds of patience'], [36, '+18 seconds of patience'], [52, '+24 seconds of patience']]},
+    {name: 'Cozy Cat Beds', tiers: [[25, 'Needs drain 43% slower'], [40, 'Needs drain 56% slower'], [55, 'Needs drain 68% slower']]},
+    {name: 'Tip Jar', tiers: [[24, '+$3 per order'], [39, '+$5 per order'], [58, '+$8 per order']]},
+    {name: 'Express Aprons', tiers: [[26, 'Walk 35% faster'], [40, 'Walk 45% faster'], [58, 'Walk 55% faster']]},
+    {name: 'Recipe Book', tiers: [[20, 'Unlock Honey Matcha'], [32, 'Unlock Honey Croissant'], [48, 'Unlock Berry Fizz']]},
+    {name: 'Kitchen Equipment', tiers: [[28, 'Oven runs 25% faster'], [43, 'Oven runs 40% faster'], [62, 'Oven runs 50% faster']]},
   ];
+  const rank = (owned, id) => Math.min(3, owned.filter(item => item === id).length);
+  const recipeIds = (day, owned) => [...Array.from({length: Math.min(3, day + 1)}, (_, i) => i),
+    ...(day >= 4 ? [4] : []), ...[3, 5, 6].slice(0, rank(owned, 4))];
+  function shopItems(day, owned) {
+    return upgrades.map(({name, tiers}, id) => {
+      const level = rank(owned, id);
+      const tier = tiers[level];
+      return {id, name, level, max: tiers.length, cost: tier?.[0], description: tier?.[1] ?? tiers.at(-1)[1],
+        locked: !!tier && (id === 4 ? level > day : id === 5 && rank(owned, 4) < 2)};
+    });
+  }
   const stations = {
     tickets: {name: 'Tickets', x: 15, y: 42},
     espresso: {name: 'Espresso bar', x: 39, y: 42},
@@ -43,6 +60,11 @@
     dining: {name: 'Dining room', x: 70, y: 70},
   };
   const prepStation = kind => kind === 'memory' ? 'kitchen' : 'espresso';
+  function workFor(order) {
+    const recipe = menu[order.recipe];
+    return recipe.stages?.[order.stage ?? 0] ??
+      {kind: recipe.kind, label: recipe.name, station: prepStation(recipe.kind), ingredients: recipe.ingredients};
+  }
   const totalShifts = shifts.length;
   const goal = 4;
 
@@ -62,8 +84,6 @@
     ];
   }
 
-  const initialLevels = owned => upgrades.map((_, id) => Number(owned?.includes(id) ?? false));
-
   function readCheckpoint(raw) {
     if (!raw || !Number.isInteger(raw.day) || raw.day < 0 || raw.day >= shifts.length ||
         !Number.isFinite(raw.cash) || raw.cash < 0 || !Array.isArray(raw.cats) ||
@@ -73,9 +93,9 @@
         !raw.cats.every(cat => cat && Number.isInteger(cat.id) && roster[cat.id] &&
           Number.isFinite(cat.food) && Number.isFinite(cat.joy) && Number.isInteger(cat.trust))) return {};
     const {day, cash, adopted, served, catIndex} = raw;
-    const upgradeLevels = Array.isArray(raw.upgradeLevels) && raw.upgradeLevels.length === upgrades.length &&
-      raw.upgradeLevels.every((level, id) => Number.isInteger(level) && level >= 0 && level <= upgrades[id].costs.length)
-      ? raw.upgradeLevels.slice() : initialLevels(Array.isArray(raw.upgrades) ? raw.upgrades : []);
+    const owned = Array.isArray(raw.upgradeLevels) ? raw.upgradeLevels.slice(0, 4).flatMap((level, id) =>
+      Array(Number.isInteger(level) ? Math.max(0, Math.min(3, level)) : 0).fill(id))
+      : Array.isArray(raw.upgrades) ? raw.upgrades.filter(id => Number.isInteger(id) && upgrades[id]) : [];
     const history = Array.isArray(raw.history) ? raw.history.filter(entry => entry && Number.isInteger(entry.day) &&
       entry.day >= 0 && entry.day < shifts.length && Number.isInteger(entry.stars) && entry.stars >= 0 && entry.stars <= 3) : [];
     const cats = raw.cats.map(cat => ({id: cat.id, name: roster[cat.id][0], coat: roster[cat.id][1],
@@ -88,12 +108,12 @@
       ['arrivals','served','adoptions','earned','missed','flawless','cleaned'].every(
         key => Number.isFinite(resume.stats?.[key]) && resume.stats[key] >= 0) &&
       Number.isInteger(resume.dishes) && resume.dishes >= 0 && resume.dishes <= tableCount;
-    if (!validShift) return {day, cash, adopted, served, catIndex, cats, upgradeLevels, history, completed: raw.completed === true};
+    if (!validShift) return {day, cash, adopted, served, catIndex, cats, upgrades: owned, history, completed: raw.completed === true};
     const validStation = station => typeof station === 'string' && Object.hasOwn(stations, station);
     const crew = Array.isArray(resume.crew) && resume.crew.length === 2 && resume.crew.every(worker =>
       worker && [worker.x, worker.y].every(v => Number.isFinite(v) && v >= 0 && v <= 100) &&
       (worker.destination === null || validStation(worker.destination)) &&
-      (worker.station === null || (validStation(worker.station) && worker.destination === worker.station)))
+      (worker.station === null || validStation(worker.station)))
       ? resume.crew.map(({x, y, station, destination, facing}) => ({x, y, station, destination, facing: facing === -1 ? -1 : 1}))
       : defaultCrew();
     const players = new Set();
@@ -103,64 +123,43 @@
           !Number.isInteger(order.recipe) || !menu[order.recipe] ||
           !Number.isFinite(order.expires) || order.expires <= resume.time ||
           !Number.isFinite(order.patience) || order.patience <= 0) return false;
-      if (order.status !== 'new') {
-        const {kind} = menu[order.recipe];
-        const validPattern = Array.isArray(order.pattern) && (kind === 'measure'
-          ? order.pattern.length === 3 && order.pattern.every(amount => Number.isInteger(amount) && amount >= 10 && amount <= 90)
-          : order.pattern.length <= 4 && order.pattern.every(choice => Number.isInteger(choice) && choice >= 0 && choice < 4));
-        const maxStep = kind === 'whisk' ? whiskStrokes : order.pattern?.length;
+      const legacyWhisk = order.recipe === 3 && order.stage === undefined && order.pattern?.length === 0;
+      if (order.status === 'oven' && (!Number.isFinite(order.bakeAt) || order.recipe !== 5)) return false;
+      if (order.status !== 'new' && order.status !== 'oven') {
         if (!['prep', 'ready'].includes(order.status) || ![0, 1].includes(order.player) || players.has(order.player) ||
-            !validPattern || !Number.isInteger(order.step) || order.step < 0 || order.step > maxStep ||
+            !Array.isArray(order.pattern) || order.pattern.length > 8 ||
+            !order.pattern.every(choice => Number.isInteger(choice) && choice >= 0 &&
+              choice <= (menu[order.recipe].kind === 'measure' ? 100 : 3)) ||
+            !Number.isInteger(order.step) || order.step < 0 || order.step > (legacyWhisk ? 8 : order.pattern.length) ||
             !Number.isInteger(order.errors) || order.errors < 0 ||
             !Number.isInteger(order.attempt) || order.attempt < 0) return false;
         players.add(order.player);
       }
       orderIds.add(order.id);
       return true;
-    }).map(({id, recipe, expires, patience, status, player, pattern, step, errors, attempt, lastMiss}) =>
-      ({id, recipe, expires, patience, status, player: status === 'new' ? undefined : player,
-        pattern, step: menu[recipe].kind === 'whisk' && status === 'prep' ? 0 : step, errors,
-        attempt: Number.isInteger(attempt) ? attempt : undefined, lastMiss: lastMiss === true})) : [];
+    }).map(({id, recipe, expires, patience, status, player, pattern, step, errors, attempt, lastMiss, stage, bakeAt}) =>
+      ({id, recipe, expires, patience, status, player: ['new', 'oven'].includes(status) ? undefined : player,
+        stage: Number.isInteger(stage) && stage >= 0 && stage < (menu[recipe].stages?.length ?? 1) ? stage : 0, bakeAt,
+        pattern: recipe === 3 && status === 'prep' && !pattern?.length ? [0, 1, 2, 3, 0, 1, 2, 3] : pattern,
+        step: recipe === 3 && status === 'prep' && !pattern?.length ? 0 : step, errors, attempt: Number.isInteger(attempt) ? attempt : undefined, lastMiss: lastMiss === true})) : [];
     const orderSerial = Math.max(0, ...orders.map(order => order.id),
       Number.isInteger(resume.orderSerial) ? resume.orderSerial : 0);
     const nextArrival = Number.isFinite(resume.nextArrival) ? Math.max(resume.time, resume.nextArrival) : resume.time + 6;
-    return {day, cash, adopted, served, catIndex, cats, upgradeLevels, history, completed: raw.completed === true,
+    return {day, cash, adopted, served, catIndex, cats, upgrades: owned, history, completed: raw.completed === true,
       resume: {phase: resume.phase, time: resume.time, stats: resume.stats, dishes: resume.dishes,
         orders, crew, orderSerial, nextArrival}};
   }
 
   function createCafe(saved = {}, random = Math.random, training = false) {
     const state = {
-      day: 0, cash: 0, adopted: [], served: 0, catIndex: 0, cats: [], history: [], ...saved,
-      upgradeLevels: saved.upgradeLevels?.slice() ?? initialLevels(saved.upgrades),
+      day: 0, cash: 0, adopted: [], served: 0, catIndex: 0, cats: [], upgrades: [], history: [], ...saved,
       training, dishes: 0,
       phase: 'lobby', time: 0, orders: [], hands: [null, null], stats: null,
       crew: defaultCrew(),
       note: 'Pair two phones or try shared-screen practice.',
     };
-    const effect = id => upgrades[id].effects[state.upgradeLevels[id]];
     let id = 0;
     let nextArrival = 0;
-    const directions = [null, null];
-
-    function stopSteering() {
-      directions.fill(null);
-    }
-
-    function nearby(player) {
-      const worker = state.crew[player];
-      let station = null;
-      let distance = 7;
-      for (const [id, point] of Object.entries(stations)) {
-        if (id === 'dining' && state.day < 2) continue;
-        const gap = Math.hypot(point.x - worker.x, (point.y - worker.y) * .56);
-        if (gap < distance) {
-          station = id;
-          distance = gap;
-        }
-      }
-      return station;
-    }
 
     function addCat() {
       if (state.catIndex >= Math.min(roster.length, 3 + state.day * 2)) return;
@@ -176,15 +175,17 @@
     function arrive() {
       const capacity = state.day >= 2 ? tableCount - state.dishes : 5;
       if (state.orders.length >= capacity) return;
-      const recipe = state.stats.arrivals++ === 0 ? Math.min(state.day, menu.length - 1)
-        : Math.floor(random() * Math.min(state.day + 1, menu.length));
-      const patience = (training ? Infinity : 34 - state.day) + effect(0) + (menu[recipe].extraTime ?? 0);
-      state.orders.push({id: ++id, recipe, patience, expires: state.time + patience, status: 'new'});
+      const available = recipeIds(state.day, state.upgrades);
+      const openings = state.stats.arrivals++;
+      const recipe = openings === 0 ? state.day >= 4 ? 4 : Math.min(state.day, 2)
+        : openings === 1 && [3, 5, 6].includes(available.at(-1)) ? available.at(-1) : available[Math.floor(random() * available.length)];
+      const patience = (training ? Infinity : 34 - state.day) + [0, 12, 18, 24][rank(state.upgrades, 0)] +
+        (menu[recipe].stages ? 13 : menu[recipe].extraTime ?? 0);
+      state.orders.push({id: ++id, recipe, patience, expires: state.time + patience, status: 'new', stage: 0});
     }
 
     function start() {
       if (!['lobby', 'shop'].includes(state.phase)) return;
-      stopSteering();
       const resume = state.phase === 'lobby' ? state.resume : null;
       state.resume = null;
       if (resume) {
@@ -222,20 +223,23 @@
       state.phase = state.day === totalShifts - 1 ? 'final' : 'shop';
     }
 
-    function walk(seconds) {
-      const speed = 29 * (1 + effect(3) / 100);
-      for (const [player, worker] of state.crew.entries()) {
-        const direction = directions[player];
-        if (direction && direction.until <= state.time) directions[player] = null;
-        const active = directions[player];
-        if (active) {
-          const {x, y} = active;
-          worker.x = Math.max(5, Math.min(95, worker.x + x * speed * seconds));
-          worker.y = Math.max(31, Math.min(93, worker.y + y * speed * seconds / .56));
-          if (Math.abs(x) > .05) worker.facing = Math.sign(x);
-          continue;
+    function move(seconds, inputs) {
+      const speed = 29 * [1, 1.35, 1.45, 1.55][rank(state.upgrades, 3)];
+      state.crew.forEach((worker, index) => {
+        const [x = 0, y = 0] = inputs[index] ?? [];
+        const strength = Math.hypot(x, y);
+        if (Number.isFinite(strength) && strength > .18) {
+          const step = seconds * speed / Math.max(1, strength);
+          worker.x = Math.max(7, Math.min(94, worker.x + x * step));
+          worker.y = Math.max(34, Math.min(89, worker.y + y * step / .62));
+          worker.destination = null;
+          worker.station = nearbyStation(worker);
+          worker.moving = true;
+          if (Math.abs(x) > .1) worker.facing = Math.sign(x);
+          return;
         }
-        if (!worker.destination || worker.station === worker.destination) continue;
+        worker.moving = false;
+        if (!worker.destination || worker.station === worker.destination) return;
         const destination = stations[worker.destination];
         const dx = destination.x - worker.x;
         const dy = destination.y - worker.y;
@@ -245,15 +249,52 @@
         worker.y += dy * step;
         if (Math.abs(dx) > .2) worker.facing = Math.sign(dx);
         if (step === 1) worker.station = worker.destination;
-      }
+        else worker.moving = true;
+      });
     }
 
-    function tick(seconds) {
+    function nearbyStation(worker) {
+      let nearest = null;
+      let distance = 8;
+      for (const [id, station] of Object.entries(stations)) {
+        if (id === 'dining' && state.day < 2) continue;
+        const gap = Math.hypot(station.x - worker.x, (station.y - worker.y) * .62);
+        if (gap < distance) {
+          distance = gap;
+          nearest = id;
+        }
+      }
+      return nearest;
+    }
+
+    function prepare(order) {
+      const work = workFor(order);
+      const patterns = {
+        memory: () => Array.from({length: state.day >= 4 ? 4 : 3}, () => Math.floor(random() * 4)),
+        whisk: () => [0, 1, 2, 3, 0, 1, 2, 3],
+        fizz: () => [0, 1, 2],
+        measure: () => [20, 35, 65].map(base => base + Math.floor(random() * 5) * 5),
+      };
+      order.pattern = patterns[work.kind]?.() ?? (work.ingredients ?? []).map((_, i) => i);
+      order.step = 0;
+      order.lastMiss = false;
+      order.attempt = (order.attempt ?? -1) + 1;
+    }
+
+    function advance(order) {
+      if ((order.stage ?? 0) + 1 < (menu[order.recipe].stages?.length ?? 1)) {
+        order.stage = (order.stage ?? 0) + 1;
+        prepare(order);
+        state.note = menu[order.recipe].name + ' · Next: ' + workFor(order).label;
+      } else order.status = 'ready';
+    }
+
+    function tick(seconds, inputs = []) {
       if (state.phase !== 'active') return;
       state.time = training ? state.time + seconds : Math.min(shifts[state.day][1], state.time + seconds);
-      walk(seconds);
+      move(seconds, inputs);
       if (training) return;
-      const decay = 1 - effect(1) / 100;
+      const decay = [1, .57, .44, .32][rank(state.upgrades, 1)];
       for (const cat of state.cats) {
         cat.food = Math.max(0, cat.food - seconds * 1.3 * decay);
         cat.joy = Math.max(0, cat.joy - seconds * 1.1 * decay);
@@ -281,16 +322,12 @@
       const {action, target, value} = message;
       if (![0, 1].includes(player)) return false;
       if (state.phase === 'shop' && target === state.day) {
-        if (action === 'buy') {
-          const {id, level} = value ?? {};
-          if (!Number.isInteger(id) || !upgrades[id]) return false;
-          const upgrade = upgrades[id];
-          const current = state.upgradeLevels[id];
-          const cost = upgrade.costs[current];
-          if (level !== current + 1 || level > state.day + 1 || cost === undefined || state.cash < cost) return false;
-          state.cash -= cost;
-          state.upgradeLevels[id] = level;
-          state.note = upgrade.name + ' reached level ' + level + '.';
+        const upgrade = shopItems(state.day, state.upgrades)[value?.id ?? value];
+        if (action === 'buy' && upgrade && (value?.level ?? 0) === upgrade.level &&
+            !upgrade.locked && upgrade.cost !== undefined && state.cash >= upgrade.cost) {
+          state.cash -= upgrade.cost;
+          state.upgrades.push(upgrade.id);
+          state.note = upgrade.name + ' · Tier ' + (upgrade.level + 1) + ' installed.';
           return true;
         }
         if (action === 'next') {
@@ -301,29 +338,8 @@
       }
       if (state.phase !== 'active') return false;
       const worker = state.crew[player];
-      if (action === 'move') {
-        if (!Array.isArray(value) || value.length !== 2 || !value.every(Number.isFinite)) return false;
-        const [x, y] = value.map(axis => Math.max(-1, Math.min(1, axis)));
-        const magnitude = Math.hypot(x, y);
-        if (magnitude < .12) {
-          directions[player] = null;
-          return true;
-        }
-        const scale = Math.min(1, magnitude) / magnitude;
-        directions[player] = {x: x * scale, y: y * scale, until: state.time + .4};
-        worker.station = worker.destination = null;
-        return true;
-      }
-      if (action === 'interact') {
-        const station = nearby(player);
-        if (!station) return false;
-        directions[player] = null;
-        worker.station = worker.destination = station;
-        return true;
-      }
       if (action === 'travel' && typeof target === 'string' && Object.hasOwn(stations, target)) {
-        if (target === worker.destination || (target === 'dining' && state.day < 2)) return false;
-        directions[player] = null;
+        if (target === worker.destination || target === worker.station || (target === 'dining' && state.day < 2)) return false;
         worker.destination = target;
         worker.station = null;
         return true;
@@ -340,26 +356,30 @@
       if (action === 'claim' && worker.station === 'tickets' && order?.status === 'new' && !held) {
         order.player = player;
         order.status = 'prep';
-        const recipe = menu[order.recipe];
-        if (recipe.kind === 'measure') {
-          order.pattern = recipe.ingredients.map((_, step) => [20, 35, 65][step] + Math.floor(random() * 5) * 5);
-        } else if (recipe.kind === 'memory') {
-          order.pattern = Array.from({length: state.day >= 4 ? 4 : 3}, () => Math.floor(random() * 4));
-        } else {
-          order.pattern = recipe.ingredients.map((_, step) => step);
+        if (!order.pattern) {
+          order.errors = 0;
+          prepare(order);
         }
-        delete order.strokeAt;
-        order.step = 0;
-        order.errors = 0;
-        order.lastMiss = false;
-        order.attempt = (order.attempt ?? -1) + 1;
         state.hands[player] = order;
+        return true;
+      }
+      if (action === 'collect' && worker.station === 'kitchen' && !held && order?.status === 'oven' &&
+          state.time >= order.bakeAt) {
+        order.player = player;
+        order.status = 'prep';
+        state.hands[player] = order;
+        if (state.time > order.bakeAt + 8) {
+          order.errors++;
+          order.lastMiss = true;
+          state.note = 'The bake went too long. Start a fresh croissant.';
+        } else advance(order);
         return true;
       }
       if (order && held === order) {
         const recipe = menu[order.recipe];
         if (action === 'release') {
           order.status = 'new';
+          order.attempt++;
           delete order.player;
           state.hands[player] = null;
           return true;
@@ -374,47 +394,58 @@
           state.note = 'Ticket handed to the other barista.';
           return true;
         }
-        const atPrep = worker.station === prepStation(recipe.kind);
-        if (action === 'pour' && atPrep && recipe.kind === 'pour' && order.status === 'prep' &&
-            value?.attempt === order.attempt && Number.isFinite(value.elapsed) && value.elapsed >= 0 && value.elapsed <= 1800) {
-          order.attempt++;
-          if (value.elapsed >= (training ? 450 : 720) && value.elapsed <= (training ? 1440 : 1170)) order.status = 'ready';
-          else order.errors++;
-          return true;
-        }
-        if (action === 'whisk' && atPrep && recipe.kind === 'whisk' && order.status === 'prep' &&
-            value?.attempt === order.attempt && [-1, 1].includes(value.direction)) {
-          const since = state.time - (order.strokeAt ?? -Infinity);
-          if (since < .1) return false;
-          const expected = order.step % 2 ? 1 : -1;
-          order.lastMiss = value.direction !== expected || (order.step > 0 && since > 1.1);
-          if (order.lastMiss) {
-            order.step = value.direction === -1 ? 1 : 0;
-            order.errors++;
-          } else if (++order.step === whiskStrokes) order.status = 'ready';
-          order.strokeAt = state.time;
-          order.attempt++;
-          return true;
-        }
-        if (action === 'measure' && atPrep && recipe.kind === 'measure' && order.status === 'prep' &&
-            value?.attempt === order.attempt && Number.isInteger(value.amount) && value.amount >= 0 && value.amount <= 100) {
-          order.lastMiss = Math.abs(value.amount - order.pattern[order.step]) > measureTolerance[order.step];
-          if (order.lastMiss) order.errors++;
-          else if (++order.step === order.pattern.length) order.status = 'ready';
-          order.attempt++;
-          return true;
-        }
-        if (action === 'ingredient' && atPrep && ['recipe', 'memory'].includes(recipe.kind) && order.status === 'prep' &&
-            value?.attempt === order.attempt && Number.isInteger(value.choice) && value.choice >= 0 && value.choice < 4) {
-          order.attempt++;
-          order.lastMiss = order.pattern[order.step] !== value.choice;
-          if (!order.lastMiss) {
-            if (++order.step === order.pattern.length) order.status = 'ready';
-          } else order.errors++;
-          return true;
+        const work = workFor(order);
+        const atPrep = worker.station === work.station;
+        if (atPrep && order.status === 'prep') {
+          if (action === 'bake' && work.kind === 'bake' && !state.orders.some(item => item.status === 'oven')) {
+            order.status = 'oven';
+            order.bakeAt = state.time + [7, 5.25, 4.2, 3.5][rank(state.upgrades, 5)];
+            order.attempt++;
+            delete order.player;
+            state.hands[player] = null;
+            state.note = 'Croissant in the oven. Either barista can collect it.';
+            return true;
+          }
+          if (value?.attempt === order.attempt) {
+            const timing = (action === 'pour' && work.kind === 'pour') || (action === 'fizz' && work.kind === 'fizz');
+            if (timing && Number.isFinite(value.elapsed) && value.elapsed >= 0 && value.elapsed <= 1800) {
+              const center = work.kind === 'fizz' ? [530, 930, 1240][order.step] : 945;
+              const tolerance = training ? 495 : work.kind === 'fizz' ? 190 : 225;
+              order.attempt++;
+              order.lastMiss = Math.abs(value.elapsed - center) > tolerance;
+              if (order.lastMiss) order.errors++;
+              else if (work.kind === 'pour' || ++order.step === order.pattern.length) advance(order);
+              return true;
+            }
+            if (action === 'measure' && work.kind === 'measure' && Number.isFinite(value.amount) &&
+                value.amount >= 0 && value.amount <= 100) {
+              order.attempt++;
+              order.lastMiss = Math.abs(value.amount - order.pattern[order.step]) > [5, 4, 3][order.step];
+              if (order.lastMiss) order.errors++;
+              else if (++order.step === order.pattern.length) advance(order);
+              return true;
+            }
+            if (action === 'whisk' && work.kind === 'whisk' && Array.isArray(value.trace) &&
+                value.trace.length > 0 && value.trace.length <= order.pattern.length - order.step &&
+                value.trace.every((choice, index) => choice === order.pattern[order.step + index])) {
+              order.attempt++;
+              order.step += value.trace.length;
+              order.lastMiss = false;
+              if (order.step === order.pattern.length) advance(order);
+              return true;
+            }
+            if (action === 'ingredient' && ['recipe', 'memory', 'whisk'].includes(work.kind) &&
+                Number.isInteger(value.choice) && value.choice >= 0 && value.choice < 4) {
+              order.attempt++;
+              order.lastMiss = order.pattern[order.step] !== value.choice;
+              if (order.lastMiss) order.errors++;
+              else if (++order.step === order.pattern.length) advance(order);
+              return true;
+            }
+          }
         }
         if (action === 'serve' && worker.station === 'service' && order.status === 'ready') {
-          const tip = (order.errors === 0 ? 2 : 0) + effect(2);
+          const tip = (order.errors === 0 ? 2 : 0) + [0, 3, 5, 8][rank(state.upgrades, 2)];
           earn(recipe.value + tip);
           state.orders = state.orders.filter(item => item !== order);
           state.hands[player] = null;
@@ -460,17 +491,17 @@
     }
 
     function snapshot() {
-      const {day, cash, adopted, served, catIndex, cats, upgradeLevels, history, phase, time, stats, dishes} = state;
+      const {day, cash, adopted, served, catIndex, cats, upgrades, history, phase, time, stats, dishes} = state;
       const resume = phase === 'active' || phase === 'shop' ? {phase, time, stats: {...stats}, dishes,
         crew: state.crew.map(worker => ({...worker})), orders: state.orders.map(order => ({...order})),
         orderSerial: id, nextArrival} : state.resume;
       return {day, cash, adopted: [...adopted], served, catIndex,
-        cats: cats.map(cat => ({...cat, careAt: {...cat.careAt}})), upgradeLevels: [...upgradeLevels], history: [...history],
+        cats: cats.map(cat => ({...cat, careAt: {...cat.careAt}})), upgrades: [...upgrades], history: [...history],
         completed: phase === 'final', resume};
     }
 
-    return {state, start, tick, task, nearby, stopSteering, canAdopt, canCare, snapshot};
+    return {state, start, tick, task, canAdopt, canCare, snapshot};
   }
 
-  globalThis.oscarCafe = {createCafe, readCheckpoint, menu, shifts, upgrades, goal, stations, prepStation, medals, whiskStrokes, measureTolerance};
+  globalThis.oscarCafe = {createCafe, readCheckpoint, menu, shifts, shopItems, recipeIds, goal, stations, prepStation, workFor, medals};
 })();

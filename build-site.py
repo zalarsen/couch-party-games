@@ -60,8 +60,7 @@ def build(output, relay):
         (destination / "index.html").write_text(html)
         for asset in assets.split():
             if folder == "Oscar Cafe" and asset == "game.js":
-                js = (ROOT / folder / asset).read_text()
-                js = js.replace("./controller.js", f"./controller.js?v={revision}")
+                js = (ROOT / folder / asset).read_text().replace("./controller.js", f"./controller.js?v={revision}")
                 js = js.replace("staff.svg#staff", f"staff.svg?v={revision}#staff")
                 (destination / asset).write_text(js)
             else:

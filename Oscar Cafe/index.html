@@ -36,6 +36,8 @@
   </div>
   <section class="notice" id="notice" aria-live="polite"></section>
   <section id="report" class="report" aria-labelledby="report-title" hidden></section>
+  <section id="dispatch" class="dispatch" aria-label="Live crew and station status" hidden></section>
+  <section class="shift-goals" id="shift-goals" aria-label="Shift goals"></section>
   <div class="stage">
   <section class="floor" aria-label="Walkable café">
     <div id="floor-stations"></div>
@@ -49,8 +51,6 @@
     <section class="station cafe-pad" id="practice-0"></section>
     <section class="station cafe-pad" id="practice-1"></section>
   </section>
-  </div>
-  <section class="shift-goals" id="shift-goals" aria-label="Shift goals"></section>
   <div class="board">
     <section class="station tickets">
       <div class="station-head"><span aria-hidden="true">☕</span><div><h2>Order counter</h2><p id="sales"></p></div></div>
@@ -61,17 +61,18 @@
       <div id="cats" class="list"></div>
     </section>
   </div>
+  </div>
   <footer id="players" class="players"></footer>
   <dialog id="instructions" class="instructions" aria-labelledby="instructions-title">
     <h2 id="instructions-title">Your first shift</h2>
     <ol>
-      <li><strong>Take a ticket.</strong> Walk to Tickets with the joystick, then tap Interact and pick an order. You can also tap a station shortcut.</li>
-      <li><strong>Make it.</strong> Drinks go to the Espresso bar. Toast goes to the Kitchen.</li>
+      <li><strong>Take a ticket.</strong> Walk up to Tickets with the joystick or choose the station, then pick an order.</li>
+      <li><strong>Make it.</strong> Follow the station shown for each step. While a croissant bakes, either player can take another job.</li>
       <li><strong>Serve it.</strong> Carry the order to the Serve counter before the guest leaves.</li>
       <li><strong>Care for fosters.</strong> Feed and play with cats. At three hearts with both needs above 48%, you can find them a home for $18.</li>
       <li><strong>Keep tables open.</strong> From shift 3 on, visit the Dining room to clear dishes.</li>
     </ol>
-    <p>Either barista can do any job. Meet at the same station to hand an order to your partner.</p>
+    <p>Gamepads use the left stick or D-pad to move, A to interact, and bumpers to select an action. Either barista can do any job. Meet at the same station to hand an order to your partner.</p>
     <form method="dialog"><button class="cafe-button primary" type="submit">Back to the café</button></form>
   </dialog>
 </main>
