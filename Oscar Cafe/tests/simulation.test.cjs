@@ -95,3 +95,18 @@ test('shift progression unlocks recipes, charges upgrades once, and restores cam
   assert.equal(cafe.snapshot().completed, true);
   assert.equal(cafe.state.served, 2);
 });
+
+test('opening a new shift clears the previous shift’s cat care cooldown', () => {
+  const cafe = createCafe();
+  cafe.start();
+  walk(cafe, 0, 'fosters');
+  cafe.tick(52);
+  const id = cafe.state.cats[0].id;
+  assert.equal(play(cafe, 0, 'feed', id), true);
+  assert.equal(play(cafe, 0, 'play', id), true);
+  cafe.tick(8);
+  assert.equal(play(cafe, 0, 'next', 0), true);
+  assert.equal(play(cafe, 0, 'feed', id), true);
+  assert.equal(play(cafe, 0, 'play', id), true);
+  assert.equal(play(cafe, 0, 'adopt', id), true);
+});

@@ -63,6 +63,7 @@
       if (!['lobby', 'shop'].includes(state.phase)) return;
       state.phase = 'active';
       state.time = 0;
+      for (const cat of state.cats) cat.careAt = {};
       state.orders = [];
       state.hands = [null, null];
       state.stats = {arrivals: 0, served: 0, adoptions: 0, earned: 0, missed: 0};

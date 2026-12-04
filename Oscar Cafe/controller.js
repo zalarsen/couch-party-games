@@ -6,14 +6,15 @@ const make = (tag, text, className) => {
 };
 
 export function createCafeController(root, send) {
-  let signature, cancel = () => {}, memoryKey, revealed = false;
+  let signature, cancel = () => {}, memoryKey, revealed = false, pendingChoice;
   const update = info => {
     const next = JSON.stringify(info);
     if (next === signature) return;
     signature = next;
     cancel();
     cancel = () => {};
-    const focused = root.contains(document.activeElement) && document.activeElement.dataset.choice;
+    const focused = pendingChoice || (root.contains(document.activeElement) && document.activeElement.dataset.choice);
+    pendingChoice = undefined;
     root.replaceChildren();
     if (!info) {
       root.append(make('p', 'Waiting for the café…'));
@@ -28,7 +29,13 @@ export function createCafeController(root, send) {
       el.type = 'button';
       el.disabled = disabled;
       el.dataset.choice = [action, target, value?.choice ?? value ?? ''].join('/');
-      el.onclick = () => send({action, target, value});
+      el.onclick = () => {
+        if (action === 'ingredient') {
+          pendingChoice = el.dataset.choice;
+          group.querySelectorAll('button').forEach(option => { option.disabled = true; });
+        }
+        send({action, target, value});
+      };
       group.append(el);
       return el;
     };
