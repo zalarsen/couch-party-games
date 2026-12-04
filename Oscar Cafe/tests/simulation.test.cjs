@@ -185,3 +185,12 @@ test('training uses a wider pour window, waits indefinitely, and ends after serv
   assert.equal(play(cafe, 1, 'adopt', cat.id), true);
   assert.equal(cafe.state.phase, 'trained');
 });
+
+test('new intake keeps later adoption goals achievable after an exceptional opening shift', () => {
+  const cafe = createCafe({day: 3, catIndex: 9, adopted: Array(9).fill('Adopted')});
+  cafe.start();
+  assert.equal(cafe.state.cats.length, 0);
+  cafe.tick(shifts[3][1]);
+  assert.equal(play(cafe, 0, 'next', 3), true);
+  assert.deepEqual(cafe.state.cats.map(cat => cat.name), ['Mochi', 'Clementine']);
+});

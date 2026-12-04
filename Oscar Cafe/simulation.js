@@ -8,7 +8,7 @@
   ];
   const roster = [
     ['Miso', 'ginger'], ['Plum', 'plum'], ['Sesame', 'cream'], ['Biscuit', 'ginger'],
-    ['Poppy', 'plum'], ['Clover', 'cream'], ['Fig', 'ginger'], ['Chai', 'plum'], ['Taffy', 'cream'],
+    ['Poppy', 'plum'], ['Clover', 'cream'], ['Fig', 'ginger'], ['Chai', 'plum'], ['Taffy', 'cream'], ['Mochi', 'cream'], ['Clementine', 'ginger'],
   ];
   const shifts = [
     ['Soft Opening', 62, 14, 12], ['The Breakfast Crowd', 70, 11, 24],
@@ -123,14 +123,15 @@
     let nextArrival = 0;
 
     function addCat() {
-      if (state.catIndex >= roster.length) return;
+      if (state.catIndex >= Math.min(roster.length, 3 + state.day * 2)) return;
       const [name, coat] = roster[state.catIndex];
       state.cats.push({id: state.catIndex++, name, coat, food: 62, joy: 42, trust: training ? 1 : 0, careAt: {}});
     }
-    if (!state.cats.length) {
-      addCat();
-      addCat();
+    function fillFosters() {
+      const vacancies = 2 - state.cats.length;
+      for (let slot = 0; slot < vacancies; slot++) addCat();
     }
+    if (!state.resume && !state.completed) fillFosters();
 
     function arrive() {
       const capacity = state.day >= 2 ? tableCount - state.dishes : 5;
@@ -157,6 +158,7 @@
       state.phase = 'active';
       state.time = 0;
       state.dishes = 0;
+      fillFosters();
       for (const cat of state.cats) cat.careAt = {};
       state.orders = [];
       state.hands = [null, null];
@@ -256,7 +258,7 @@
         state.dishes--;
         state.stats.cleaned++;
         state.note = 'Table cleared. There’s room for another guest.';
-        if (shifts[state.day][1] - state.time >= 9) arrive();
+        if (!state.orders.length) nextArrival = Math.min(nextArrival, state.time + 2);
         return true;
       }
       if (action === 'claim' && worker.station === 'tickets' && order?.status === 'new' && !held) {

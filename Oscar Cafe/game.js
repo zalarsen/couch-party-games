@@ -443,7 +443,7 @@ function paintBoards(orders, cats, training, time) {
     row.append(art, body);
     return row;
   });
-  $('cats').replaceChildren(...(fosters.length ? fosters : [element('p', 'Every foster has found a home.')]));
+  $('cats').replaceChildren(...(fosters.length ? fosters : [element('p', cafe.state.day < shifts.length - 1 ? 'New fosters arrive next shift.' : 'Every foster has found a home.')]));
 
 }
 

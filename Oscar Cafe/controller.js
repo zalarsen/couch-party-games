@@ -89,7 +89,7 @@ export function createCafeController(root, send) {
     }
     if (phase === 'active' && !held && station === 'fosters') {
       const catRow = group('Foster care');
-      if (!cats.length) catRow.append(make('p', 'All of the fosters have gone home.'));
+      if (!cats.length) catRow.append(make('p', day === 4 ? 'All of the fosters have gone home.' : 'New fosters arrive next shift.'));
       for (const cat of cats) {
         const card = make('div', '', 'cafe-care');
         const profile = make('div', '', 'care-profile');
