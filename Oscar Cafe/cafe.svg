@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 400" role="img" aria-label="An orange cat at a strawberry-pink café counter">
+  <defs>
+    <pattern id="tile" width="62" height="62" patternUnits="userSpaceOnUse">
+      <rect width="62" height="62" fill="#fbd5c9"/>
+      <path d="M0 0h31v31H0zm31 31h31v31H31z" fill="#f9b5bf"/>
+    </pattern>
+    <pattern id="stripe" width="67" height="90" patternUnits="userSpaceOnUse">
+      <rect width="67" height="90" fill="#fff0d3"/>
+      <rect width="35" height="90" fill="#f58aa8"/>
+    </pattern>
+  </defs>
+  <rect width="820" height="400" fill="#ffcc9d"/>
+  <path d="M0 0h820v93H0z" fill="#fead88"/>
+  <path d="M0 90h820v233H0z" fill="url(#tile)"/>
+  <path d="M-10 90 29 18h766l34 72v16Q813 124 796 106q-17 18-34 0-16 18-33 0-17 18-34 0-16 18-33 0-17 18-34 0-16 18-33 0-17 18-34 0-16 18-33 0-17 18-34 0-16 18-33 0-17 18-34 0-16 18-33 0-17 18-34 0-16 18-33 0-17 18-34 0-16 18-33 0-17 18-34 0-16 18-33 0-17 18-34 0-16 18-33 0-17 18-34 0-16 18-33 0-17 18-34 0-16 18-33 0-17 18-34 0z" fill="url(#stripe)" stroke="#a85866" stroke-width="3"/>
+  <g stroke="#a76464" stroke-width="5" stroke-linejoin="round">
+    <path d="M45 267V183a67 67 0 0 1 134 0v84z" fill="#ffeabb"/>
+    <path d="M56 257v-73a56 56 0 0 1 112 0v73z" fill="#bee1ce" stroke-width="3"/>
+    <path d="M112 129v129m-57-62h114" fill="none" stroke="#fbf1d7" stroke-width="8"/>
+    <path d="M63 178l28-35m37 99 30-40" stroke="#e6f4d9" stroke-width="4" stroke-linecap="round"/>
+    <path d="M207 244h399v55H207z" fill="#eb8c8f"/>
+    <path d="M205 243h402v18H205z" fill="#ffe8c2"/>
+    <rect x="652" y="150" width="119" height="111" rx="12" fill="#cc797b"/>
+    <path d="M663 170h97v69h-97z" fill="#773f56" stroke="none"/>
+    <path d="M665 239h94" stroke="#ffe4ad" stroke-width="8"/>
+    <path d="M677 192v12q0 17 13 17t13-17v-12zm43 0v12q0 17 13 17t13-17v-12z" fill="#ffd3cc" stroke="none"/>
+    <path d="M703 195q17-2 9 11h-9m43-11q16-2 9 11h-9" stroke="#ffd3cc" fill="none" stroke-width="3"/>
+    <path d="M-11 304h842v108H-11z" fill="#e76e94"/>
+    <path d="M-10 293h840v25H-10z" fill="#ffe7b6"/>
+    <path d="M0 339h820m0 45H0" stroke="#f9a7b4" stroke-width="3"/>
+    <path d="M84 293l-11-37h71l-12 37z" fill="#e89369"/>
+    <path d="M111 256q-35 0-38-28 25-3 34 14-10-25 0-44 27 15 18 43 15-17 34-7-11 21-48 22z" fill="#84b991" stroke="#649074" stroke-width="3"/>
+  </g>
+  <ellipse cx="418" cy="292" rx="167" ry="13" fill="#883b5840"/>
+  <g stroke="#663847" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M507 268q56 18 67-22 5-16-7-22-12-5-18 9-6 29-40 12" fill="#f7a25f"/>
+    <path d="M321 272q8-83 86-88 88-7 108 87 3 18-18 18H344q-24 0-23-17z" fill="#f7a25f"/>
+    <path d="M351 274q19-34 67-30 38-1 62 30l-9 14h-113z" fill="#fff0cf" stroke="none"/>
+    <path d="M340 204q-20-33-17-76 1-10 11-5 28 15 52 33 36-10 64 0 22-19 52-34 9-4 10 7 3 34-13 70 12 22-1 40-20 27-81 27-56 0-80-25-15-16 3-37z" fill="#f9ae6e"/>
+    <path d="M339 144l27 21-21 14zm156 0-26 21 20 13z" fill="#f18193" stroke="none"/>
+    <path d="M395 156l7 19m15-21v20m17-18-6 19" stroke="#de7e50"/>
+    <path d="M351 222q17-23 37-10 12 8 30 4 17 4 31-4 19-11 34 10 9 26-65 33-63-2-67-33z" fill="#fff0cf" stroke="none"/>
+    <path d="M368 204q9-12 18 0m61 0q9-12 18 0" fill="none"/>
+    <path d="M412 219h12l-6 6z" fill="#cc627c" stroke-width="3"/>
+    <path d="M418 225q-4 10-11 6m11-6q5 10 12 6m-80-15-16-4m17 12-15 4m150-12 16-4m-16 12 15 4" fill="none" stroke-width="3"/>
+    <path d="M369 267q-16 0-17 11-1 11 17 11h19m59-22q16 0 18 11 1 11-17 11h-20" fill="#ffddab"/>
+    <path d="M566 265q30-11 27 8-3 13-24 9" stroke="#8c495d" fill="#f58eaa"/>
+    <path d="M521 258h53l-5 21q-4 12-21 12t-22-12z" stroke="#8c495d" fill="#f58eaa"/>
+    <path d="M543 245q-16-14 0-24m15 22q-11-10 0-21" stroke="#fff4d6" fill="none" stroke-width="4"/>
+  </g>
+  <g fill="#fff4d6"><path d="M276 161l4 12 12 4-12 4-4 12-4-12-12-4 12-4zm289 13 3 10 10 3-10 3-3 10-3-10-10-3 10-3z"/><circle cx="292" cy="213" r="4"/><circle cx="604" cy="165" r="4"/></g>
+</svg>

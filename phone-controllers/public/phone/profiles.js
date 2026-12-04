@@ -4,11 +4,12 @@
     hoops: ['Blitz Hoops', '<path fill="#716685" d="M15 7l-8 6-3 13 10 3v12h20V29l10-3-3-13-8-6c-2 8-16 8-18 0z"/><path d="M14 34h20" stroke="currentColor" stroke-width="5"/><path d="M20 25h8m-4-4v8" stroke="#fff" stroke-width="3"/>'],
     track: ['Blitz Track', '<path fill="currentColor" d="M5 28h20l4-17h7l3 14c1 5 6 6 6 11H5z"/><path d="M5 36h40M26 23h10m-13 5h15" stroke="#fff" stroke-width="2.5"/>'],
     bedrock: ['Bedrock Rivals', '<path fill="currentColor" d="M7 29a17 17 0 0 1 34 0l4 3v6H3v-6z"/><path d="M24 13v16" stroke="#fff" stroke-width="3"/><circle cx="24" cy="26" r="5" fill="#fff"/>'],
+    cafe: ['Oscar’s Cat Cafe', '<path d="M7 20 6 7l13 8a19 19 0 0 1 10 0l13-8-1 13q9 20-17 21Q-2 40 7 20z" fill="currentColor"/><path d="M13 27q3-4 6 0m10 0q3-4 6 0m-14 5 3 3 3-3" fill="none" stroke="#622d47" stroke-width="2.5" stroke-linecap="round"/>'],
     ringout: ['Ringout', '<circle cx="24" cy="24" r="17" fill="#c0c8e6" stroke="currentColor" stroke-width="4"/><path d="M17 21h3m8 0h3m-12 8q5 4 10 0" stroke="#18232b" stroke-linecap="round" stroke-width="3" fill="none"/>'],
   };
   const icons = {
     ...Object.fromEntries(Object.entries(games).map(([id, [title, art]]) =>
-      [id, [({blitz:'Helmet', hoops:'Jersey', track:'Running shoe', bedrock:'Mining helmet', ringout:'Fighter'})[id], art]])),
+      [id, [({blitz:'Helmet', hoops:'Jersey', track:'Running shoe', bedrock:'Mining helmet', ringout:'Fighter', cafe:'Cat'})[id], art]])),
     football: ['Football', '<ellipse cx="24" cy="24" rx="20" ry="12" transform="rotate(-35 24 24)" fill="currentColor"/><path d="M16 30l16-12m-12 3l5 7m0-11l5 7" stroke="#19212d" stroke-width="2.5"/>'],
     soccer: ['Soccer ball', '<circle cx="24" cy="24" r="19" fill="currentColor"/><path fill="#19212d" d="M24 15l9 7-4 10H19l-4-10zM8 13l8-6 2 7-7 6zm24-6l8 6-3 7-7-6zM5 30l9 1 5 10-9-4zm29 1l9-1-5 7-9 4z"/><path d="M18 14l6 1 6-1M11 20l4 2m22-2l-4 2M19 32l-1 7m11-7l1 7" stroke="#19212d" stroke-width="2"/>'],
     basketball: ['Basketball', '<circle cx="24" cy="24" r="19" fill="currentColor"/><g stroke="#19212d" stroke-width="2.5" fill="none"><path d="M5 24h38M24 5v38M12 9q22 15 0 30M36 9Q14 24 36 39"/></g>'],
@@ -19,7 +20,7 @@
   };
   const accents = {
     blitz: 'Helmet color', hoops: 'Jersey stripe', track: 'Running shoes',
-    bedrock: 'Mining helmet', ringout: 'Player outline',
+    bedrock: 'Mining helmet', ringout: 'Player outline', cafe: 'Cat badge',
   };
   const colors = {
     teal: ['Teal', '#65e7cb'], blue: ['Blue', '#7abaff'], violet: ['Violet', '#be99ff'],

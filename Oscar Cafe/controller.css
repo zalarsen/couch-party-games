@@ -1,0 +1,36 @@
+.cafe-pad {color:#602b41;font:600 1rem/1.4 system-ui,sans-serif;text-align:left}
+.cafe-pad h2,.cafe-pad h3,.cafe-pad p {margin:.35rem 0 .6rem}
+.cafe-pad h2 {font-size:1.45rem}
+.cafe-pad h3 {font-size:1.02rem}
+.cafe-actions {display:flex;gap:.45rem;flex-wrap:wrap;margin-bottom:.65rem;align-items:center}
+.cafe-button {appearance:none;cursor:pointer;background:#f9c0d3;border:1px solid #b95f7b;color:#57263b;
+  border-radius:.7rem;padding:.65rem .8rem;min-height:44px;font:700 .96rem/1.25 system-ui,sans-serif}
+.cafe-button:hover {background:#ffd5e3}
+.cafe-button:active {background:#ffaf7e}
+.cafe-button:focus-visible {outline:3px solid #93436a;outline-offset:2px}
+.cafe-button:disabled {opacity:.58;cursor:default}
+.cafe-care,.cafe-upgrade {display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;padding:.45rem;
+  background:#fff1e0;border:1px solid #efb98b;border-radius:.7rem}
+.cafe-upgrade small {padding:.25rem}
+.cafe-care strong {padding-inline:.35rem}
+.cafe-minigame {display:block}
+.cafe-minigame > .cafe-button {margin:0 .4rem .4rem 0}
+.cafe-recipe {min-height:2.8em;background:#fff0db;padding:.6rem;border-radius:.55rem}
+.cafe-pour {height:23px;position:relative;margin:.7rem 0 .9rem;background:#f4bacb;border-radius:99px;overflow:hidden}
+.cafe-pour span {position:absolute;left:40%;right:35%;inset-block:0;background:#7cbc88}
+.cafe-pour i {position:absolute;inset-block:0;left:0;width:4px;background:#672543;transform:translateX(-50%)}
+
+body[data-game=cafe] {color-scheme:light;--base:#fff1e7;--panel:#f9c0d3;--edge:#b95f7b;
+  --text:#602b41;--muted:#794a59;--accent:#71374d;background:var(--base);color:var(--text);
+  overflow:auto;touch-action:manipulation}
+body[data-game=cafe] header {display:flex}
+body[data-game=cafe] #system-buttons:empty {display:none}
+body[data-game=cafe] .controller-viewport {position:static;width:100%;height:auto;min-height:100dvh;transform:none;
+  --pad-height:100dvh;overflow:visible}
+body[data-game=cafe] main {display:flex;flex-direction:column;align-items:stretch;max-width:650px;min-height:100dvh;
+  height:auto;margin:auto;padding:1rem max(1rem,env(safe-area-inset-right)) max(1rem,env(safe-area-inset-bottom))
+  max(1rem,env(safe-area-inset-left));gap:.8rem}
+body[data-game=cafe] #controls:not([hidden]) {display:block}
+body[data-game=cafe] #actions,body[data-game=cafe] #movement,body[data-game=cafe] #aim {display:none}
+body[data-game=cafe] .cafe-pad {padding:1rem;background:#fffaf4;border:1px solid #edbbad;border-radius:1rem}
+body[data-game=cafe] .controller-footer {margin-top:auto;min-height:44px}

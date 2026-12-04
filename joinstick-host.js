@@ -29,7 +29,7 @@
   const heartbeatTimeout = {blitz: 1400, track: 1400, ringout: 1500, hoops: 1600, bedrock: 1250}[game];
   const players = new Map();
   let nextId = 1_000_000;
-  let describe, onBlitzCommand, bedrockMessage, ringoutMessage;
+  let describe, onBlitzCommand, bedrockMessage, ringoutMessage, cafeMessage;
 
   function addPlayer(slot) {
     const player = {slot, index: nextId++};
@@ -113,6 +113,7 @@
       room.send(player.slot,{ringoutFeedback:Math.max(0,Math.min(80,duration))});
     },
     onRingoutMessage(callback) { ringoutMessage = callback; },
+    onCafeMessage(callback) { cafeMessage = callback; },
     onBedrockMessage(callback) { bedrockMessage = callback; },
     sample() {
       if (room.status !== 'connected') return [];
@@ -193,6 +194,9 @@
         if (Array.isArray(data.aim) && data.aim.length === 2 && data.aim.every(Number.isFinite)) {
           player.aim = data.aim.map(axis => Math.max(-1, Math.min(1, axis)));
         }
+        break;
+      case 'cafe':
+        if (data.cafe && room.connected(slot)) cafeMessage?.(player.index, data.cafe);
         break;
       case 'hoops':
         if (data.hoopsPulse === true) player.heartbeat = now;

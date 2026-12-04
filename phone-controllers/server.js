@@ -20,7 +20,17 @@ const publicUrl = args['public-url'] ?? process.env.PUBLIC_URL;
 const qrModule = `export const maxPhoneConnections = ${maxPhoneConnections};\n`
   + await readFile(new URL(import.meta.resolve('uqr')), 'utf8');
 const bedrockPhone=await readFile(new URL('../Bedrock/phone-controller.js', import.meta.url));
+const cafeAssets = new Map(await Promise.all([
+  ['controller.js', 'text/javascript'], ['controller.css', 'text/css'],
+].map(async ([file, type]) => ['/Oscar%20Cafe/' + file, {
+  type, body: await readFile(new URL('../Oscar%20Cafe/' + file, import.meta.url)),
+}])));
 const server = createServer((request, response) => {
+  const cafeAsset = cafeAssets.get(request.url);
+  if (request.method === 'GET' && cafeAsset) {
+    response.writeHead(200, {'Content-Type': cafeAsset.type + '; charset=utf-8'}).end(cafeAsset.body);
+    return;
+  }
   if(request.method==='GET' && request.url==='/Bedrock/phone-controller.js') {
     response.writeHead(200, {'Content-Type':'text/javascript; charset=utf-8','Access-Control-Allow-Origin':'*'}).end(bedrockPhone);
     return;

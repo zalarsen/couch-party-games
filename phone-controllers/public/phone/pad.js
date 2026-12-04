@@ -24,6 +24,7 @@ const games = {
       [5, 'Pick minion'], [7, 'Pick upgrade'], [2, 'Summon'], [3, 'Upgrade'], [0, 'Join'], [1, 'Leave'],
     ], hint: 'Tap Join to claim a player. Tap a picker to choose equipment.',
   },
+  cafe: {title: 'Oscar’s Cat Cafe', actions: [], hint: 'Pick orders or care for fosters.'},
   ringout: {
     title: 'Ringout', move: 'Move', aim: true, actions: [
       [2, 'Push'], [0, 'Join'], [1, 'Dodge'], [3, 'Emote'], [5, 'Trick'], [9, 'Ready'],
@@ -87,6 +88,7 @@ let nextDirectAttempt = 0;
 let relayInterval = 1000 / 60;
 let lastAim = [0, 0];
 let blitzBook, blitzMenu, blitzChoices, blitzPreview;
+let cafeController;
 let bedrockState, bedrockPicker, bedrockController, heartbeatTimer;
 const heartbeats = {
   blitz: {interval: 400, message: {blitzActive: true}},
@@ -440,7 +442,7 @@ function roomStatus(status) {
     if (gameKey === 'bedrock') neutral();
     pad.send({ready: true, couchGame: gameKey});
     heartbeat();
-    heartbeatTimer = setInterval(heartbeat, heartbeats[gameKey].interval);
+    if (heartbeats[gameKey]) heartbeatTimer = setInterval(heartbeat, heartbeats[gameKey].interval);
   } else {
     neutral();
     closeBedrockPicker();
@@ -840,7 +842,8 @@ async function connect() {
       roomStatus(status);
       if(status!=='connected') bedrockController?.reset();
       if(status!=='connected') ringoutController?.reset();
-      if (status === 'connected') openDirectLink();
+      if (status !== 'connected') cafeController?.update(null);
+      if (status === 'connected' && gameKey !== 'cafe') openDirectLink();
     });
     pad.on('message', data => {
       if(gameKey==='ringout' && !document.hidden && Number.isFinite(data?.ringoutFeedback)) navigator.vibrate?.(Math.max(0,Math.min(80,data.ringoutFeedback)));
@@ -870,12 +873,13 @@ async function connect() {
       updateLobbySelection();
     });
     const update = {blitz: updateBlitz, bedrock: updateBedrock, hoops: updateHoops,
-      track: updateTrack, ringout: updateRingout}[gameKey];
+      track: updateTrack, ringout: updateRingout, cafe: cafeController?.update}[gameKey];
     if (update) pad.on('message', data => {
       if (data && Object.hasOwn(data, gameKey)) update(data[gameKey]);
     });
     if (gameKey === 'hoops') updateHoops();
     roomStatus('connected');
+    if (gameKey === 'cafe') return;
     openDirectLink();
     const probe = () => {
       send({inputPing: performance.now()});
@@ -1025,7 +1029,15 @@ if (validCode && (lobby || game)) {
     if (document.hidden) suspendControls();
     else heartbeat();
   });
-  if(gameKey==='bedrock') {
+  if (gameKey === 'cafe') {
+    import('../Oscar%20Cafe/controller.js').then(({installCafePhone}) => {
+      cafeController = installCafePhone({send});
+      connect();
+    }).catch(error => {
+      $('status').textContent = 'Controller update unavailable. Refresh to retry.';
+      console.error(error);
+    });
+  } else if(gameKey==='bedrock') {
     import('../Bedrock/phone-controller.js').then(({installBedrockPhone})=>{
       bedrockController=installBedrockPhone({actions,sticks,send,neutral,installStick,setActionLabel,setStick,publish});
       connect();

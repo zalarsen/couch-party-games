@@ -1,0 +1,164 @@
+const make = (tag, text, className) => {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+};
+
+export function createCafeController(root, send) {
+  let signature, cancel = () => {}, memoryKey, revealed = false;
+  const update = info => {
+    const next = JSON.stringify(info);
+    if (next === signature) return;
+    signature = next;
+    cancel();
+    cancel = () => {};
+    const focused = root.contains(document.activeElement) && document.activeElement.dataset.choice;
+    root.replaceChildren();
+    if (!info) {
+      root.append(make('p', 'Waiting for the café…'));
+      return;
+    }
+    const {phase, name, held, orders, cats, day, shop, cash} = info;
+    const heading = make('h2', name || 'Oscar’s Cat Cafe');
+    heading.tabIndex = -1;
+    root.append(heading);
+    const button = (group, label, action, target, value, disabled = false) => {
+      const el = make('button', label, 'cafe-button');
+      el.type = 'button';
+      el.disabled = disabled;
+      el.dataset.choice = [action, target, value?.choice ?? value ?? ''].join('/');
+      el.onclick = () => send({action, target, value});
+      group.append(el);
+      return el;
+    };
+    const group = title => {
+      root.append(make('h3', title));
+      const row = make('div', '', 'cafe-actions');
+      root.append(row);
+      return row;
+    };
+    if (phase === 'lobby' || phase === 'spectator' || phase === 'paused' || phase === 'final') {
+      root.append(make('p', info.note));
+    }
+    if (phase === 'shop') {
+      root.append(make('p', 'Shared funds · $' + cash));
+      const choices = group('Café upgrades');
+      for (const item of shop) {
+        const itemGroup = make('div', '', 'cafe-upgrade');
+        button(itemGroup, item.name + (item.owned ? ' · Installed' : ' · $' + item.cost),
+          'buy', day, item.id, item.owned || cash < item.cost);
+        itemGroup.append(make('small', item.description));
+        choices.append(itemGroup);
+      }
+      button(root, 'Open next shift', 'next', day);
+    }
+    if (phase === 'active' && !held) {
+      memoryKey = null;
+      const ticketRow = group('Order tickets');
+      if (!orders.length) ticketRow.append(make('p', 'No open tickets. Check on the fosters!'));
+      for (const order of orders) button(ticketRow, order.icon + ' ' + order.name, 'claim', order.id);
+      const catRow = group('Foster care');
+      for (const cat of cats) {
+        const card = make('div', '', 'cafe-care');
+        card.append(make('strong', cat.name));
+        button(card, 'Feed', 'feed', cat.id, undefined, !cat.feed);
+        button(card, 'Play', 'play', cat.id, undefined, !cat.play);
+        if (cat.adopt) button(card, 'Adopt · +$18', 'adopt', cat.id);
+        catRow.append(card);
+      }
+    }
+    if (phase === 'active' && held) {
+      const {id, kind, icon, recipe, status, pattern, step, attempt, errors, ingredients} = held;
+      const area = group(icon + ' ' + recipe);
+      area.classList.add('cafe-minigame');
+      if (status === 'ready') {
+        area.append(make('p', 'Order ready!'));
+        button(area, 'Serve order', 'serve', id);
+      } else if (kind === 'pour') {
+        area.append(make('p', errors ? 'Try again. Stop the pour in the green band.' : 'Start the pour, then tap again in the green band.'));
+        const meter = make('div', '', 'cafe-pour');
+        meter.append(make('span'), make('i'));
+        area.append(meter);
+        const needle = meter.lastChild;
+        const pour = make('button', 'Start pour', 'cafe-button');
+        area.append(pour);
+        let start = null;
+        let frame;
+        cancel = () => cancelAnimationFrame(frame);
+        const finish = elapsed => {
+          cancel();
+          pour.disabled = true;
+          send({action: 'pour', target: id, value: {elapsed, attempt}});
+        };
+        function animate(now) {
+          const elapsed = Math.max(0, now - start);
+          needle.style.left = Math.min(100, elapsed / 18) + '%';
+          if (elapsed >= 1800) finish(1800);
+          else frame = requestAnimationFrame(animate);
+        }
+        pour.onclick = () => {
+          if (start !== null) return finish(Math.min(1800, performance.now() - start));
+          start = performance.now();
+          pour.textContent = 'Stop pour';
+          frame = requestAnimationFrame(animate);
+        };
+      } else {
+        if (memoryKey !== id) {
+          memoryKey = id;
+          revealed = false;
+        }
+        const recipeLine = make('p', '', 'cafe-recipe');
+        const ingredientsRow = make('div', '', 'cafe-actions');
+        const show = () => {
+          recipeLine.textContent = pattern.map(index => ingredients[index]).join(' → ');
+        };
+        area.append(recipeLine, ingredientsRow);
+        ingredients.forEach((ingredient, choice) => {
+          button(ingredientsRow, ingredient, 'ingredient', id, {choice, attempt}, kind === 'memory' && !revealed);
+        });
+        const progress = make('p', (step + 1) + ' of ' + pattern.length + (errors ? ' · Try that step again' : ''));
+        area.append(progress);
+        if (kind === 'recipe') show();
+        else {
+          recipeLine.textContent = revealed ? 'Tap the toppings in order.' : 'Memorize the toppings and tap them in order.';
+          const peek = make('button', revealed ? 'Peek again' : 'Show toppings', 'cafe-button');
+          area.append(peek);
+          let timer;
+          cancel = () => clearTimeout(timer);
+          peek.onclick = () => {
+            show();
+            peek.disabled = true;
+            ingredientsRow.querySelectorAll('button').forEach(el => { el.disabled = true; });
+            timer = setTimeout(() => {
+              revealed = true;
+              recipeLine.textContent = 'Tap the toppings in order.';
+              ingredientsRow.querySelectorAll('button').forEach(el => { el.disabled = false; });
+              ingredientsRow.querySelector('button')?.focus();
+              peek.textContent = 'Peek again';
+              peek.disabled = false;
+            }, 2800);
+          };
+        }
+      }
+      if (status === 'prep') button(area, 'Return ticket', 'release', id);
+    }
+    if (focused) {
+      const replacement = [...root.querySelectorAll('button')].find(el => el.dataset.choice === focused && !el.disabled);
+      (replacement || heading).focus({preventScroll: true});
+    }
+  };
+  return {update};
+}
+
+export function installCafePhone({send}) {
+  const root = make('section', '', 'cafe-pad');
+  const css = document.createElement('link');
+  css.rel = 'stylesheet';
+  css.href = new URL('controller.css', import.meta.url);
+  document.head.append(css);
+  document.getElementById('controls').append(root);
+  const ui = createCafeController(root, command => send({cafe: command}));
+  ui.update(null);
+  return ui;
+}
