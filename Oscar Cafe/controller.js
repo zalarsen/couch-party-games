@@ -19,7 +19,7 @@ export function createCafeController(root, send) {
       root.append(make('p', 'Waiting for the café…'));
       return;
     }
-    const {phase, name, held, orders, cats, day, shop, cash} = info;
+    const {phase, name, held, orders, cats, day, shop, cash, station, destination, stationNames} = info;
     const heading = make('h2', name || 'Oscar’s Cat Cafe');
     heading.tabIndex = -1;
     root.append(heading);
@@ -53,12 +53,30 @@ export function createCafeController(root, send) {
       }
       button(root, 'Open next shift', 'next', day);
     }
-    if (phase === 'active' && !held) {
+    if (phase === 'active') {
+      const workStation = held?.status === 'ready' ? 'service' : held?.prep;
+      const where = station ? 'At ' + stationNames[station] : 'Walking to ' + stationNames[destination] + '…';
+      const locations = group('Move around the café');
+      locations.classList.add('cafe-locations');
+      for (const [id, title] of Object.entries(stationNames)) {
+        const move = button(locations, title, 'travel', id, undefined, id === destination);
+        move.classList.toggle('next-stop', id === workStation && id !== destination);
+      }
+      root.append(make('p', where, 'cafe-location-status'));
+      if (held && station !== workStation) {
+        root.append(make('p', held.icon + ' ' + held.recipe + ' · Head to ' + stationNames[workStation] + '.'));
+        if (held.status === 'prep') button(root, 'Return ticket', 'release', held.id);
+      }
+    }
+    if (phase === 'active' && !held && station === 'tickets') {
       memoryKey = null;
       const ticketRow = group('Order tickets');
       if (!orders.length) ticketRow.append(make('p', 'No open tickets. Check on the fosters!'));
       for (const order of orders) button(ticketRow, order.icon + ' ' + order.name, 'claim', order.id);
+    }
+    if (phase === 'active' && !held && station === 'fosters') {
       const catRow = group('Foster care');
+      if (!cats.length) catRow.append(make('p', 'All of the fosters have gone home.'));
       for (const cat of cats) {
         const card = make('div', '', 'cafe-care');
         card.append(make('strong', cat.name));
@@ -68,7 +86,10 @@ export function createCafeController(root, send) {
         catRow.append(card);
       }
     }
-    if (phase === 'active' && held) {
+    if (phase === 'active' && !held && station && !['tickets', 'fosters'].includes(station)) {
+      root.append(make('p', 'Head to Tickets for an order or Foster room to care for the cats.'));
+    }
+    if (phase === 'active' && held && station === (held.status === 'ready' ? 'service' : held.prep)) {
       const {id, kind, icon, recipe, status, pattern, step, attempt, errors, ingredients} = held;
       const area = group(icon + ' ' + recipe);
       area.classList.add('cafe-minigame');
@@ -155,7 +176,9 @@ export function installCafePhone({send}) {
   const root = make('section', '', 'cafe-pad');
   const css = document.createElement('link');
   css.rel = 'stylesheet';
-  css.href = new URL('controller.css', import.meta.url);
+  const stylesheet = new URL('controller.css', import.meta.url);
+  stylesheet.search = new URL(import.meta.url).search;
+  css.href = stylesheet;
   document.head.append(css);
   document.getElementById('controls').append(root);
   const ui = createCafeController(root, command => send({cafe: command}));

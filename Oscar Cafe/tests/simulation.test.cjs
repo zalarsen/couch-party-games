@@ -7,6 +7,12 @@ const {runInThisContext} = require('node:vm');
 runInThisContext(readFileSync(join(__dirname, '../simulation.js'), 'utf8'));
 const {createCafe, shifts} = globalThis.oscarCafe;
 const play = (cafe, player, action, target, value) => cafe.task(player, {action, target, value});
+function walk(cafe, player, station) {
+  assert.equal(play(cafe, player, 'travel', station), true);
+  assert.equal(cafe.state.crew[player].station, null);
+  cafe.tick(4);
+  assert.equal(cafe.state.crew[player].station, station);
+}
 
 test('teammates claim different tickets, and the owner prepares and serves each order once', () => {
   const cafe = createCafe();
@@ -14,6 +20,8 @@ test('teammates claim different tickets, and the owner prepares and serves each 
   const first = cafe.state.orders[0].id;
   assert.equal(play(cafe, 0, 'claim', first), true);
   assert.equal(play(cafe, 1, 'claim', first), false);
+  assert.equal(play(cafe, 0, 'pour', first, {elapsed: 900, attempt: 0}), false);
+  walk(cafe, 0, 'espresso');
   assert.equal(play(cafe, 1, 'pour', first, {elapsed: 900, attempt: 0}), false);
   assert.equal(play(cafe, 0, 'serve', first), false);
   assert.equal(play(cafe, 0, 'pour', first, {elapsed: 100, attempt: 0}), true);
@@ -22,6 +30,8 @@ test('teammates claim different tickets, and the owner prepares and serves each 
   cafe.tick(6);
   const second = cafe.state.orders[1].id;
   assert.equal(play(cafe, 1, 'claim', second), true);
+  assert.equal(play(cafe, 0, 'serve', first), false);
+  walk(cafe, 0, 'service');
   assert.equal(play(cafe, 0, 'serve', first), true);
   assert.equal(play(cafe, 0, 'serve', first), false);
   assert.equal(cafe.state.cash, 7);
@@ -35,6 +45,9 @@ test('cooperative care earns adoption funds once and opens a spot for another fo
   cafe.start();
   const id = cafe.state.cats[0].id;
   assert.equal(play(cafe, 0, 'adopt', id), false);
+  assert.equal(play(cafe, 0, 'feed', id), false);
+  assert.equal(play(cafe, 0, 'travel', 'fosters'), true);
+  walk(cafe, 1, 'fosters');
   assert.equal(play(cafe, 0, 'feed', id), true);
   assert.equal(play(cafe, 1, 'play', id), true);
   assert.equal(play(cafe, 1, 'play', id), false);
@@ -52,15 +65,18 @@ test('shift progression unlocks recipes, charges upgrades once, and restores cam
   cafe.start();
   for (let day = 0; day < shifts.length; day++) {
     if (day === 1 || day === 2) {
+      if (cafe.state.crew[0].station !== 'tickets') walk(cafe, 0, 'tickets');
       const {id} = cafe.state.orders[0];
       assert.equal(play(cafe, 0, 'claim', id), true);
       const order = cafe.state.hands[0];
       assert.equal(order.recipe, day);
+      walk(cafe, 0, day === 1 ? 'espresso' : 'kitchen');
       assert.equal(play(cafe, 0, 'ingredient', id, {choice: 3, attempt: 0}), true);
       assert.equal(order.step, 0);
       for (const choice of order.pattern) {
         assert.equal(play(cafe, 0, 'ingredient', id, {choice, attempt: order.attempt}), true);
       }
+      walk(cafe, 0, 'service');
       assert.equal(play(cafe, 0, 'serve', id), true);
     }
     cafe.tick(shifts[day][1]);

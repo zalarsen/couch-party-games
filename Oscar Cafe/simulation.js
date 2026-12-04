@@ -20,6 +20,14 @@
     ['Cozy Cat Beds', 25, 'Cats stay full and happy longer.'],
     ['Tip Jar', 30, 'Every order earns $3 more.'],
   ];
+  const stations = {
+    tickets: {name: 'Tickets', x: 15, y: 42},
+    espresso: {name: 'Espresso bar', x: 39, y: 42},
+    kitchen: {name: 'Kitchen', x: 64, y: 42},
+    service: {name: 'Serve counter', x: 86, y: 42},
+    fosters: {name: 'Foster room', x: 35, y: 76},
+  };
+  const prepStation = kind => kind === 'memory' ? 'kitchen' : 'espresso';
   const totalShifts = shifts.length;
   const goal = 4;
 
@@ -27,6 +35,7 @@
     const state = {
       day: 0, cash: 0, adopted: [], served: 0, catIndex: 0, cats: [], upgrades: [], ...saved,
       phase: 'lobby', time: 0, orders: [], hands: [null, null], stats: null,
+      crew: [0, 1].map(() => ({x: stations.tickets.x, y: stations.tickets.y, station: 'tickets', destination: 'tickets'})),
       note: 'Pair two phones or try shared-screen practice.',
     };
     let id = 0;
@@ -58,7 +67,7 @@
       state.hands = [null, null];
       state.stats = {arrivals: 0, served: 0, adoptions: 0, earned: 0, missed: 0};
       nextArrival = 6;
-      state.note = 'Pick a ticket, prepare it, then serve it. Remember the fosters!';
+      state.note = 'Pick up tickets, walk to a prep station, then carry orders to the serve counter.';
       arrive();
     }
 
@@ -73,9 +82,25 @@
       state.phase = state.day === totalShifts - 1 ? 'final' : 'shop';
     }
 
+    function move(seconds) {
+      for (const worker of state.crew) {
+        if (worker.station === worker.destination) continue;
+        const destination = stations[worker.destination];
+        const dx = destination.x - worker.x;
+        const dy = destination.y - worker.y;
+        const distance = Math.hypot(dx, dy * .56);
+        const step = Math.min(1, (seconds * 29) / (distance || 1));
+        worker.x += dx * step;
+        worker.y += dy * step;
+        if (Math.abs(dx) > .2) worker.facing = Math.sign(dx);
+        if (step === 1) worker.station = worker.destination;
+      }
+    }
+
     function tick(seconds) {
       if (state.phase !== 'active') return;
       state.time += seconds;
+      move(seconds);
       const decay = state.upgrades.includes(1) ? 0.57 : 1;
       for (const cat of state.cats) {
         cat.food = Math.max(0, cat.food - seconds * 1.3 * decay);
@@ -118,9 +143,16 @@
         }
       }
       if (state.phase !== 'active' || ![0, 1].includes(player)) return false;
+      const worker = state.crew[player];
+      if (action === 'travel' && typeof target === 'string' && Object.hasOwn(stations, target)) {
+        if (target === worker.destination) return false;
+        worker.destination = target;
+        worker.station = null;
+        return true;
+      }
       const order = state.orders.find(item => item.id === target);
       const held = state.hands[player];
-      if (action === 'claim' && order?.status === 'new' && !held) {
+      if (action === 'claim' && worker.station === 'tickets' && order?.status === 'new' && !held) {
         order.player = player;
         order.status = 'prep';
         const recipe = menu[order.recipe];
@@ -141,14 +173,15 @@
           state.hands[player] = null;
           return true;
         }
-        if (action === 'pour' && recipe.kind === 'pour' && order.status === 'prep' &&
+        const atPrep = worker.station === prepStation(recipe.kind);
+        if (action === 'pour' && atPrep && recipe.kind === 'pour' && order.status === 'prep' &&
             value?.attempt === order.attempt && Number.isFinite(value.elapsed) && value.elapsed >= 0 && value.elapsed <= 1800) {
           order.attempt++;
           if (value.elapsed >= 720 && value.elapsed <= 1170) order.status = 'ready';
           else order.errors++;
           return true;
         }
-        if (action === 'ingredient' && recipe.kind !== 'pour' && order.status === 'prep' &&
+        if (action === 'ingredient' && atPrep && recipe.kind !== 'pour' && order.status === 'prep' &&
             value?.attempt === order.attempt && Number.isInteger(value.choice) && value.choice >= 0 && value.choice < 4) {
           order.attempt++;
           if (order.pattern[order.step] === value.choice) {
@@ -156,7 +189,7 @@
           } else order.errors++;
           return true;
         }
-        if (action === 'serve' && order.status === 'ready') {
+        if (action === 'serve' && worker.station === 'service' && order.status === 'ready') {
           const tip = (order.errors === 0 ? 2 : 0) + (state.upgrades.includes(2) ? 3 : 0);
           earn(recipe.value + tip);
           state.orders = state.orders.filter(item => item !== order);
@@ -167,6 +200,7 @@
           return true;
         }
       }
+      if (worker.station !== 'fosters') return false;
       const cat = state.cats.find(item => item.id === target);
       if (!cat) return false;
       if (action === 'adopt' && canAdopt(cat)) {
@@ -206,5 +240,5 @@
     return {state, start, tick, task, canAdopt, canCare, snapshot};
   }
 
-  globalThis.oscarCafe = {createCafe, menu, shifts, upgrades, goal};
+  globalThis.oscarCafe = {createCafe, menu, shifts, upgrades, goal, stations, prepStation};
 })();

@@ -4,6 +4,9 @@
   if (typeof couchJoinstickServer === 'undefined') return;
   const hostedPhone = typeof couchJoinstickHostedPhone !== 'undefined'
     ? new URL('./phone/', document.currentScript.src) : null;
+  if (hostedPhone && typeof couchJoinstickHostedPhone === 'string') {
+    hostedPhone.searchParams.set('v', couchJoinstickHostedPhone);
+  }
   const game = document.currentScript.dataset.game;
   if (!game) {
     setupLauncher(hostedPhone);

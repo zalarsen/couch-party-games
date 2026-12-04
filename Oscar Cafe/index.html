@@ -18,14 +18,9 @@
     <span class="top-label">Couch Party Games</span>
     <button id="sound" class="quiet" type="button" aria-pressed="false">Sound off</button>
   </header>
-  <section class="marquee" aria-labelledby="title">
-    <div class="welcome">
-      <span class="tag">Two-player co-op</span>
-      <h1 id="title">Oscar’s<br><em>Cat Cafe</em></h1>
-      <p>Make drinks, care for fosters, and find them a home.</p>
-    </div>
-    <img class="scene" src="cafe.svg" alt="Oscar, an orange cat, smiling behind a pink café counter">
-  </section>
+  <div class="cafe-title">
+    <h1>Oscar’s <em>Cat Cafe</em></h1>
+  </div>
   <div class="statusbar">
     <div><small>Shift</small><strong id="shift">1 / 5</strong></div>
     <div><small id="clock-label">Time left</small><strong id="clock">0:00</strong></div>
@@ -33,6 +28,18 @@
     <div><small>Forever homes</small><strong id="homes">0 / 4</strong></div>
   </div>
   <section class="notice" id="notice" aria-live="polite"></section>
+  <div class="stage">
+  <section class="floor" aria-label="Walkable café">
+    <div id="floor-stations"></div>
+    <div id="floor-guests" aria-hidden="true"></div>
+    <div id="floor-fosters" aria-hidden="true"></div>
+    <div id="floor-crew"></div>
+  </section>
+  <section class="practice" id="practice" aria-label="Shared-screen controls" hidden>
+    <section class="station cafe-pad" id="practice-0"></section>
+    <section class="station cafe-pad" id="practice-1"></section>
+  </section>
+  </div>
   <div class="board">
     <section class="station tickets">
       <div class="station-head"><span aria-hidden="true">☕</span><div><h2>Order counter</h2><p id="sales"></p></div></div>
@@ -43,10 +50,6 @@
       <div id="cats" class="list"></div>
     </section>
   </div>
-  <section class="practice" id="practice" aria-label="Shared-screen controls" hidden>
-    <section class="station cafe-pad" id="practice-0"></section>
-    <section class="station cafe-pad" id="practice-1"></section>
-  </section>
   <footer id="players" class="players"></footer>
 </main>
 </body>

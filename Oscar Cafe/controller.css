@@ -34,3 +34,11 @@ body[data-game=cafe] #controls:not([hidden]) {display:block}
 body[data-game=cafe] #actions,body[data-game=cafe] #movement,body[data-game=cafe] #aim {display:none}
 body[data-game=cafe] .cafe-pad {padding:1rem;background:#fffaf4;border:1px solid #edbbad;border-radius:1rem}
 body[data-game=cafe] .controller-footer {margin-top:auto;min-height:44px}
+.cafe-locations {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.35rem;
+  background:repeating-conic-gradient(#fff1dc 0% 25%,#fbd9c4 0% 50%) 0 0 / 30px 30px;
+  border:1px solid #ecb6a2;border-radius:.7rem;padding:.4rem}
+.cafe-locations .cafe-button {font-size:clamp(.74rem,2.8vw,.9rem);padding:.3rem .25rem}
+.cafe-locations .cafe-button:last-child {grid-column:2 / span 2}
+.cafe-locations .cafe-button:disabled {background:#ac6a83;color:white;opacity:1}
+.cafe-locations .next-stop {background:#ffc47f;border-color:#a45c2f}
+.cafe-location-status {font-weight:850;color:#803c57}

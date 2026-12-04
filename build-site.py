@@ -1,5 +1,6 @@
 """Build the public games from an explicit list of browser assets."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -12,7 +13,7 @@ PAGES = {
     "Blitz 7/game": "game.js style.css",
     "Blitz Hoops": "game.js style.css",
     "Blitz Track": "events.js game.js style.css",
-    "Oscar Cafe": "game.js simulation.js controller.js style.css controller.css cafe.svg cat.svg",
+    "Oscar Cafe": "game.js simulation.js controller.js style.css controller.css cafe.svg cat.svg staff.svg floor.svg",
     "Bedrock": "game.js style.css phone-controller.js",
     "Ringout": ("build-mode.js card-effects.js cards.js cosmetics.js floor-sprites.svg "
                 "game.js kinetic.js maps.js pickups.svg sprites.svg style.css themes.js ui-sprites.svg"),
@@ -23,6 +24,17 @@ NOINDEX = '<head>\n<meta name="robots" content="noindex">'
 
 def build(output, relay):
     output.mkdir(parents=True)
+    source = ROOT / "phone-controllers/public/phone"
+    version_inputs = [ROOT / "joinstick-host.js", source / "index.html", source / "profiles.js",
+                      source / "pad.js", ROOT / "Oscar Cafe/index.html"]
+    version_inputs += [ROOT / "Oscar Cafe" / name for name in PAGES["Oscar Cafe"].split()]
+    digest = hashlib.sha256(relay.encode())
+    for path in version_inputs:
+        digest.update(path.read_bytes())
+    revision = digest.hexdigest()[:12]
+    host = f"joinstick-host.js?v={revision}"
+    profiles = f"profiles.js?v={revision}"
+    pad = f"pad.js?v={revision}"
     for folder, assets in {"": "grid-navigation.js game-runtime.js", **PAGES}.items():
         destination = output / folder
         destination.mkdir(parents=True, exist_ok=True)
@@ -30,17 +42,27 @@ def build(output, relay):
         html = html.replace("<head>", NOINDEX, 1)
         if not folder:
             html = html.replace('href="/', 'href="./')
+            html = html.replace('href="./Oscar%20Cafe/"', f'href="./Oscar%20Cafe/?v={revision}"')
+            html = html.replace('src="./profiles.js"', f'src="./{profiles}"')
+            html = html.replace('src="./joinstick-host.js"', f'src="./{host}"')
         else:
             parent = "../" * len(Path(folder).parts)
-            for asset in ("joinstick-host.js", "grid-navigation.js"):
-                html = html.replace(f'src="/{asset}"', f'src="{parent}{asset}"')
+            html = html.replace('src="/joinstick-host.js"', f'src="{parent}{host}"')
+            html = html.replace('src="/grid-navigation.js"', f'src="{parent}grid-navigation.js"')
             html = html.replace('href="/"', f'href="{parent}"')
         if folder == "Blitz 7/game":
             html = html.replace('<script src="qr-host.js" defer></script>\n', '')
             html = re.sub(r'  <details class="qr-controller".*?</details>\n', '', html, flags=re.S)
+        if folder == "Oscar Cafe":
+            for asset in ("game.js", "simulation.js", "style.css", "controller.css"):
+                html = html.replace(f'"{asset}"', f'"{asset}?v={revision}"')
         (destination / "index.html").write_text(html)
         for asset in assets.split():
-            copyfile(ROOT / folder / asset, destination / asset)
+            if folder == "Oscar Cafe" and asset == "game.js":
+                js = (ROOT / folder / asset).read_text().replace("./controller.js", f"./controller.js?v={revision}")
+                (destination / asset).write_text(js)
+            else:
+                copyfile(ROOT / folder / asset, destination / asset)
 
     covers = output / "covers"
     covers.mkdir()
@@ -48,25 +70,25 @@ def build(output, relay):
         file = f"{game}.webp"
         copyfile(ROOT / "covers" / file, covers / file)
 
-    source = ROOT / "phone-controllers/public/phone"
     copyfile(source / "profiles.js", output / "profiles.js")
     copyfile(source / "direct-link.js", output / "direct-link.js")
     script = ""
     if relay:
         script = (f"const couchJoinstickServer = {json.dumps(relay)};\n"
                   "const couchJoinstickPublicUrl = null;\n"
-                  "const couchJoinstickHostedPhone = true;\n"
+                  f"const couchJoinstickHostedPhone = {json.dumps(revision)};\n"
                   + (ROOT / "joinstick-host.js").read_text())
         phone = output / "phone"
         phone.mkdir()
         html = (source / "index.html").read_text().replace("<head>", NOINDEX, 1)
-        (phone / "index.html").write_text(html)
+        (phone / "index.html").write_text(html.replace('src="./pad.js"', f'src="./{pad}"'))
         copyfile(source / "pad.css", phone / "pad.css")
         copyfile(source / "profiles.js", phone / "profiles.js")
         copyfile(source / "direct-link.js", phone / "direct-link.js")
         copyfile(source / "ringout-controller.js", phone / "ringout-controller.js")
-        (phone / "pad.js").write_text(f"const couchPhoneRelay = {json.dumps(relay)};\n"
-                                      + (source / "pad.js").read_text())
+        phone_script = (f"const couchPhoneRelay = {json.dumps(relay)};\n" + (source / "pad.js").read_text())
+        (phone / "pad.js").write_text(phone_script.replace("./profiles.js", f"./{profiles}")
+                                 .replace("../Oscar%20Cafe/controller.js", f"../Oscar%20Cafe/controller.js?v={revision}"))
     (output / "joinstick-host.js").write_text(script)
     (output / ".nojekyll").touch()
 

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 565" preserveAspectRatio="none">
+  <defs>
+    <pattern id="tile" width="76" height="76" patternUnits="userSpaceOnUse">
+      <rect width="76" height="76" fill="#fdf0d8"/><path d="M0 0h38v38H0zm38 38h38v38H38z" fill="#f8d6bb"/>
+      <path d="M0 0h76v76H0zm38 0v76M0 38h76" fill="none" stroke="#c17a721f"/>
+    </pattern>
+    <pattern id="wood" width="37" height="37" patternUnits="userSpaceOnUse">
+      <rect width="37" height="37" fill="#ed987e"/><path d="M0 0v37" stroke="#f7b094" stroke-width="7"/>
+    </pattern>
+  </defs>
+  <rect width="1000" height="565" fill="url(#tile)"/>
+  <path d="M0 0h1000v145H0z" fill="#f4a8b9"/>
+  <path d="M0 138h1000v15H0z" fill="#9e4e6180"/>
+  <g stroke="#a25964" stroke-width="4" stroke-linejoin="round">
+    <path d="M8 0v102h984V0" fill="url(#wood)"/>
+    <path d="M8 100h984v56H8z" fill="#f286a5"/>
+    <path d="M8 96h984v17H8z" fill="#ffedc8"/>
+    <path d="M266 22h214v72H266zm256 0h213v72H522z" fill="#fddcb8"/>
+    <rect x="322" y="29" width="120" height="61" rx="8" fill="#c76b74"/>
+    <path d="M334 42h96v38h-96z" fill="#79465b"/>
+    <path d="M343 63h25v13h-25zm52 0h25v13h-25z" fill="#f8abc3" stroke="none"/>
+    <path d="M596 40h91v41h-91z" fill="#ad6576"/>
+    <path d="M607 48h54v21h-54z" fill="#fae8bd"/>
+    <path d="M70 64h122l-13 23H82z" fill="#f7bbbb"/>
+    <path d="M113 26h42q13 0 13 13v28H99V42q0-16 14-16z" fill="#fff6da"/>
+    <path d="M117 42h35m-35 9h35" stroke="#d99099" stroke-width="4" stroke-linecap="round"/>
+    <ellipse cx="861" cy="69" rx="48" ry="15" fill="#f8c675"/>
+    <path d="M840 36q22-8 40 0l-5 33h-29z" fill="#f7a9c5"/>
+    <path d="M877 42q24-4 17 11-4 6-17 7" fill="none" stroke="#f6d0e1" stroke-width="6"/>
+    <path d="M10 546V408q0-29 35-29h376q35 0 35 29v138" fill="#f9bfd2" stroke="#df8fae"/>
+    <path d="M28 545V413q0-18 22-18h367q22 0 22 18v132" fill="none" stroke="#f9e3d7" stroke-width="4" stroke-dasharray="3 7"/>
+    <path d="M682 462h181l-15 44H697z" fill="#a56564"/>
+    <ellipse cx="772" cy="442" rx="118" ry="33" fill="#f7b780"/>
+    <ellipse cx="772" cy="431" rx="118" ry="33" fill="#ffd7a0"/>
+    <path d="M754 421q16-20 32 0l-5 14h-22z" fill="#f499ac"/>
+    <ellipse cx="610" cy="430" rx="25" ry="15" fill="#ef93ae"/>
+    <ellipse cx="924" cy="431" rx="25" ry="15" fill="#ef93ae"/>
+    <path d="M94 507q14-20 28 0l-3 24H97zm286 3q14-20 28 0l-3 24h-22z" fill="#e99590"/>
+  </g>
+  <path d="M10 553h980" stroke="#a25964" stroke-width="9" opacity=".6"/>
+</svg>
