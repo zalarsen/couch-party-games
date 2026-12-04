@@ -5,7 +5,7 @@ const {join} = require('node:path');
 const {runInThisContext} = require('node:vm');
 
 runInThisContext(readFileSync(join(__dirname, '../simulation.js'), 'utf8'));
-const {createCafe, shifts} = globalThis.oscarCafe;
+const {createCafe, readCheckpoint, shifts, medals} = globalThis.oscarCafe;
 const play = (cafe, player, action, target, value) => cafe.task(player, {action, target, value});
 function walk(cafe, player, station) {
   assert.equal(play(cafe, player, 'travel', station), true);
@@ -84,11 +84,13 @@ test('shift progression unlocks recipes, charges upgrades once, and restores cam
     if (day === 0) {
       assert.equal(play(cafe, 0, 'buy', day, 0), true);
       assert.equal(play(cafe, 1, 'buy', day, 0), false);
-      cafe = createCafe(JSON.parse(JSON.stringify(cafe.snapshot())), () => .6);
+      cafe = createCafe(readCheckpoint(JSON.parse(JSON.stringify(cafe.snapshot()))), () => .6);
       assert.equal(cafe.state.cash, 28);
-      assert.equal(cafe.state.day, 1);
+      assert.equal(cafe.state.day, 0);
       assert.deepEqual(cafe.state.upgrades, [0]);
       cafe.start();
+      assert.equal(cafe.state.phase, 'shop');
+      assert.equal(play(cafe, 0, 'next', day), true);
     } else assert.equal(play(cafe, 0, 'next', day), true);
   }
   assert.equal(cafe.state.phase, 'final');
@@ -109,4 +111,77 @@ test('opening a new shift clears the previous shift’s cat care cooldown', () =
   assert.equal(play(cafe, 0, 'feed', id), true);
   assert.equal(play(cafe, 0, 'play', id), true);
   assert.equal(play(cafe, 0, 'adopt', id), true);
+});
+
+test('the other barista can finish a handoff and clearing tables makes room for a waiting guest', () => {
+  const cafe = createCafe({day: 2, dishes: 0}, () => 0);
+  cafe.start();
+  const toast = cafe.state.orders[0];
+  assert.equal(play(cafe, 0, 'claim', toast.id), true);
+  assert.equal(play(cafe, 0, 'handoff', toast.id), true);
+  assert.equal(play(cafe, 0, 'release', toast.id), false);
+  walk(cafe, 1, 'kitchen');
+  for (const choice of toast.pattern) {
+    assert.equal(play(cafe, 1, 'ingredient', toast.id, {choice, attempt: toast.attempt}), true);
+  }
+  walk(cafe, 1, 'service');
+  assert.equal(play(cafe, 1, 'serve', toast.id), true);
+  assert.equal(cafe.state.dishes, 1);
+  assert.equal(cafe.state.stats.flawless, 1);
+  assert.equal(play(cafe, 0, 'clear'), false);
+  walk(cafe, 0, 'dining');
+  assert.equal(play(cafe, 0, 'clear'), true);
+  assert.equal(play(cafe, 0, 'clear'), false);
+  assert.equal(cafe.state.dishes, 0);
+  assert.equal(cafe.state.stats.cleaned, 1);
+});
+
+test('an active checkpoint preserves payouts, movement, and unfinished orders without replaying served orders', () => {
+  const cafe = createCafe();
+  cafe.start();
+  const {id} = cafe.state.orders[0];
+  play(cafe, 0, 'claim', id);
+  walk(cafe, 0, 'espresso');
+  play(cafe, 0, 'pour', id, {elapsed: 900, attempt: 0});
+  walk(cafe, 0, 'service');
+  play(cafe, 0, 'serve', id);
+  const next = cafe.state.orders[0].id;
+  play(cafe, 1, 'claim', next);
+  play(cafe, 1, 'travel', 'espresso');
+  cafe.tick(.25);
+  const restored = createCafe(readCheckpoint(JSON.parse(JSON.stringify(cafe.snapshot()))));
+  assert.equal(restored.state.phase, 'lobby');
+  restored.start();
+  assert.equal(restored.state.time, cafe.state.time);
+  assert.equal(restored.state.cash, 9);
+  assert.equal(restored.state.stats.served, 1);
+  assert.equal(restored.state.stats.flawless, 1);
+  assert.equal(restored.state.hands[0], null);
+  assert.equal(restored.state.hands[1].id, next);
+  assert.equal(restored.state.crew[1].destination, 'espresso');
+  assert.equal(restored.state.crew[1].x, cafe.state.crew[1].x);
+  assert.equal(restored.state.orders.some(order => order.id === id), false);
+  assert.equal(medals(0, restored.state.stats).filter(goal => goal.done).length, 1);
+  assert.deepEqual(readCheckpoint({day: 8, cash: 0}), {});
+});
+
+test('training uses a wider pour window, waits indefinitely, and ends after service and care', () => {
+  const cafe = createCafe({}, () => 0, true);
+  cafe.start();
+  const {id} = cafe.state.orders[0];
+  const cat = cafe.state.cats[0];
+  cafe.tick(90);
+  assert.equal(cafe.state.phase, 'active');
+  assert.equal(cat.food, 62);
+  play(cafe, 0, 'claim', id);
+  walk(cafe, 0, 'espresso');
+  assert.equal(play(cafe, 0, 'pour', id, {elapsed: 500, attempt: 0}), true);
+  walk(cafe, 0, 'service');
+  assert.equal(play(cafe, 0, 'serve', id), true);
+  walk(cafe, 1, 'fosters');
+  play(cafe, 1, 'feed', cat.id);
+  play(cafe, 1, 'play', cat.id);
+  cafe.tick(10);
+  assert.equal(play(cafe, 1, 'adopt', cat.id), true);
+  assert.equal(cafe.state.phase, 'trained');
 });

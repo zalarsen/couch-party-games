@@ -42,3 +42,18 @@ body[data-game=cafe] .controller-footer {margin-top:auto;min-height:44px}
 .cafe-locations .cafe-button:disabled {background:#ac6a83;color:white;opacity:1}
 .cafe-locations .next-stop {background:#ffc47f;border-color:#a45c2f}
 .cafe-location-status {font-weight:850;color:#803c57}
+.cafe-button.primary {background:#773753;color:#fff8ef;border-color:#773753;box-shadow:0 2px #4d2336}
+.cafe-button.primary:hover {background:#894462}
+.cafe-button.primary:active {box-shadow:none;transform:translateY(2px)}
+.cafe-actions .ticket-button {border-left:4px solid #c57475;background:#fff1d9}
+.cafe-actions .ticket-button:hover {background:#ffe2b6}
+.cafe-care {flex:1 1 15rem}
+.care-profile {margin-right:auto;display:grid;min-width:5.2rem}
+.care-profile small {display:block;padding-left:.35rem;color:#773b55}
+.cafe-pour.training span {left:25%;right:20%}
+.cafe-locations {grid-template-columns:repeat(6,minmax(0,1fr))}
+.cafe-locations .cafe-button {grid-column:span 2}
+.cafe-locations .cafe-button:last-child {grid-column:span 2}
+.recipe-progress {color:#813c59;font-weight:800}
+body[data-game=cafe] .cafe-pad {box-shadow:0 6px 22px #af69591c}
+body[data-game=cafe] main {padding-top:max(1rem,env(safe-area-inset-top))}

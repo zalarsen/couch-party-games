@@ -95,3 +95,59 @@ meter::-moz-meter-bar {background:#9a4965;border-radius:9px}
   .stage.with-practice :is(.floor,.practice) {margin:0}
   .stage.with-practice .practice {grid-template-columns:minmax(0,1fr)}
 }
+.top-actions {display:flex;gap:.2rem;align-items:center;justify-content:flex-end}
+.top-actions .quiet:last-child {min-width:5.4rem}
+.top a {white-space:nowrap}
+.shift-stamps {display:flex;gap:.35rem;flex-wrap:wrap;justify-content:flex-end}
+.shift-stamps span {display:grid;place-items:center;min-width:1.9rem;min-height:1.9rem;padding:0 .35em;
+  color:#6b3248;background:#ffe5d0;border:1px solid #d4a187;border-radius:.45rem;font-size:.88rem;font-weight:900}
+.shift-stamps .current {background:#f9bdd0;border-color:#aa5a76}
+.statusbar .urgent {background:#fee4e8;border-color:#bb5468}
+.ticket meter.urgent::-webkit-meter-optimum-value {background:#ac453b}
+.ticket meter.urgent::-moz-meter-bar {background:#ac453b}
+#floor-dishes {position:absolute;left:80%;top:75%;z-index:3;pointer-events:none;
+  padding:0 .35em;border-radius:99px;background:#fff0d9;color:#743f54;font-weight:900}
+#floor-dishes:empty {display:none}
+.floor-flash {position:absolute;left:50%;top:8%;z-index:5;transform:translate(-50%,-.5em);
+  opacity:0;pointer-events:none;color:#632f44;background:#fff1cd;border:1px solid #b87278;border-radius:99px;
+  padding:.34rem .75rem;font-weight:900;transition:opacity .2s,transform .2s;white-space:nowrap}
+.floor-flash.show {opacity:1;transform:translate(-50%,0)}
+.report {margin:.8rem 0;padding:clamp(.8rem,3.4vw,1.65rem);border:1px solid #c78289;border-radius:1.15rem;
+  background:linear-gradient(147deg,#ffeff4,#fff5df 64%);box-shadow:0 5px #bf7b7830}
+.report h2,.instructions h2 {font:800 clamp(1.65rem,4vw,2.7rem)/1 Georgia,serif;margin:.25em 0;color:#6d2e48}
+.report-label {letter-spacing:.075em;text-transform:uppercase;font-size:.83rem;font-weight:850}
+.report-stats {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.45rem;margin:1rem 0}
+.report-stats>div {display:grid;align-content:start;padding:.6rem;border-radius:.6rem;background:#fffaf1;border:1px solid #e9baa5}
+.report-stats strong {font-size:1.45rem}
+.report-stats small {font-weight:750}
+.medal-list {display:flex;gap:.35rem .6rem;flex-wrap:wrap;padding:0;list-style:none}
+.medal-list li {padding:.25rem .55rem;border-radius:.4rem;background:#f2e1da;font-weight:750}
+.medal-list .earned {background:#ffd995;color:#6b432f}
+.instructions {max-width:min(32rem,calc(100% - 1.5rem));background:#fff5e9;color:#602b41;
+  border:2px solid #a85866;border-radius:1rem;padding:clamp(1rem,4vw,1.6rem)}
+.instructions::backdrop {background:#4b273d91}
+.instructions li+li {margin-top:.55em}
+.instructions ol {padding-left:1.35em}
+@media (max-width:650px) {
+  .cafe-title {align-items:flex-start;flex-direction:column}
+  .report-stats {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .top-actions {gap:0;font-size:.88rem}
+  .top-actions .quiet:last-child {min-width:unset}
+}
+@media(prefers-reduced-motion:reduce) {.floor-flash {transition:none}}
+.floor {width:100%;max-height:min(62vh,37rem)}
+.shift-goals {display:flex;align-items:center;gap:.35rem .65rem;flex-wrap:wrap;margin:.7rem 0}
+.shift-goals span {border:1px solid #e5ae9c;background:#fff9ee;border-radius:99px;padding:.2rem .57rem;font-weight:720}
+.shift-goals .earned {border-color:#cb8f60;background:#ffdda1}
+@media(max-width:420px) {
+  .floor-station {font-size:.61rem;padding-inline:.19rem}
+  .medal-list,.shift-goals {font-size:.86rem}
+}
+.notice.opening {min-height:8.5rem;align-items:center;padding:1rem 1.25rem;
+  background:linear-gradient(90deg,#ffe6d0 0%,#ffe6d0 58%,#ffe6d077 77%),url('cafe.svg') right 45% / 44% auto no-repeat}
+.notice.opening>div:first-child {max-width:29rem}
+.notice.opening strong {font:800 clamp(1.35rem,3vw,1.9rem)/1 Georgia,serif;margin-bottom:.3em}
+.notice.opening .notice-actions {margin-right:4%}
+@media(max-width:780px) {
+  .notice.opening {background:linear-gradient(90deg,#ffe6d0 0%,#ffe6d0 65%,#ffe6d0aa 90%),url('cafe.svg') right center / auto 100% no-repeat}
+}

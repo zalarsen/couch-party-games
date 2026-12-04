@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#fff0e2">
 <title>Oscar’s Cat Cafe</title>
+<link rel="icon" href="cat.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="controller.css">
 <script src="/joinstick-host.js" data-game="cafe" defer></script>
@@ -16,10 +17,15 @@
   <header class="top">
     <a href="/">All games</a>
     <span class="top-label">Couch Party Games</span>
-    <button id="sound" class="quiet" type="button" aria-pressed="false">Sound off</button>
+    <div class="top-actions">
+      <button id="pause" class="quiet" type="button" hidden>Pause</button>
+      <button id="help" class="quiet" type="button">How to play</button>
+      <button id="sound" class="quiet" type="button" aria-pressed="false">Sound off</button>
+    </div>
   </header>
   <div class="cafe-title">
     <h1>Oscar’s <em>Cat Cafe</em></h1>
+    <div class="shift-stamps" id="stamps" aria-label="Campaign progress"></div>
   </div>
   <div class="statusbar">
     <div><small>Shift</small><strong id="shift">1 / 5</strong></div>
@@ -28,18 +34,22 @@
     <div><small>Forever homes</small><strong id="homes">0 / 4</strong></div>
   </div>
   <section class="notice" id="notice" aria-live="polite"></section>
+  <section id="report" class="report" aria-labelledby="report-title" hidden></section>
   <div class="stage">
   <section class="floor" aria-label="Walkable café">
     <div id="floor-stations"></div>
     <div id="floor-guests" aria-hidden="true"></div>
     <div id="floor-fosters" aria-hidden="true"></div>
     <div id="floor-crew"></div>
+    <div id="floor-dishes" aria-hidden="true"></div>
+    <div id="floor-flash" class="floor-flash" aria-hidden="true"></div>
   </section>
   <section class="practice" id="practice" aria-label="Shared-screen controls" hidden>
     <section class="station cafe-pad" id="practice-0"></section>
     <section class="station cafe-pad" id="practice-1"></section>
   </section>
   </div>
+  <section class="shift-goals" id="shift-goals" aria-label="Shift goals"></section>
   <div class="board">
     <section class="station tickets">
       <div class="station-head"><span aria-hidden="true">☕</span><div><h2>Order counter</h2><p id="sales"></p></div></div>
@@ -51,6 +61,18 @@
     </section>
   </div>
   <footer id="players" class="players"></footer>
+  <dialog id="instructions" class="instructions" aria-labelledby="instructions-title">
+    <h2 id="instructions-title">Your first shift</h2>
+    <ol>
+      <li><strong>Take a ticket.</strong> Tap Tickets on your controller, then pick an order.</li>
+      <li><strong>Make it.</strong> Drinks go to the Espresso bar. Toast goes to the Kitchen.</li>
+      <li><strong>Serve it.</strong> Carry the order to the Serve counter before the guest leaves.</li>
+      <li><strong>Care for fosters.</strong> Feed and play with cats. At three hearts with both needs above 48%, you can find them a home for $18.</li>
+      <li><strong>Keep tables open.</strong> From shift 3 on, visit the Dining room to clear dishes.</li>
+    </ol>
+    <p>Either barista can do any job. Meet at the same station to hand an order to your partner.</p>
+    <form method="dialog"><button class="cafe-button primary" type="submit">Back to the café</button></form>
+  </dialog>
 </main>
 </body>
 </html>
