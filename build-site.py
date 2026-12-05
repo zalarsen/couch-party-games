@@ -13,7 +13,7 @@ PAGES = {
     "Blitz 7/game": "game.js style.css",
     "Blitz Hoops": "game.js style.css",
     "Blitz Track": "events.js game.js style.css",
-    "Oscar Cafe": "game.js simulation.js controller.js checkpoint.js style.css controller.css cafe.svg cat.svg staff.svg floor.svg",
+    "Oscar Cafe": "game.js simulation.js controller.js checkpoint.js style.css controller.css cafe.svg cat.svg cat-plum.svg cat-cream.svg staff.svg floor.svg menu-icons.svg",
     "Bedrock": "game.js style.css phone-controller.js",
     "Ringout": ("build-mode.js card-effects.js cards.js cosmetics.js floor-sprites.svg "
                 "game.js kinetic.js maps.js pickups.svg sprites.svg style.css themes.js ui-sprites.svg"),
@@ -43,6 +43,7 @@ def build(output, relay):
         if not folder:
             html = html.replace('href="/', 'href="./')
             html = html.replace('href="./Oscar%20Cafe/"', f'href="./Oscar%20Cafe/?v={revision}"')
+            html = html.replace('src="./Oscar%20Cafe/cafe.svg"', f'src="./Oscar%20Cafe/cafe.svg?v={revision}"')
             html = html.replace('src="./profiles.js"', f'src="./{profiles}"')
             html = html.replace('src="./joinstick-host.js"', f'src="./{host}"')
         else:
@@ -55,7 +56,7 @@ def build(output, relay):
             html = re.sub(r'  <details class="qr-controller".*?</details>\n', '', html, flags=re.S)
         if folder == "Oscar Cafe":
             html = html.replace('src="/profiles.js"', f'src="{parent}{profiles}"')
-            for asset in ("game.js", "simulation.js", "style.css", "controller.css"):
+            for asset in ("game.js", "simulation.js", "style.css", "controller.css", "cat.svg"):
                 html = html.replace(f'"{asset}"', f'"{asset}?v={revision}"')
         (destination / "index.html").write_text(html)
         for asset in assets.split():
@@ -64,6 +65,11 @@ def build(output, relay):
                 js = js.replace("./checkpoint.js", f"./checkpoint.js?v={revision}")
                 js = js.replace("staff.svg#staff", f"staff.svg?v={revision}#staff")
                 (destination / asset).write_text(js)
+            elif folder == "Oscar Cafe" and asset == "style.css":
+                css = (ROOT / folder / asset).read_text()
+                for artwork in ("floor.svg", "cafe.svg"):
+                    css = css.replace(artwork, f"{artwork}?v={revision}")
+                (destination / asset).write_text(css)
             else:
                 copyfile(ROOT / folder / asset, destination / asset)
 

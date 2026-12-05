@@ -220,3 +220,96 @@ meter::-moz-meter-bar {background:#9a4965;border-radius:9px}
 
 #save-status {margin:.65rem 0;color:#75405c;font-size:.88rem}
 #save-status:empty {display:none}
+
+/* The host board shares the café's printed menu, brass and painted-wood palette. */
+:root {color:#392a3d;background:#f5e5cc}
+body {background:radial-gradient(ellipse at 18% -8%,#fff4dd,transparent 63%),
+  repeating-linear-gradient(0deg,#a9795e06 0 1px,transparent 1px 4px),#f5e5cc}
+.cafe {max-width:92rem;--paper:#fff7e7;--ink:#392a3d;--subtle:#674a55;--line:#d8b69c;--teal:#246f63}
+.top {border-bottom:1px solid #a66d633d}
+.top a {color:#694351}
+.top-label {color:#78505b;letter-spacing:.11em}
+.quiet {padding-inline:.62rem;font-size:.88rem;font-weight:750}
+.quiet:hover {background:#f0d6bd}
+.cafe-title {padding:.65rem 0 .4rem;align-items:baseline}
+h1 {color:#502940;letter-spacing:-.05em;font-size:clamp(2.25rem,5.1vw,4.65rem)}
+h1 em {font-weight:500;color:#a43956}
+.shift-stamps span {border-radius:.38rem;background:#f8e3c5;color:#694256;border-color:#d9ae91}
+.shift-stamps .current {background:#246f63;border-color:#246f63;color:#fff2d8}
+.shift-brief {margin:.25rem 0 .6rem;border-radius:.6rem;box-shadow:0 2px #533b4620}
+.statusbar {margin:.65rem 0 .7rem}
+.statusbar>div {padding:.45rem .75rem;border:1px solid var(--line);border-radius:.65rem;background:var(--paper);box-shadow:0 2px #8051461c}
+.statusbar small {font-size:.78rem;color:#634756}
+.statusbar strong {line-height:1.22;color:#462e46}
+#clock {color:#1e6258;letter-spacing:.015em}
+.statusbar .urgent #clock {color:#a22a49}
+.notice {background:#f6e0c4;border-color:#d7ad8a;border-radius:.65rem}
+.notice.opening {display:grid;grid-template-columns:minmax(0,1fr) auto;min-height:9rem;
+  color:#fff0d8;border-color:#194c45;background:linear-gradient(90deg,#1b534c 0%,#1b534c 38%,#1b534cf0 53%,#1b534c18 86%),url('cafe.svg') right 45% / auto 170% no-repeat,#1b534c;
+  box-shadow:0 3px #65435432}
+.notice.opening>div:first-child {max-width:26rem}
+.notice.opening .notice-actions {max-width:22rem;justify-content:flex-end;margin-right:0}
+.notice.opening .cafe-button {border-color:#774256;background:#fff0d8}
+.notice.opening .cafe-button.primary {background:#8f3049;color:#fff7e7;border-color:#ffe0a3;box-shadow:0 2px #402e3d}
+.floor {border:3px solid #6b4655;border-bottom-width:5px;border-radius:.8rem;background-color:#f3d6b5;
+  box-shadow:0 4px #48354526;width:100%;max-height:none}
+.floor-station {display:inline-flex;align-items:center;gap:.29rem;color:#fff1d9;background:#713c52;
+  border:1px solid #ffe0a9;border-radius:.36rem;font-weight:800;padding:.19rem .4rem;box-shadow:0 2px #432d3b70}
+.floor-station[data-station=fosters],.floor-station[data-station=dining] {background:#1f6259}
+.floor-station.occupied {background:#fff0cc;color:#563647;border-color:#824952}
+.floor-station .recipe-art {width:1.15em;height:1.15em}
+.floor-guest>span {display:grid;place-items:center;padding:.16rem;background:#fff4d9;border-color:#915868;box-shadow:0 2px #53314428}
+.floor-guest>span .recipe-art {width:clamp(14px,2.6vw,27px);height:clamp(14px,2.6vw,27px)}
+.floor-foster>span {color:#553746;background:#ffecd0;border:1px solid #a66b72;padding:.03em .33em;white-space:nowrap}
+.floor-worker .worker-number {background:#24685e;border:1px solid #ffedbf;box-shadow:0 1px 2px #392a3d88;text-shadow:none}
+.worker-1 .worker-number {background:#a23856}
+.carried:not(:empty) {display:grid;place-items:center;width:1.23em;height:1.23em;border-radius:50%;
+  background:#fff1d9;border:1px solid #925565;box-shadow:0 1px 4px #392a3d44}
+.carried .recipe-art {width:1em;height:1em}
+#floor-dishes {color:#563747;background:#ffead0;border:1px solid #985d65}
+.dispatch article,.station,.report,.instructions {border-color:var(--line)}
+.dispatch article {background:#fff5e3;color:#442d42;border-radius:.55rem}
+.dispatch-player {border-inline-start-color:#28776b!important}
+.dispatch-player:nth-child(2) {border-inline-start-color:#b84962!important}
+.dispatch .dispatch-alerts {background:#f6e0b8;border-color:#c59a68}
+.station {background:var(--paper);border-radius:.7rem;box-shadow:0 2px #683f4619}
+.station-head>span {background:#efd5ad;color:#693e51}
+.fosters .station-head>span {background:#d8e6cc;color:#226350}
+.station h2 {color:#492d44;font:700 1.22rem/1.1 Georgia,serif}
+.ticket {background:#fff7e7;border-color:#e5c6a9;border-inline-start:3px solid #b87a6c;border-radius:.35rem}
+.ticket>.recipe-art {width:2.05rem;height:2.05rem}
+.ticket meter {height:5px;background:#ead5b9}
+meter::-webkit-meter-bar {background:#ead5b9}
+meter::-webkit-meter-optimum-value {background:#318273}
+meter::-moz-meter-bar {background:#318273}
+.cat {background:#f8ecdc;border-color:#e6c4ad}
+.cat.plum img,.cat.cream img,.plum img,.cream img,.journal-cat .plum,.journal-cat .cream {filter:none}
+.players span {background:#f5e4cc;color:#5f414f;border:1px solid var(--line)}
+.shift-goals span {background:#fff6e3;border-color:#dec2a3}
+.shift-goals .earned,.cat .ready {background:#dfebcc;color:#285c49;border-color:#a9bf9a}
+.report {background:linear-gradient(140deg,#fff7e8,#f5e0ca);box-shadow:0 3px #7d4f4f24}
+.report h2,.instructions h2,.journal-page h3 {color:#573149}
+.journal-top {background:#1d5a52;border-color:#184a43}
+.journal-top h2 {color:#fff2dc}
+.journal-nav [aria-pressed=true] {background:#246f63;border-color:#246f63}
+.journal-entry {border-color:#e0c1a1;background:var(--paper)}
+.journal-entry.recipe-entry .recipe-art {width:2.15rem;height:2.15rem}
+.journal-entry strong.recipe-heading {display:flex}
+.journal-entry.locked {background:#f0e6d6}
+.recipe-heading {display:inline-flex;align-items:center;gap:.4rem}
+.recipe-heading .recipe-art {width:1.4em;height:1.4em}
+@media(min-width:1020px) {
+  .stage {grid-template-columns:minmax(0,1fr) minmax(18.5rem,27%);gap:.78rem}
+  .stage.with-practice {grid-template-columns:minmax(0,1fr) 22rem}
+}
+@media(max-width:760px) {
+  .notice.opening {grid-template-columns:minmax(0,1fr);
+    background:linear-gradient(90deg,#1b534c 0%,#1b534c 56%,#1b534cbb 76%,#1b534c68),url('cafe.svg') right center / auto 130% no-repeat,#1b534c}
+  .notice.opening .notice-actions {justify-content:flex-start}
+  .floor-station {gap:.15rem;padding-inline:.22rem}
+}
+@media(max-width:480px) {
+  .floor {min-height:242px}
+  .floor-station .recipe-art {display:none}
+  .statusbar>div {padding:.32rem .36rem}
+}

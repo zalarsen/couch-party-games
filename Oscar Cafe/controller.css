@@ -175,3 +175,26 @@ body[data-game=cafe] #movement {grid-row:2}
 @media(prefers-reduced-motion:reduce) {
   .packing-tray .packed,.decorating-grid [aria-pressed=true]::after {animation:none}
 }
+
+/* Shared visual language for the gamepad panels and the portrait phone app. */
+.recipe-art {display:inline-block;width:1.32em;height:1.32em;flex:none;vertical-align:middle}
+.cafe-pad {color:#392a3d}
+.cafe-pad h2,.cafe-pad h3 {color:#573149}
+.cafe-pad h3.recipe-heading {display:flex;align-items:center;gap:.45rem}
+.cafe-pad .recipe-heading .recipe-art {width:1.8rem;height:1.8rem}
+.cafe-button {color:#503648;background:#f7e6cb;border-color:#c99d84;box-shadow:0 2px #7d566029}
+.cafe-button:hover {background:#ffeccf}
+.cafe-button:active {box-shadow:none;transform:translateY(1px)}
+.cafe-button.primary {color:#fff2dc;background:#246f63;border-color:#205d53;box-shadow:0 2px #173f3c}
+.cafe-button.primary:hover {background:#2d7b6f}
+.cafe-actions .ticket-button {display:inline-flex;align-items:center;gap:.42rem;background:#fff2d8;border-color:#be8b72;border-left-color:#b45369}
+.cafe-actions .ticket-button .recipe-art {width:1.7rem;height:1.7rem}
+.cafe-locations .cafe-button[disabled] {background:#286f64;color:#fff6e4;opacity:1}
+.cafe-locations .cafe-button.next-stop {background:#f1cb7d;color:#4b343d;border-color:#ad814c}
+.cafe-upgrade,.cafe-care,.cafe-shift-brief,.cafe-recipe,.packing-tray li {background:#f6ead6;border-color:#e1bea1;color:#513747}
+.cafe-shop-categories [aria-pressed=true] {background:#246f63;border-color:#20594f;color:#fff3dd}
+body[data-game=cafe] {background:radial-gradient(ellipse at top,#fff1d3,#efd9bc 82%);color:#392a3d}
+body[data-game=cafe] main>header {border-bottom:1px solid #b78774;padding-bottom:.35rem}
+body[data-game=cafe] .cafe-pad {background:#fff8e8;border-color:#dbbca0;box-shadow:0 3px #64405328}
+body[data-game=cafe] #movement .stick {border-color:#27534a;background:radial-gradient(ellipse at 45% 30%,#4a8e7e,#225850)}
+body[data-game=cafe] #movement .stick .knob {background:#ffe9bd;border-color:#61464b}

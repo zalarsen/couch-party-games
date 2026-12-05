@@ -5,6 +5,29 @@ const make = (tag, text, className) => {
   return node;
 };
 
+const iconNames = new Map([
+  ['☕', 'recipe-0'], ['🍓', 'recipe-1'], ['🍑', 'recipe-2'], ['🍵', 'recipe-3'],
+  ['🧊', 'recipe-4'], ['🥐', 'recipe-5'], ['🫐', 'recipe-6'], ['🫖', 'recipe-7'],
+  ['🥮', 'recipe-8'], ['🍨', 'recipe-9'], ['🧾', 'ticket'], ['🍽', 'dishes'],
+]);
+const svgNamespace = 'http://www.w3.org/2000/svg';
+const recipesArt = new URL('./menu-icons.svg', import.meta.url);
+recipesArt.search = new URL(import.meta.url).search;
+
+export function recipeArt(icon) {
+  const name = iconNames.get(icon);
+  if (!name) return make('span', icon, 'recipe-art');
+  const svg = document.createElementNS(svgNamespace, 'svg');
+  svg.classList.add('recipe-art');
+  svg.setAttribute('viewBox', '0 0 52 52');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const use = document.createElementNS(svgNamespace, 'use');
+  use.setAttribute('href', recipesArt.href + '#' + name);
+  svg.append(use);
+  return svg;
+}
+
 const defaultCoats = {pink: ['Pink', '#e88fad'], orange: ['Orange', '#e7a15f']};
 
 function showShift(root, shift) {
@@ -173,7 +196,9 @@ export function createCafeController(root, send) {
       const ticketRow = group('Order tickets');
       if (!orders.length) ticketRow.append(make('p', 'No open tickets. Check on the fosters!'));
       for (const order of orders) {
-        button(ticketRow, order.icon + ' ' + order.name, 'claim', order.id).classList.add('ticket-button');
+        const ticket = button(ticketRow, order.name, 'claim', order.id);
+        ticket.classList.add('ticket-button');
+        ticket.prepend(recipeArt(order.icon));
       }
     }
     if (phase === 'active' && !held && station === 'fosters') {
@@ -213,7 +238,9 @@ export function createCafeController(root, send) {
     }
     if (phase === 'active' && held && station === (held.status === 'ready' ? 'service' : held.prep)) {
       const {id, kind, icon, recipe, status, pattern, step, attempt, errors, ingredients, stages, stage, stageLabel} = held;
-      const area = group(icon + ' ' + recipe);
+      const area = group(recipe);
+      area.previousElementSibling.classList.add('recipe-heading');
+      area.previousElementSibling.prepend(recipeArt(icon));
       area.classList.add('cafe-minigame');
       if (stages > 1 && status !== 'ready') area.append(make('p', 'Step ' + (stage + 1) + '/' + stages + ' · ' + stageLabel, 'recipe-progress'));
       if (status === 'ready') {

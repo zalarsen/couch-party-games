@@ -1,4 +1,4 @@
-import {createCafeController} from './controller.js';
+import {createCafeController, recipeArt} from './controller.js';
 import {createCheckpointStore} from './checkpoint.js';
 
 const {createCafe, readCheckpoint, menu, shifts, shiftFor, chapterFor, shopItems, recipeIds, goal, stations, workFor, medals, tableLimit, adoptionReward, coatFor} = globalThis.oscarCafe;
@@ -50,6 +50,11 @@ function element(tag, text = '', className = '') {
   node.className = className;
   node.textContent = text;
   return node;
+}
+
+function catArt(coat) {
+  const file = coat === 'plum' || coat === 'cream' ? 'cat-' + coat + '.svg' : 'cat.svg';
+  return new URL(file, document.baseURI).pathname + new URL(import.meta.url).search;
 }
 
 function save() {
@@ -363,9 +368,11 @@ function paintJournal() {
   if (journalPage === 'menu') {
     const active = new Set(recipeIds(day, owned));
     for (const [id, recipe] of menu.entries()) {
-      const card = element('article', '', 'journal-entry' + (active.has(id) ? '' : ' locked'));
+      const card = element('article', '', 'journal-entry recipe-entry' + (active.has(id) ? '' : ' locked'));
       const steps = recipe.stages?.map(stage => stage.label).join(' · ') ?? workFor({recipe: id}).label;
-      card.append(element('strong', recipe.icon + ' ' + recipe.name), element('p', steps),
+      const heading = element('strong', recipe.name, 'recipe-heading');
+      heading.prepend(recipeArt(recipe.icon));
+      card.append(heading, element('p', steps),
         element('p', (active.has(id) ? 'On the menu' : 'Unlock in the campaign') + ' · $' + recipe.value, 'journal-stats'));
       grid.append(card);
     }
@@ -374,7 +381,7 @@ function paintJournal() {
     for (const [index, name] of adopted.entries()) {
       const card = element('article', '', 'journal-entry journal-cat');
       const portrait = document.createElement('img');
-      portrait.src = 'cat.svg';
+      portrait.src = catArt(coatFor(name));
       portrait.alt = '';
       portrait.className = coatFor(name);
       const caption = element('div');
@@ -453,8 +460,11 @@ function paintReport() {
   }
 }
 
+const stationIcons = {tickets: '🧾', espresso: '☕', kitchen: '🥐', service: '🍽', fosters: '♥', dining: '🍽'};
 const floorStations = Object.entries(stations).map(([id, station]) => {
   const marker = element('span', station.name, 'floor-station');
+  marker.dataset.station = id;
+  marker.prepend(recipeArt(stationIcons[id]));
   marker.style.left = station.x + '%';
   marker.style.top = (id === 'fosters' ? 63 : id === 'dining' ? 79 : 23) + '%';
   $('floor-stations').append(marker);
@@ -492,21 +502,27 @@ function paintFloor(state) {
     pawn.setAttribute('aria-label', label(player) + ' · ' + (worker.station ? stations[worker.station].name
       : worker.destination ? 'Walking to ' + stations[worker.destination].name : 'On the floor'));
     const held = state.hands[player];
-    setText(carried, held ? (held.status === 'ready' ? menu[held.recipe].icon : '🧾') : '');
+    const carriedIcon = held ? (held.status === 'ready' ? menu[held.recipe].icon : '🧾') : '';
+    if (carried.dataset.icon !== carriedIcon) {
+      carried.dataset.icon = carriedIcon;
+      carried.replaceChildren(...(carriedIcon ? [recipeArt(carriedIcon)] : []));
+    }
   });
   const key = JSON.stringify([state.orders.map(order => [order.id, order.recipe]), state.cats.map(cat => [cat.id, cafe.canAdopt(cat)])]);
   if (key === floorRoster) return;
   floorRoster = key;
-  const animal = (className, coat, caption) => {
+  const animal = (className, coat, caption, icon) => {
     const token = element('div', '', className + ' ' + coat);
     const sprite = document.createElement('img');
-    sprite.src = 'cat.svg';
+    sprite.src = catArt(coat);
     sprite.alt = '';
-    token.append(sprite, element('span', caption));
+    const label = element('span', caption);
+    if (icon) label.append(recipeArt(icon));
+    token.append(sprite, label);
     return token;
   };
   $('floor-guests').replaceChildren(...state.orders.map(order => animal('floor-guest', ['ginger','plum','cream'][order.id % 3],
-    menu[order.recipe].icon)));
+    '', menu[order.recipe].icon)));
   $('floor-fosters').replaceChildren(...state.cats.map(cat => animal('floor-foster', cat.coat,
     cat.name + (cafe.canAdopt(cat) ? ' ♥' : ''))));
 }
@@ -521,7 +537,11 @@ function paintShiftBrief(phase, chapter, meta, training) {
   shiftBriefKey = key;
   brief.replaceChildren(element('strong', chapter.name), element('small', meta.briefing || chapter.tagline));
   const special = menu[meta.featured];
-  if (special) brief.append(element('span', special.icon + ' ' + special.name, 'brief-special'));
+  if (special) {
+    const highlight = element('span', special.name, 'brief-special recipe-heading');
+    highlight.prepend(recipeArt(special.icon));
+    brief.append(highlight);
+  }
 }
 
 let boardsKey;
@@ -532,7 +552,9 @@ function render() {
   const [name, duration, , target, shiftMeta] = shiftFor(day);
   const chapter = chapterFor(day);
   paintShiftBrief(phase, chapter, shiftMeta, training);
-  document.querySelector('.cafe').dataset.chapter = String(chapter.index);
+  const shell = document.querySelector('.cafe');
+  shell.dataset.chapter = String(chapter.index);
+  shell.dataset.phase = phase;
   const remaining = phase === 'shop' || phase === 'final' ? 0 : Math.max(0, Math.ceil(duration - time));
   setText($('shift'), day >= shifts.length ? 'Open café ' + (day - shifts.length + 1) : (day + 1) + ' / ' + shifts.length);
   $('clock').textContent = training ? 'Untimed' : Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0');
@@ -611,7 +633,7 @@ function paintBoards(orders, cats, training, time) {
       : order.status === 'new' ? 'Unclaimed' : order.status === 'ready' ? label(order.player) + ' · Serve'
         : label(order.player) + ' · ' + workFor(order).label;
     body.append(element('small', step, 'ticket-detail'));
-    row.append(element('span', recipe.icon), body,
+    row.append(recipeArt(recipe.icon), body,
       element('small', training ? 'Practice' : Math.max(0, Math.ceil(order.expires - time)) + 's'));
     return row;
   });
@@ -620,7 +642,7 @@ function paintBoards(orders, cats, training, time) {
   const fosters = cats.map(cat => {
     const row = element('article', '', 'cat ' + cat.coat);
     const art = document.createElement('img');
-    art.src = 'cat.svg';
+    art.src = catArt(cat.coat);
     art.alt = '';
     const body = element('div');
     const title = element('strong', cat.name + ' ');
