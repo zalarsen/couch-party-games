@@ -1,7 +1,7 @@
 import {createCafeController, recipeArt} from './controller.js';
 import {createCheckpointStore} from './checkpoint.js';
 
-const {createCafe, readCheckpoint, menu, shifts, shiftFor, chapterFor, shopItems, recipeIds, goal, stations, workFor, medals, tableLimit, adoptionReward, coatFor} = globalThis.oscarCafe;
+const {createCafe, readCheckpoint, menu, shifts, shiftFor, chapterFor, shopItems, recipeIds, goal, stations, workFor, medals, tableLimit, adoptionReward, coatFor, baseCampaignSeconds, orbitPeriod, balanceWeights, signalNames, trailMaps} = globalThis.oscarCafe;
 const $ = id => document.getElementById(id);
 const setText = (node, text) => {
   if (node.textContent !== text) node.textContent = text;
@@ -130,7 +130,7 @@ function handle(player, command) {
     return;
   }
   if (isPaused() || !command || !cafe.task(player, command)) return;
-  if (['buy', 'next', 'adopt', 'serve', 'endless'].includes(command.action)) save();
+  if (['buy', 'next', 'adopt', 'serve', 'endless', 'sync', 'signal'].includes(command.action)) save();
   if (command.action === 'adopt' || command.action === 'serve') {
     chime(command.action === 'adopt');
     const flash = $('floor-flash');
@@ -175,54 +175,85 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) saveOnExit();
 });
 
+function teamRequest(player) {
+  const order = cafe.state.hands[player];
+  if (order?.status !== 'prep') return;
+  const work = workFor(order);
+  if (!work.partner) return;
+  return {order, work, seconds: cafe.chargeRemaining(order)};
+}
+
 function describe(ids = seats) {
   const {phase, hands, orders, cats, crew, day, upgrades: owned, cash, training, dishes} = cafe.state;
   const oven = orders.find(order => order.status === 'oven');
+  const requests = [0, 1].map(teamRequest);
   const intro = ['lobby', 'shop', 'final'].includes(phase)
     ? shiftPreview(day + Number(phase !== 'lobby' || cafe.state.resume?.phase === 'shop'), owned) : undefined;
   const info = {phase: 'spectator', note: mode === 'practice' ? 'This shift uses the shared-screen controls.'
     : 'The café has two seats. Waiting for a spot to open.'};
-  return Object.fromEntries([['_default', info], ...ids.flatMap((id, player) => id === null ? [] : [[id, {
-    phase: isPaused() ? 'paused' : phase,
-    name: label(player),
-    color: coat(player),
-    note: waiting ? 'Waiting for the other controller. Your shift is paused.'
-      : manualPause ? 'The shared screen paused the shift.' : phase === 'final' || phase === 'trained'
-        ? 'See the shared screen for your results.' : 'Wait for the host to open the café.',
-    station: crew[player].station,
-    destination: crew[player].destination,
-    stationNames: day >= 2 ? stationNames : Object.fromEntries(Object.entries(stationNames).filter(([id]) => id !== 'dining')),
-    handoff: !!(hands[player] &&
-      (hands[player].status === 'ready' || workFor(hands[player]).station !== crew[player].station) &&
-      crew[player].station && crew[player].station === crew[1 - player].station && !hands[1 - player]),
-    dishes: crew[player].station === 'dining' ? dishes : undefined,
-    training, shift: intro ?? (phase === 'active' && day >= 5 ? {rule: shiftFor(day)[4].briefing} : undefined),
-    day, cash: phase === 'shop' ? cash : undefined,
-    held: hands[player] ? {
-      id: hands[player].id, icon: menu[hands[player].recipe].icon,
-      recipe: menu[hands[player].recipe].name, kind: workFor(hands[player]).kind,
-      prep: workFor(hands[player]).station, stageLabel: workFor(hands[player]).label,
-      stage: hands[player].stage ?? 0, stages: menu[hands[player].recipe].stages?.length ?? 1,
-      ingredients: workFor(hands[player]).ingredients, status: hands[player].status,
-      pattern: hands[player].pattern, step: hands[player].step, errors: hands[player].errors,
-      attempt: hands[player].attempt, lastMiss: hands[player].lastMiss,
-    } : null,
-    orders: hands[player] || crew[player].station !== 'tickets' ? [] : orders.filter(order => order.status === 'new').map(order => ({
-      id: order.id, icon: menu[order.recipe].icon, name: menu[order.recipe].name,
-    })),
-    noFostersNote: day >= shifts.length ? 'Check back next shift for more fosters.' : undefined,
-    cats: hands[player] || crew[player].station !== 'fosters' ? [] : cats.map(cat => ({
-      id: cat.id, name: cat.name, coat: cat.coat, trust: cat.trust, adopt: cafe.canAdopt(cat),
-      adoptionFee: adoptionReward(day, owned),
-      hungry: cat.food < 48, bored: cat.joy < 48,
-      feed: cafe.canCare(cat, 'feed', cafe.state.time), play: cafe.canCare(cat, 'play', cafe.state.time),
-    })),
-    oven: crew[player].station === 'kitchen' && oven && (!hands[player] || workFor(hands[player]).kind === 'bake') ? {
-      id: oven.id, name: menu[oven.recipe].name, seconds: Math.max(0, Math.ceil(oven.bakeAt - cafe.state.time)),
-      overdone: cafe.state.time > oven.bakeAt + 8,
-    } : undefined,
-    shop: phase === 'shop' ? shopItems(day, owned) : undefined,
-  }]])]);
+  return Object.fromEntries([['_default', info], ...ids.flatMap((id, player) => {
+    if (id === null) return [];
+    const order = hands[player];
+    const work = order && workFor(order);
+    const request = requests[player];
+    const assist = requests[1 - player];
+    const trail = work?.kind === 'trail' ? trailMaps[order.id % trailMaps.length] : undefined;
+    return [[id, {
+      phase: isPaused() ? 'paused' : phase,
+      name: label(player),
+      color: coat(player),
+      note: waiting ? 'Waiting for the other controller. Your shift is paused.'
+        : manualPause ? 'The shared screen paused the shift.' : phase === 'final' || phase === 'trained'
+          ? 'See the shared screen for your results.' : 'Wait for the host to open the café.',
+      station: crew[player].station,
+      destination: crew[player].destination,
+      stationNames: day >= 2 ? stationNames : Object.fromEntries(Object.entries(stationNames).filter(([id]) => id !== 'dining')),
+      handoff: !!(hands[player] &&
+        (hands[player].status === 'ready' || workFor(hands[player]).station !== crew[player].station) &&
+        crew[player].station && crew[player].station === crew[1 - player].station && !hands[1 - player]),
+      dishes: crew[player].station === 'dining' ? dishes : undefined,
+      training, shift: intro ?? (phase === 'active' && day >= 5 ? {rule: shiftFor(day)[4].briefing} : undefined),
+      day, cash: phase === 'shop' ? cash : undefined,
+      held: order ? {
+        id: order.id, icon: menu[order.recipe].icon,
+        recipe: menu[order.recipe].name, kind: work.kind,
+        prep: work.station, stageLabel: work.label,
+        stage: order.stage ?? 0, stages: menu[order.recipe].stages?.length ?? 1,
+        ingredients: work.ingredients, status: order.status,
+        pattern: work.kind === 'signal' ? undefined : order.pattern,
+        step: order.step, errors: order.errors, steps: order.pattern.length,
+        attempt: order.attempt, lastMiss: order.lastMiss,
+        partner: work.partner, seconds: request?.seconds,
+        signals: work.kind === 'signal' ? signalNames : undefined,
+        orbitPeriod: work.kind === 'orbit' ? orbitPeriod : undefined,
+        weights: work.kind === 'balance' ? balanceWeights : undefined,
+        trail: trail ? {start: trail.path[0], end: trail.path.at(-1), walls: trail.walls} : undefined,
+      } : null,
+      assist: assist && {
+        id: assist.order.id, recipe: menu[assist.order.recipe].name, icon: menu[assist.order.recipe].icon,
+        kind: assist.work.kind, station: assist.work.partner, ownerStation: assist.work.station,
+        ownerReady: crew[1 - player].station === assist.work.station, seconds: assist.seconds,
+        attempt: assist.order.attempt, step: assist.order.step,
+        clue: assist.work.kind === 'signal' && assist.seconds > 0
+          ? assist.order.pattern.map(symbol => signalNames[symbol]) : undefined,
+      },
+      orders: hands[player] || crew[player].station !== 'tickets' ? [] : orders.filter(order => order.status === 'new').map(order => ({
+        id: order.id, icon: menu[order.recipe].icon, name: menu[order.recipe].name,
+      })),
+      noFostersNote: day >= shifts.length ? 'Check back next shift for more fosters.' : undefined,
+      cats: hands[player] || crew[player].station !== 'fosters' ? [] : cats.map(cat => ({
+        id: cat.id, name: cat.name, coat: cat.coat, trust: cat.trust, adopt: cafe.canAdopt(cat),
+        adoptionFee: adoptionReward(day, owned),
+        hungry: cat.food < 48, bored: cat.joy < 48,
+        feed: cafe.canCare(cat, 'feed', cafe.state.time), play: cafe.canCare(cat, 'play', cafe.state.time),
+      })),
+      oven: crew[player].station === 'kitchen' && oven && (!hands[player] || workFor(hands[player]).kind === 'bake') ? {
+        id: oven.id, name: menu[oven.recipe].name, seconds: Math.max(0, Math.ceil(oven.bakeAt - cafe.state.time)),
+        overdone: cafe.state.time > oven.bakeAt + 8,
+      } : undefined,
+      shop: phase === 'shop' ? shopItems(day, owned) : undefined,
+    }]];
+  })]);
 }
 
 relay?.describe(() => mode === 'practice'
@@ -322,6 +353,9 @@ function paintJournal() {
     const completed = history.filter(shift => shift.day < shifts.length);
     page.append(element('p', completed.length + ' of ' + shifts.length + ' shifts recorded · ' +
       completed.reduce((total, item) => total + item.stars, 0) + ' stars earned'));
+    const minutes = Math.round(baseCampaignSeconds / 60);
+    page.append(element('p', Math.floor(minutes / 60) + 'h ' + minutes % 60 + 'm of timed service across ' +
+      (chapterFor(shifts.length).index) + ' chapters. Open café shifts follow the finale.'));
     let chapter;
     let list;
     for (const [index, shift] of shifts.entries()) {
@@ -372,8 +406,11 @@ function paintJournal() {
       const steps = recipe.stages?.map(stage => stage.label).join(' · ') ?? workFor({recipe: id}).label;
       const heading = element('strong', recipe.name, 'recipe-heading');
       heading.prepend(recipeArt(recipe.icon));
+      const debut = id >= 10 ? shifts.findIndex(shift => shift[4].featured === id) : -1;
+      const availability = active.has(id) ? 'On the menu' : debut >= 0
+        ? chapterFor(debut).name + ' · Shift ' + (debut + 1) : 'Unlock in the campaign';
       card.append(heading, element('p', steps),
-        element('p', (active.has(id) ? 'On the menu' : 'Unlock in the campaign') + ' · $' + recipe.value, 'journal-stats'));
+        element('p', availability + ' · $' + recipe.value, 'journal-stats'));
       grid.append(card);
     }
   } else {
@@ -424,6 +461,7 @@ function paintReport() {
       tile(String(stats.adoptions), 'Cats adopted'), tile(String(stats.missed), 'Orders missed'));
     if (stats.specials) summary.append(tile(String(stats.specials), 'Specials served'));
     if (stats.handoffs) summary.append(tile(String(stats.handoffs), 'Team handoffs'));
+    if (stats.duets) summary.append(tile(String(stats.duets), 'Team tasks'));
     const objectives = element('ul', '', 'medal-list');
     for (const objective of medals(day, stats)) {
       const item = element('li', (objective.done ? '★ ' : '☆ ') + objective.label);
@@ -489,6 +527,10 @@ let floorRoster = '';
 function paintFloor(state) {
   for (const [id, marker] of floorStations) {
     marker.hidden = id === 'dining' && state.day < 2;
+    marker.classList.toggle('crew-station', state.phase === 'active' && state.hands.some((_, player) => {
+      const request = teamRequest(player);
+      return request && request.work.partner === id && state.crew[player].station === request.work.station;
+    }));
     marker.classList.toggle('occupied', state.crew.some(worker => worker.station === id) && state.phase === 'active');
   }
   state.crew.forEach((worker, player) => {
@@ -554,6 +596,7 @@ function render() {
   paintShiftBrief(phase, chapter, shiftMeta, training);
   const shell = document.querySelector('.cafe');
   shell.dataset.chapter = String(chapter.index);
+  shell.dataset.event = shiftMeta.style;
   shell.dataset.phase = phase;
   const remaining = phase === 'shop' || phase === 'final' ? 0 : Math.max(0, Math.ceil(duration - time));
   setText($('shift'), day >= shifts.length ? 'Open café ' + (day - shifts.length + 1) : (day + 1) + ' / ' + shifts.length);
@@ -683,7 +726,14 @@ function paintDispatch() {
   });
   const ovenTime = oven ? Math.ceil(oven.bakeAt - cafe.state.time) : null;
   const urgent = orders.filter(order => order.expires - cafe.state.time <= 8).length;
-  const key = JSON.stringify([rows, ovenTime, urgent, dishes, day, tableLimit(day, owned), orders.length, readyCats, adoptionFee]);
+  const team = [0, 1].flatMap(player => {
+    const request = teamRequest(player);
+    return request && crew[player].station === request.work.station
+      ? [label(1 - player) + ' · ' + (request.seconds ? 'Signal live for ' + request.seconds + 's'
+        : 'Needed at ' + stations[request.work.partner].name) + ' · ' + menu[request.order.recipe].name]
+      : [];
+  });
+  const key = JSON.stringify([rows, team, ovenTime, urgent, dishes, day, tableLimit(day, owned), orders.length, readyCats, adoptionFee]);
   if (key === dispatchKey) return;
   dispatchKey = key;
   const strip = rows.map(([name, location, job], i) => {
@@ -691,8 +741,10 @@ function paintDispatch() {
     card.append(element('strong', (i + 1) + ' · ' + name), element('span', location), element('small', job));
     return card;
   });
-  if (oven || day >= 2 || urgent || readyCats) {
+  if (oven || day >= 2 || urgent || readyCats || team.length) {
+
     const card = element('article', '', 'dispatch-alerts');
+    for (const task of team) card.append(element('strong', task, 'dispatch-crew'));
     if (urgent) card.append(element('strong', urgent + (urgent === 1 ? ' guest is' : ' guests are') + ' about to leave'));
     if (oven) card.append(element('span', ovenTime > 0 ? '🥐 Oven · ' + ovenTime + 's' : ovenTime < -8
       ? '🥐 Overdone · Collect to retry' : '🥐 Ready · Either player can collect'));

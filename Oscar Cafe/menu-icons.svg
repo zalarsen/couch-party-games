@@ -120,4 +120,54 @@
       <path d="m15 9 2 5m7-6v5m7-3-2 5" stroke="#b65c66" stroke-width="1.8"/>
     </g>
   </symbol>
+  <symbol id="recipe-10" viewBox="0 0 52 52">
+    <g stroke="#432e38" stroke-width="2.2" stroke-linejoin="round">
+      <path d="M14 27h24l-4 17H19z" fill="#62528a"/><path d="M37 29h4a5 5 0 0 1-1 10h-5" fill="none"/>
+      <ellipse cx="26" cy="27" rx="12" ry="4" fill="#bc7876"/>
+      <path d="m28 13 5-5 1 7 6 2-6 3-2 7-4-6-7-1 5-4-3-7z" fill="#f7cf83"/>
+      <path d="m8 8 8 6m-7 2 8 3" stroke="#8965a0" stroke-linecap="round"/>
+    </g>
+  </symbol>
+  <symbol id="recipe-11" viewBox="0 0 52 52">
+    <g stroke="#432e38" stroke-width="2.2" stroke-linejoin="round">
+      <path d="M10 24c-5-3-5-10 1-13 5-3 23-3 28 0 6 3 6 10 1 13v17H10z" fill="#da986b"/>
+      <path d="M14 24c-6-4-4-11 6-11h11c10 0 12 7 5 11v13H14z" fill="#ffdfa3" stroke="none"/>
+      <path d="M17 33v-8c0-13 17-14 17-1l2 9-6-3-4 4-5-4z" fill="#fff6da"/>
+      <path d="M23 22v1m6-1v1" stroke-linecap="round"/>
+    </g>
+  </symbol>
+  <symbol id="recipe-12" viewBox="0 0 52 52">
+    <g stroke="#432e38" stroke-width="2.2" stroke-linejoin="round">
+      <path d="M16 25v-7a10 10 0 1 1 20 0v7" fill="none"/>
+      <path d="M7 24h38l-5 17H12z" fill="#e9a36d"/>
+      <path d="M9 29h34m-33 6h32m-22-11 1 17m11-17-1 17" fill="none" stroke="#a76557"/>
+      <path d="M14 22c0-4 5-7 8-4l2 6h-9zM27 22c1-6 8-7 11-3l-1 5H27z" fill="#ffe0a3"/>
+      <path d="m25 25 6 6-5 6-5-6z" fill="#b84e6c"/>
+    </g>
+  </symbol>
+  <symbol id="recipe-13" viewBox="0 0 52 52">
+    <g stroke="#432e38" stroke-width="2.2" stroke-linejoin="round">
+      <path d="M13 18h26l-4 26H17z" fill="#9dc9ba"/>
+      <path d="M15 28h22l-2 15H17z" fill="#7aa3cb" stroke="none"/>
+      <ellipse cx="26" cy="18" rx="13" ry="4" fill="#d6e7d7"/>
+      <path d="m30 5-11 17h8l-4 13 13-18h-8z" fill="#fbc263"/>
+      <path d="M9 26h2m32-12h2m-3 17h3" stroke-linecap="round"/>
+    </g>
+  </symbol>
+  <symbol id="recipe-14" viewBox="0 0 52 52">
+    <g stroke="#432e38" stroke-width="2.2" stroke-linejoin="round">
+      <path d="M13 22h26L33 39l4 4H15l4-4z" fill="#b1e0cc"/>
+      <path d="M14 28h24l-2 5H16z" fill="#df8d95" stroke="none"/>
+      <path d="M13 21c-6-10 0-14 4-11 1-8 8-9 11-3 4-5 10 0 9 5 7-1 8 7 2 10z" fill="#f8cc9e"/>
+      <path d="m18 12 7 9m2-13v13m8-8-6 8" stroke="#ba6d6b"/>
+    </g>
+  </symbol>
+  <symbol id="recipe-15" viewBox="0 0 52 52">
+    <g stroke="#432e38" stroke-width="2.2" stroke-linejoin="round">
+      <path d="M12 16a14 12 0 0 1 28 0c0 6-6 10-10 12h-8c-5-2-10-6-10-12z" fill="#d9788e"/>
+      <path d="M21 7c-4 7-4 15 3 21h5c6-7 6-14 1-22z" fill="#f6c48c" stroke="none"/>
+      <path d="m22 28-4 10m12-10 4 10M16 38h20l-3 8H19z" fill="#c78d62"/>
+      <path d="M17 38c-1-4 3-7 6-6 2-3 6-3 8 0 4 0 5 3 4 6z" fill="#fff2d2"/>
+    </g>
+  </symbol>
 </svg>

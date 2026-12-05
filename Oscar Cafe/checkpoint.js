@@ -29,9 +29,10 @@ function cookieValue(data) {
   const full = encode(data);
   if (full.length <= cookieLimit) return {value: full, limited: false};
   // A compact backup can restart an in-progress shift while preserving its campaign ledger.
-  const {resume, ...progress} = data;
+  const {resume, history, ...progress} = data;
   const compact = {
     ...progress, cookieLimited: true,
+    ledger: history.map(({day, stars}) => day.toString(36) + stars).join('.'),
     cats: progress.cats.map(({id, food, joy, trust}) => ({id, food, joy, trust})),
   };
   if (resume?.phase === 'shop') {
@@ -69,6 +70,10 @@ export function createCheckpointStore({normalize, document, location, getStorage
       // The game can still use local storage when cookies are unavailable.
     }
     return [local, cookie].flatMap(raw => {
+      if (typeof raw?.ledger === 'string') {
+        raw.history = raw.ledger.split('.').filter(entry => /^[0-9a-z]+[0-3]$/.test(entry))
+          .map(entry => ({day: Number.parseInt(entry.slice(0, -1), 36), stars: Number(entry.at(-1))}));
+      }
       const save = normalize(raw);
       return Number.isInteger(save.day)
         ? [{save, limited: raw.cookieLimited === true, revision: Number.isSafeInteger(raw.savedAt) && raw.savedAt > 0 ? raw.savedAt : 0}]

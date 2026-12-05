@@ -32,6 +32,34 @@
       {kind: 'decorate', label: 'Place the petal toppings', station: 'kitchen'},
       {kind: 'pack', label: 'Build the take-home tray', station: 'espresso', ingredients: ['Wafer', 'Spoon', 'Napkin', 'Ribbon']},
     ]},
+    {name: 'Comet Cocoa', icon: '☄', value: 64, extraTime: 48, stages: [
+      {kind: 'orbit', label: 'Catch the marshmallow comets', station: 'espresso'},
+      {kind: 'signal', label: 'Call the constellation', station: 'kitchen', partner: 'espresso'},
+    ]},
+    {name: 'Ghost Toast', icon: '👻', value: 68, extraTime: 54, stages: [
+      {kind: 'trail', label: 'Lead the jam ghost home', station: 'kitchen'},
+      {kind: 'balance', label: 'Balance the floating plate', station: 'espresso'},
+    ]},
+    {name: 'Squirrel Picnic', icon: '🌰', value: 74, extraTime: 54, bakeSeconds: 11, stages: [
+      {kind: 'bake', label: 'Bake the acorn biscuits', station: 'kitchen'},
+      {kind: 'balance', label: 'Load the squirrel’s basket', station: 'espresso'},
+      {kind: 'signal', label: 'Decode the picnic invitation', station: 'kitchen', partner: 'tickets'},
+    ]},
+    {name: 'Thunder Soda', icon: '⚡', value: 80, extraTime: 55, stages: [
+      {kind: 'sync', label: 'Pump the thunder bellows', station: 'espresso', partner: 'kitchen'},
+      {kind: 'orbit', label: 'Catch the lightning garnishes', station: 'kitchen'},
+    ]},
+    {name: 'Tidepool Parfait', icon: '🐚', value: 86, extraTime: 62, stages: [
+      {kind: 'trail', label: 'Guide the crab through the tidepool', station: 'kitchen'},
+      {kind: 'sync', label: 'Lift the tidepool tray together', station: 'espresso', partner: 'service'},
+      {kind: 'decorate', label: 'Stencil the sea foam', station: 'kitchen'},
+    ]},
+    {name: 'Oscar’s Flying Soufflé', icon: '🎈', value: 99, extraTime: 78, bakeSeconds: 12, stages: [
+      {kind: 'balance', label: 'Counterweight the balloon basket', station: 'espresso'},
+      {kind: 'bake', label: 'Bake the flying soufflé', station: 'kitchen'},
+      {kind: 'signal', label: 'Read the flight flags', station: 'espresso', partner: 'tickets'},
+      {kind: 'sync', label: 'Land the soufflé together', station: 'kitchen', partner: 'service'},
+    ]},
   ];
   const roster = [
     ['Miso', 'ginger'], ['Plum', 'plum'], ['Sesame', 'cream'], ['Biscuit', 'ginger'],
@@ -57,6 +85,12 @@
     ['Foster Network', 'Host visitors, broaden the foster program, and balance animal care with service.'],
     ['Festival Season', 'Split large orders, clear tables quickly, and prepare take-home specials.'],
     ['The Grand Café', 'Bring every station together for the café’s busiest community events.'],
+    ['The Observatory', 'The roof becomes a stargazing stop. Catch comet garnishes and call constellation symbols across the café.'],
+    ['The Friendly Haunting', 'A jam ghost has moved into the kitchen. Guide it through the tile maze and balance its floating plates.'],
+    ['The Woodland Picnic', 'Pack impossibly fussy orders for the squirrels. Trade oven duties and relay clues from the ticket window.'],
+    ['Storm in a Teacup', 'Make your own thunder. One barista charges the bellows while the other catches the spark.'],
+    ['The Tidepool Club', 'After the tide goes out, team up between the bar and service counter to hoist towering parfaits.'],
+    ['The Floating Finale', 'The neighborhood is ready for a festival of every specialty, ending with Oscar’s flying soufflé.'],
     ['After Hours', 'Play rotating events and try to beat your team’s best result for each one.'],
   ];
   const eventTypes = {
@@ -65,6 +99,12 @@
     rush: {label: 'Crowd rush', patience: -4, briefing: 'Orders come quickly. Keep someone near Tickets and watch the table count.'},
     care: {label: 'Adoption event', adoptionFee: 24, briefing: 'Each adoption raises $24 today. Keep fosters fed and happy.'},
     bakery: {label: 'Kitchen feature', patience: 4, briefing: 'Longer prep tickets are featured. Pass dishes between stations and share the oven.'},
+    starlight: {label: 'Stargazing service', patience: 18, tableBase: 4, briefing: 'The kitchen sees the cocoa order. The espresso bar reads the constellation clues.'},
+    spooky: {label: 'Friendly haunting', patience: 12, tableBase: 4, briefing: 'Guide the jam ghosts around barriers. Balance floating plates before they drift away.'},
+    picnic: {label: 'Woodland picnic', adoptionFee: 28, patience: 10, briefing: 'The ticket counter has the picnic codes. Bake while your partner works another order.'},
+    thunder: {label: 'Thunder service', patience: 14, tableBase: 4, briefing: 'Charge at the kitchen. Your partner has a few seconds to catch the spark at the bar.'},
+    tide: {label: 'Tidepool social', adoptionFee: 31, patience: 10, tableBase: 5, briefing: 'Call out before lifting the parfait tray together from the bar and service counter.'},
+    balloon: {label: 'Balloon festival', adoptionFee: 34, patience: 18, tableBase: 5, briefing: 'Read the flight flags from Tickets and finish the landing from two stations.'},
     festival: {label: 'Street festival', patience: -2, adoptionFee: 21, tableBase: 4, briefing: 'Extra tables bring a larger crowd. Keep the dining room clear.'},
   };
   // Title, duration, arrival interval, revenue star, service star, event, third star, opening feature.
@@ -93,22 +133,48 @@
     ['Rescue Reunion', 290, 10, 216, 10, 'care', {homes: 3}, 9],
     ['Neighborhood Jubilee', 300, 9, 225, 10, 'festival', {flawless: 7}, 8],
     ['Oscar’s Grand Opening', 330, 9, 245, 11, 'festival', {specials: 5}, 9],
+    ['Comet Watch', 245, 18, 240, 9, 'starlight', {duets: 1}, 10],
+    ['A Seat Under Saturn', 255, 15, 270, 10, 'starlight', {flawless: 6}, 10],
+    ['Midnight Meteor Shower', 275, 13, 295, 10, 'starlight', {duets: 2}, 10],
+    ['Letters to the Moon', 290, 15, 310, 11, 'care', {homes: 3}, 10],
+    ['The Jam Ghost Arrives', 250, 18, 270, 10, 'spooky', {specials: 4}, 11],
+    ['A Very Haunted Breakfast', 265, 16, 300, 10, 'spooky', {flawless: 6}, 11],
+    ['The Floating Plates Society', 280, 14, 315, 11, 'spooky', {cleaned: 8}, 11],
+    ['Ghosts and Constellations', 300, 14, 340, 11, 'starlight', {duets: 2}, 11],
+    ['An Invitation in an Acorn', 265, 19, 290, 10, 'picnic', {duets: 1}, 12],
+    ['Squirrels at the Window', 270, 15, 315, 11, 'picnic', {cleaned: 8}, 12],
+    ['The Buried Biscuit Fair', 290, 13, 335, 12, 'picnic', {specials: 5}, 12],
+    ['Picnic for the Shelter', 310, 16, 360, 12, 'picnic', {homes: 4}, 12],
+    ['A Small Indoor Thunderstorm', 265, 19, 305, 10, 'thunder', {duets: 1}, 13],
+    ['Spark Catchers', 280, 15, 335, 11, 'thunder', {duets: 3}, 13],
+    ['The Rain Barrel Rush', 300, 12, 355, 12, 'thunder', {cleaned: 9}, 13],
+    ['Stormlight Supper', 315, 15, 380, 12, 'starlight', {flawless: 8}, 13],
+    ['Low Tide Lunch', 270, 19, 325, 10, 'tide', {duets: 1}, 14],
+    ['The Crab Parade', 290, 16, 350, 11, 'tide', {specials: 5}, 14],
+    ['Adopt a Beach Buddy', 310, 15, 375, 12, 'tide', {homes: 4}, 14],
+    ['Parfaits by Moonlight', 320, 14, 395, 12, 'tide', {duets: 3}, 14],
+    ['The Soufflé Flight Test', 280, 20, 350, 10, 'balloon', {duets: 2}, 15],
+    ['Oscar’s Airmail Service', 300, 16, 375, 11, 'balloon', {cleaned: 9}, 15],
+    ['The Whole Neighborhood', 330, 14, 415, 12, 'balloon', {homes: 4}, 15],
+    ['The Great Floating Feast', 360, 14, 450, 13, 'balloon', {duets: 4}, 15],
   ];
 
   const afterHours = [
-    ['Rain on the Windows', 220, 12, 165, 8, 'rain', {flawless: 5}, 7],
-    ['Weekend Adoption Drive', 245, 11, 185, 8, 'care', {homes: 3}, 3],
-    ['Lantern Service', 260, 9, 205, 10, 'festival', {specials: 4}, 8],
-    ['Midnight Bake', 240, 11, 195, 9, 'bakery', {specials: 4}, 8],
-    ['The After-Work Crowd', 230, 8, 200, 10, 'rush', {cleaned: 7}, 6],
-    ['The Sunday Social', 250, 10, 205, 9, 'classic', {specials: 4}, 9],
+    ['Rain on the Windows', 220, 12, 165, 8, 'rain', {flawless: 5}, 10],
+    ['Weekend Adoption Drive', 245, 11, 185, 8, 'care', {homes: 3}, 11],
+    ['Lantern Service', 260, 9, 205, 10, 'festival', {specials: 4}, 12],
+    ['Midnight Bake', 240, 11, 195, 9, 'bakery', {specials: 4}, 13],
+    ['The After-Work Crowd', 230, 8, 200, 10, 'rush', {cleaned: 7}, 14],
+    ['The Sunday Social', 250, 10, 205, 9, 'classic', {specials: 4}, 15],
   ];
 
   const totalShifts = authored.length;
+  const afterHoursChapter = chapters.length - 1;
+  const expansionStart = 24;
   function shiftEntry([title, length, cadence, revenue, orders, theme, third, featured], day) {
     const event = eventTypes[theme];
     return [title, length, cadence, revenue, {
-      chapter: Math.min(6, Math.floor(day / 4)), theme: event.label, briefing: event.briefing,
+      chapter: Math.min(afterHoursChapter, Math.floor(day / 4)), theme: event.label, style: theme, briefing: event.briefing,
       featured, adoptionFee: event.adoptionFee ?? 18, patience: event.patience ?? 0,
       renewal: day >= totalShifts, tableBase: event.tableBase ?? 3, orders, third,
     }];
@@ -119,9 +185,9 @@
     return shifts[day] ?? shiftEntry(afterHours[(day - totalShifts) % afterHours.length], day);
   }
   function chapterFor(day) {
-    const index = Math.min(6, Math.floor(day / 4));
+    const index = Math.min(afterHoursChapter, Math.floor(day / 4));
     const [name, tagline] = chapters[index];
-    return {index, name, tagline, start: index * 4, end: index === 6 ? null : (index + 1) * 4};
+    return {index, name, tagline, start: index * 4, end: index === afterHoursChapter ? null : (index + 1) * 4};
   }
   function fosterProfile(index) {
     const [name, coat] = roster[index % roster.length];
@@ -143,12 +209,16 @@
     {name: 'Foster Annex', tiers: [[96, 'Care for 3 fosters at a time'], [210, 'Care for 4 fosters at a time']]},
     {name: 'Specials Board', tiers: [[82, '+$4 per specialty'], [125, '+$7 per specialty'], [190, '+$11 per specialty']]},
     {name: 'Rescue Partners', tiers: [[76, '+$4 per adoption'], [140, '+$9 per adoption'], [205, '+$14 per adoption']]},
+    {name: 'Crew Intercom', tiers: [[145, '+$7 for each team task'], [275, '+$12 for each team task']]},
+    {name: 'Insulated Trays', tiers: [[180, '+10 seconds on expedition orders'], [320, '+18 seconds on expedition orders']]},
+    {name: 'Signal Lanterns', tiers: [[210, 'Team charge lasts 4 seconds longer'], [360, 'Team charge lasts 8 seconds longer']]},
   ];
   const rank = (owned, id) => Math.min(upgrades[id].tiers.length, owned.filter(item => item === id).length);
   const recipeIds = (day, owned) => [...Array.from({length: Math.min(3, day + 1)}, (_, i) => i),
-    ...(day >= 4 ? [4] : []), ...[3, 5, 6, 7, 8, 9].slice(0, rank(owned, 4))];
+    ...(day >= 4 ? [4] : []), ...[3, 5, 6, 7, 8, 9].slice(0, rank(owned, 4)),
+    ...Array.from({length: Math.max(0, Math.min(6, Math.floor((day - expansionStart) / 4) + 1))}, (_, i) => 10 + i)];
   const unlockDays = [[0, 0, 5], [0, 2, 6], [0, 2, 7], [0, 0, 6], [0, 1, 2, 6, 11, 16],
-    [1, 7, 11], [4, 13], [7, 15], [8, 13, 19], [6, 12, 18]];
+    [1, 7, 11], [4, 13], [7, 15], [8, 13, 19], [6, 12, 18], [24, 35], [25, 38], [36, 43]];
   const tableLimit = (day, owned) => Math.min(5, shiftFor(day)[4].tableBase + rank(owned, 6));
   const adoptionReward = (day, owned) => shiftFor(day)[4].adoptionFee + [0, 4, 9, 14][rank(owned, 9)];
   function shopItems(day, owned) {
@@ -160,7 +230,7 @@
       const requirement = prerequisite ? 'Requires Recipe Book tier 2.' : minDay > day ? 'Available after shift ' + (minDay + 1) + '.' : '';
       return {id, name, level, max: tiers.length, cost: tier?.[0], description: tier?.[1] ?? tiers.at(-1)[1],
         installed: level ? tiers[level - 1][1] : '',
-        category: ['Service', 'Fosters', 'Service', 'Service', 'Menu', 'Kitchen', 'Service', 'Fosters', 'Menu', 'Fosters'][id],
+        category: ['Service', 'Fosters', 'Service', 'Service', 'Menu', 'Kitchen', 'Service', 'Fosters', 'Menu', 'Fosters', 'Crew', 'Crew', 'Crew'][id],
         locked: !!tier && !!requirement, requirement};
     });
   }
@@ -178,8 +248,19 @@
     return recipe.stages?.[order.stage ?? 0] ??
       {kind: recipe.kind, label: recipe.name, station: prepStation(recipe.kind), ingredients: recipe.ingredients};
   }
+  const orbitPeriod = 1680;
+  const balanceWeights = [1, 2, 3, 5, 8];
+  const signalNames = ['Moon', 'Star', 'Fish', 'Paw'];
+  const trailMaps = [
+    {path: [0, 1, 5, 9, 10, 14, 15], walls: [4, 6, 8, 11, 13]},
+    {path: [3, 7, 6, 10, 9, 13, 12], walls: [2, 5, 8, 11, 14]},
+    {path: [0, 4, 8, 9, 10, 6, 7], walls: [1, 5, 11, 12, 13]},
+    {path: [12, 13, 9, 5, 6, 2, 3], walls: [1, 4, 8, 10, 14]},
+  ];
+  const chargeSeconds = (owned, kind) => (kind === 'signal' ? 26 : 9) + [0, 4, 8][rank(owned, 12)];
+  const adjacent = (a, b) => Math.abs(Math.floor(a / 4) - Math.floor(b / 4)) + Math.abs(a % 4 - b % 4) === 1;
   const goal = 30;
-  const emptyStats = () => ({arrivals: 0, served: 0, adoptions: 0, earned: 0, missed: 0, flawless: 0, cleaned: 0, specials: 0, handoffs: 0});
+  const emptyStats = () => ({arrivals: 0, served: 0, adoptions: 0, earned: 0, missed: 0, flawless: 0, cleaned: 0, specials: 0, handoffs: 0, duets: 0});
   const defaultCrew = () => [0, 1].map(() => ({
     x: stations.tickets.x, y: stations.tickets.y, station: 'tickets', destination: 'tickets',
   }));
@@ -189,7 +270,7 @@
     const [type, count] = Object.entries(third)[0];
     const [verb, item, stat] = {
       homes: ['Find', 'forever home', 'adoptions'], flawless: ['Make', 'perfect order', 'flawless'],
-      cleaned: ['Clear', 'table', 'cleaned'], specials: ['Serve', 'specialty', 'specials'],
+      cleaned: ['Clear', 'table', 'cleaned'], specials: ['Serve', 'specialty', 'specials'], duets: ['Complete', 'team task', 'duets'],
     }[type];
     const noun = count === 1 ? item : type === 'specials' ? 'specialties' : item + 's';
     return [
@@ -208,28 +289,30 @@
         !raw.cats.every(cat => cat && Number.isInteger(cat.id) && cat.id >= 0 && cat.id < raw.catIndex &&
           Number.isFinite(cat.food) && Number.isFinite(cat.joy) && Number.isInteger(cat.trust))) return {};
     const {cash, adopted, served, catIndex} = raw;
-    const legacyCompleted = raw.version !== 2 && raw.completed === true && raw.day === 4;
-    const day = legacyCompleted ? 5 : raw.day;
+    const legacyCompleted = (raw.version ?? 1) < 2 && raw.completed === true && raw.day === 4;
+    const returningFromOldFinale = (raw.version ?? 1) < 3 && raw.day >= expansionStart - 1 &&
+      (raw.completed === true || raw.day >= expansionStart);
+    const day = legacyCompleted ? 5 : returningFromOldFinale ? expansionStart : raw.day;
     const completed = !legacyCompleted && raw.completed === true && day === totalShifts - 1;
     const endlessRecords = Object.fromEntries(afterHours.flatMap(([title]) => {
       const record = raw.endlessRecords?.[title];
-      return record && Number.isInteger(record.day) && record.day >= totalShifts && record.day <= day &&
+      return record && Number.isInteger(record.day) && record.day >= expansionStart && record.day <= (returningFromOldFinale ? raw.day : day) &&
         Number.isInteger(record.stars) && record.stars >= 0 && record.stars <= 3 &&
         Number.isFinite(record.earned) && Number.isFinite(record.served)
-        ? [[title, {day: record.day, stars: record.stars, earned: record.earned, served: record.served}]] : [];
+        ? [[title, {day: returningFromOldFinale ? expansionStart : record.day, stars: record.stars, earned: record.earned, served: record.served}]] : [];
     }));
     const owned = Array.isArray(raw.upgradeLevels) ? raw.upgradeLevels.slice(0, 4).flatMap((level, id) =>
       Array(Number.isInteger(level) ? Math.max(0, Math.min(3, level)) : 0).fill(id))
       : Array.isArray(raw.upgrades) ? raw.upgrades.filter(id => Number.isInteger(id) && upgrades[id]) : [];
     const validHistory = Array.isArray(raw.history) ? raw.history.filter(entry => entry && Number.isInteger(entry.day) &&
-      entry.day >= 0 && entry.day <= day && (entry.day < totalShifts || entry.day > day - 13) &&
+      entry.day >= 0 && entry.day <= day && (!returningFromOldFinale || entry.day < expansionStart) && (entry.day < totalShifts || entry.day > day - 13) &&
       Number.isInteger(entry.stars) && entry.stars >= 0 && entry.stars <= 3) : [];
     const history = [...new Map(validHistory.map(({day, stars}) => [day, {day, stars}])).values()];
     const cats = raw.cats.slice(0, 4).map(cat => ({id: cat.id, name: fosterProfile(cat.id)[0], coat: fosterProfile(cat.id)[1],
       food: Math.max(0, Math.min(100, cat.food)), joy: Math.max(0, Math.min(100, cat.joy)),
       trust: Math.max(0, Math.min(3, cat.trust)), careAt: Object.fromEntries(['feed', 'play']
         .filter(action => Number.isFinite(cat.careAt?.[action])).map(action => [action, cat.careAt[action]]))}));
-    const resume = legacyCompleted ? null : raw.resume;
+    const resume = legacyCompleted || returningFromOldFinale ? null : raw.resume;
     const validShift = resume && (resume.phase === 'active' || resume.phase === 'shop') &&
       Number.isFinite(resume.time) && resume.time >= 0 && resume.time <= shiftFor(day)[1] &&
       ['arrivals','served','adoptions','earned','missed','flawless','cleaned'].every(
@@ -258,7 +341,7 @@
       if (order.status === 'oven' && (!Number.isFinite(order.bakeAt) || work.kind !== 'bake')) return false;
       const initialized = order.status !== 'new' || order.pattern !== undefined;
       if (initialized) {
-        const limit = {measure: 100, brew: 1800, decorate: 8}[work.kind] ??
+        const limit = {measure: 100, brew: 1800, decorate: 8, trail: 15, balance: 12, orbit: 7, sync: 7}[work.kind] ??
           (work.ingredients ? work.ingredients.length - 1 : 3);
         if (!Array.isArray(order.pattern) || order.pattern.length > 8 ||
             !order.pattern.every(choice => Number.isInteger(choice) && choice >= 0 && choice <= limit) ||
@@ -274,8 +357,10 @@
       }
       orderIds.add(order.id);
       return true;
-    }).map(({id, recipe, expires, patience, status, player, pattern, step, errors, attempt, lastMiss, stage, bakeAt}) =>
+    }).map(({id, recipe, expires, patience, status, player, pattern, step, errors, attempt, lastMiss, stage, bakeAt, chargedAt, chargedBy}) =>
       ({id, recipe, expires, patience, status, player: ['new', 'oven'].includes(status) ? undefined : player,
+        ...(Number.isFinite(chargedAt) && chargedAt >= 0 && chargedAt <= resume.time && [0, 1].includes(chargedBy)
+          ? {chargedAt, chargedBy} : {}),
         stage: Number.isInteger(stage) && stage >= 0 && stage < (menu[recipe].stages?.length ?? 1) ? stage : 0, bakeAt,
         pattern: recipe === 3 && status === 'prep' && !pattern?.length ? [0, 1, 2, 3, 0, 1, 2, 3] : pattern,
         step: recipe === 3 && status === 'prep' && !pattern?.length ? 0 : step, errors, attempt: Number.isInteger(attempt) ? attempt : undefined, lastMiss: lastMiss === true})) : [];
@@ -318,14 +403,24 @@
       const openings = state.stats.arrivals++;
       const features = available.filter(recipe => recipe >= 3);
       const featured = available.includes(event.featured) ? event.featured : features.at(-1) ?? available.at(-1);
+      const expansion = featured >= 10;
+      const everyday = available.filter(recipe => recipe < 10);
       let recipe = available[Math.floor(random() * available.length)];
-      if (openings === 0) recipe = featured;
-      if (openings === 1 && [3, 5, 6, 7, 8, 9].includes(available.at(-1))) recipe = available.at(-1);
-      if (openings >= 2 && event.third.specials && features.length && openings % 2 === 0) {
-        recipe = features.includes(featured) ? featured : features[Math.floor(random() * features.length)];
+      if (expansion) {
+        const neighbor = featured > 10 ? featured - 1 : 0;
+        const rotation = [
+          featured, everyday[openings % everyday.length], featured, everyday[0],
+          neighbor, everyday[Math.floor(random() * everyday.length)],
+        ];
+        recipe = rotation[openings % rotation.length];
+      } else {
+        if (openings === 0) recipe = featured;
+        if (openings === 1 && [3, 5, 6, 7, 8, 9].includes(available.at(-1))) recipe = available.at(-1);
+        if (openings >= 2 && event.third.specials && features.length && openings % 2 === 0) recipe = featured;
       }
       const patience = (training ? Infinity : Math.max(25, 34 - state.day) + event.patience) +
-        [0, 12, 18, 24][rank(state.upgrades, 0)] + (menu[recipe].extraTime ?? (menu[recipe].stages ? 13 : 0));
+        [0, 12, 18, 24][rank(state.upgrades, 0)] + (menu[recipe].extraTime ?? (menu[recipe].stages ? 13 : 0)) +
+        (recipe >= 10 ? [0, 10, 18][rank(state.upgrades, 11)] : 0);
       state.orders.push({id: ++id, recipe, patience, expires: state.time + patience, status: 'new', stage: 0});
     }
 
@@ -445,11 +540,18 @@
         },
         brew: () => [450, 850, 1200].map(ms => ms + Math.floor(random() * 5) * 20),
         decorate: () => [[1, 3, 5, 7], [0, 2, 4, 7], [1, 3, 7, 8], [0, 4, 5, 6]][order.id % 4],
+        orbit: () => Array.from({length: 3}, () => Math.floor(random() * 8)),
+        trail: () => trailMaps[order.id % trailMaps.length].path,
+        balance: () => [3, 5, 7, 9, 10, 11, 13].filter((_, index) => index % 2 === order.id % 2).slice(0, 3),
+        signal: () => Array.from({length: 3}, () => Math.floor(random() * signalNames.length)),
+        sync: () => [0],
         measure: () => [20, 35, 65].map(base => base + Math.floor(random() * 5) * 5),
       };
       order.pattern = patterns[work.kind]?.() ?? (work.ingredients ?? []).map((_, i) => i);
       order.step = 0;
       order.lastMiss = false;
+      delete order.chargedAt;
+      delete order.chargedBy;
       order.attempt = (order.attempt ?? -1) + 1;
     }
 
@@ -526,6 +628,16 @@
       }
       const order = state.orders.find(item => item.id === target);
       const held = state.hands[player];
+      if (action === 'assist' && order?.status === 'prep' && order.player === 1 - player) {
+        const work = workFor(order);
+        if (worker.station !== work.partner || state.crew[order.player].station !== work.station ||
+            value?.attempt !== order.attempt || chargeRemaining(order) > 0) return false;
+        order.chargedAt = state.time;
+        order.chargedBy = player;
+        order.attempt++;
+        state.note = work.kind === 'signal' ? 'Clue card open. Call the symbols to your teammate.' : 'Team station charged. Catch it now!';
+        return true;
+      }
       if (action === 'clear' && worker.station === 'dining' && !held && state.dishes > 0) {
         state.dishes--;
         state.stats.cleaned++;
@@ -559,6 +671,8 @@
         const recipe = menu[order.recipe];
         if (action === 'release') {
           order.status = 'new';
+          delete order.chargedAt;
+          delete order.chargedBy;
           order.attempt++;
           delete order.player;
           state.hands[player] = null;
@@ -570,6 +684,8 @@
           state.hands[player] = null;
           state.hands[teammate] = order;
           state.stats.handoffs++;
+          delete order.chargedAt;
+          delete order.chargedBy;
           order.player = teammate;
           order.attempt++;
           state.note = 'Ticket handed to the other barista.';
@@ -588,6 +704,21 @@
             return true;
           }
           if (value?.attempt === order.attempt) {
+            if (work.partner && action === work.kind && chargeRemaining(order) > 0) {
+              if (work.kind === 'signal' && (!Number.isInteger(value.choice) || !signalNames[value.choice])) return false;
+              order.attempt++;
+              order.lastMiss = work.kind === 'signal' && order.pattern[order.step] !== value.choice;
+              if (order.lastMiss) order.errors++;
+              else if (++order.step === order.pattern.length) {
+                state.stats.duets++;
+                const reward = [4, 7, 12][rank(state.upgrades, 10)];
+                earn(reward);
+                advance(order);
+                state.note = 'Team task complete · +$' + reward;
+              }
+              return true;
+            }
+            if (servicePuzzle(order, action, value)) return true;
             const timing = action === work.kind && ['pour', 'fizz', 'brew'].includes(action);
             if (timing && Number.isFinite(value.elapsed) && value.elapsed >= 0 && value.elapsed <= 1800) {
               const center = action === 'brew' ? order.pattern[order.step] : action === 'fizz' ? [530, 930, 1240][order.step] : 945;
@@ -677,6 +808,35 @@
       return true;
     }
 
+    function chargeRemaining(order) {
+      if (order.chargedBy !== 1 - order.player || !Number.isFinite(order.chargedAt)) return 0;
+      return Math.max(0, Math.ceil(order.chargedAt + chargeSeconds(state.upgrades, workFor(order).kind) - state.time));
+    }
+
+    function servicePuzzle(order, action, value) {
+      if (workFor(order).kind !== action) return false;
+      const target = order.pattern[order.step];
+      let correct;
+      if (action === 'orbit' && Number.isFinite(value.elapsed) && value.elapsed >= 0 && value.elapsed < orbitPeriod) {
+        const window = (value.elapsed / orbitPeriod) * 8;
+        const distance = Math.abs(window - target - .5);
+        correct = Math.min(distance, 8 - distance) <= .65;
+      } else if (action === 'balance' && Array.isArray(value.weights) && value.weights.length === 2 &&
+          value.weights.every(weight => balanceWeights.includes(weight)) && value.weights[0] !== value.weights[1]) {
+        correct = value.weights[0] + value.weights[1] === target;
+      } else if (action === 'trail' && Array.isArray(value.cells) && value.cells.length > 1 && value.cells.length <= 16 &&
+          value.cells.every(cell => Number.isInteger(cell) && cell >= 0 && cell < 16)) {
+        const {path, walls} = trailMaps[order.id % trailMaps.length];
+        correct = value.cells[0] === path[0] && value.cells.at(-1) === path.at(-1) &&
+          value.cells.every((cell, i) => !walls.includes(cell) && (!i || adjacent(cell, value.cells[i - 1])));
+      } else return false;
+      order.attempt++;
+      order.lastMiss = !correct;
+      if (!correct) order.errors++;
+      else if (action === 'trail' || ++order.step === order.pattern.length) advance(order);
+      return true;
+    }
+
     function canAdopt(cat) {
       return cat.trust === 3 && cat.food >= 48 && cat.joy >= 48;
     }
@@ -691,14 +851,14 @@
       const resume = phase === 'active' || phase === 'shop' ? {phase, time, stats: {...stats}, dishes,
         crew: state.crew.map(worker => ({...worker})), orders: state.orders.map(order => ({...order})),
         orderSerial: id, nextArrival} : state.resume;
-      return {version: 2, day, cash, adopted: [...adopted], served, catIndex,
+      return {version: 3, day, cash, adopted: [...adopted], served, catIndex,
         cats: cats.map(cat => ({...cat, careAt: {...cat.careAt}})), upgrades: [...upgrades], history: [...history],
         completed: phase === 'final' || (state.completed && phase === 'lobby'), resume, endlessRecords: {...endlessRecords}};
     }
 
-    return {state, start, tick, task, canAdopt, canCare, snapshot};
+    return {state, start, tick, task, canAdopt, canCare, chargeRemaining, snapshot};
   }
 
   globalThis.oscarCafe = {createCafe, readCheckpoint, menu, shifts, shiftFor, chapterFor, baseCampaignSeconds, chapters,
-    shopItems, recipeIds, goal, stations, prepStation, workFor, medals, tableLimit, coatFor, adoptionReward};
+    shopItems, recipeIds, goal, stations, prepStation, workFor, medals, tableLimit, coatFor, adoptionReward, orbitPeriod, balanceWeights, signalNames, trailMaps};
 })();

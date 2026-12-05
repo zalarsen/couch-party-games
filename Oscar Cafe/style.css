@@ -313,3 +313,16 @@ meter::-moz-meter-bar {background:#318273}
   .floor-station .recipe-art {display:none}
   .statusbar>div {padding:.32rem .36rem}
 }
+
+/* Chapter palettes keep the floor legible while each event changes the room’s light. */
+.cafe[data-event=starlight] {--event-wash:#6f437343;--event-base:#4f3d64;--event-paper:#f5e3f2}
+.cafe[data-event=spooky] {--event-wash:#8e578b43;--event-base:#6b446e;--event-paper:#f7e4ed}
+.cafe[data-event=picnic] {--event-wash:#65874c33;--event-base:#386356;--event-paper:#e7efcf}
+.cafe[data-event=thunder] {--event-wash:#48658f44;--event-base:#3c506f;--event-paper:#e0e9f4}
+.cafe[data-event=tide] {--event-wash:#3f977b36;--event-base:#266b62;--event-paper:#def0e6}
+.cafe[data-event=balloon] {--event-wash:#dc775735;--event-base:#87465c;--event-paper:#ffe3c7}
+.cafe[data-event] .floor {background-blend-mode:multiply;background-color:var(--event-wash,#fff)}
+.cafe[data-event] .shift-brief {background:var(--event-paper,#fff0d8);border-color:var(--event-base,#d7b398)}
+.cafe[data-event] .shift-stamps .current {background:var(--event-base,#246f63);border-color:var(--event-base,#246f63)}
+.floor-station.crew-station {outline:2px solid #f9dd90;outline-offset:2px;background:#694879;color:#fff6dd}
+.dispatch .dispatch-crew {color:#673976}

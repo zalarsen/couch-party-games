@@ -8,7 +8,8 @@ const make = (tag, text, className) => {
 const iconNames = new Map([
   ['☕', 'recipe-0'], ['🍓', 'recipe-1'], ['🍑', 'recipe-2'], ['🍵', 'recipe-3'],
   ['🧊', 'recipe-4'], ['🥐', 'recipe-5'], ['🫐', 'recipe-6'], ['🫖', 'recipe-7'],
-  ['🥮', 'recipe-8'], ['🍨', 'recipe-9'], ['🧾', 'ticket'], ['🍽', 'dishes'],
+  ['🥮', 'recipe-8'], ['🍨', 'recipe-9'], ['☄', 'recipe-10'], ['👻', 'recipe-11'], ['🌰', 'recipe-12'],
+  ['⚡', 'recipe-13'], ['🐚', 'recipe-14'], ['🎈', 'recipe-15'], ['🧾', 'ticket'], ['🍽', 'dishes'],
 ]);
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const recipesArt = new URL('./menu-icons.svg', import.meta.url);
@@ -50,6 +51,8 @@ export function createCafeController(root, send) {
   let gamepadChoice;
   let shopCategory;
   let stencilDraft;
+  let puzzleDraft;
+  let orbitRun;
   const update = info => {
     const next = JSON.stringify(info);
     if (next === signature) return;
@@ -64,8 +67,10 @@ export function createCafeController(root, send) {
       return;
     }
     const {phase, name, held, orders, cats, day, shop, cash, station, destination, stationNames,
-      handoff, dishes, training, oven, gamepad, color, shift} = info;
+      handoff, dishes, training, oven, gamepad, color, shift, assist} = info;
     if (phase !== 'paused' && held?.kind !== 'decorate') stencilDraft = undefined;
+    if (phase !== 'paused' && !['trail', 'balance'].includes(held?.kind)) puzzleDraft = undefined;
+    if (phase !== 'active' || held?.kind !== 'orbit' || held.prep !== station) orbitRun = undefined;
     const heading = make('h2', name || 'Oscar’s Cat Cafe');
     heading.tabIndex = -1;
     root.append(heading);
@@ -181,6 +186,7 @@ export function createCafeController(root, send) {
       for (const [id, title] of Object.entries(stationNames)) {
         const move = button(locations, title, 'travel', id, undefined, id === destination);
         move.classList.toggle('next-stop', id === workStation && id !== destination);
+        move.classList.toggle('help-stop', id === assist?.station && id !== destination);
       }
       root.append(make('p', where, 'cafe-location-status'));
       if (handoff && (held.status === 'ready' || held.prep !== station)) {
@@ -190,6 +196,38 @@ export function createCafeController(root, send) {
         root.append(make('p', held.icon + ' ' + held.recipe + ' · Head to ' + stationNames[workStation] + '.'));
         if (held.status === 'prep') button(root, 'Return ticket', 'release', held.id);
       }
+    }
+    if (phase === 'active' && assist) {
+      const panel = make('section', '', 'crew-request');
+      const title = make('h3', 'Help with ' + assist.recipe, 'recipe-heading');
+      title.prepend(recipeArt(assist.icon));
+      panel.append(title);
+      if (station !== assist.station) {
+        panel.append(make('p', 'Your part is at ' + stationNames[assist.station] + '.'));
+        if (destination !== assist.station) {
+          button(panel, 'Go to ' + stationNames[assist.station], 'travel', assist.station);
+        }
+      } else if (!assist.ownerReady) {
+        panel.append(make('p', 'Waiting for your teammate at ' + stationNames[assist.ownerStation] + '.'));
+      } else if (assist.seconds > 0 && assist.kind === 'signal') {
+        panel.append(make('p', 'Read these symbols aloud, in order.'));
+        const sequence = make('ol', '', 'signal-sequence');
+        assist.clue.forEach((symbol, index) => {
+          const token = make('li', symbol, index === assist.step ? 'current' : index < assist.step ? 'called' : '');
+          if (index === assist.step) token.setAttribute('aria-current', 'step');
+          sequence.append(token);
+        });
+        panel.append(sequence, make('p', 'Clue card closes in ' + assist.seconds + 's.', 'crew-timing'));
+      } else if (assist.seconds > 0) {
+        panel.append(make('p', 'Charged! Tell your teammate to catch it now.', 'crew-live'),
+          make('p', assist.seconds + 's remaining', 'crew-timing'));
+      } else {
+        panel.append(make('p', assist.kind === 'signal' ? 'Open the clue card, then call out the symbols.'
+          : 'Tell your teammate you’re ready, then charge their station.'));
+        button(panel, assist.kind === 'signal' ? 'Open clue card' : 'Charge teammate’s station',
+          'assist', assist.id, {attempt: assist.attempt}).classList.add('primary');
+      }
+      root.append(panel);
     }
     if (phase === 'active' && !held && station === 'tickets') {
       memoryKey = null;
@@ -249,6 +287,126 @@ export function createCafeController(root, send) {
       } else if (kind === 'bake') {
         area.append(make('p', oven ? 'The oven is busy.' : 'Load the tray. Either barista can take it out when the timer rings.'));
         button(area, 'Start bake', 'bake', id, undefined, !!oven).classList.add('primary');
+      } else if (kind === 'signal' || kind === 'sync') {
+        const team = make('div', '', 'crew-request crew-owner');
+        const waiting = 'Ask your teammate to help from ' + stationNames[held.partner] + '.';
+        if (kind === 'signal') {
+          team.append(make('p', held.seconds ? 'Enter the symbols your teammate calls out.' : waiting),
+            make('strong', 'Signal ' + (step + 1) + ' / ' + held.steps));
+          const symbols = make('div', '', 'signal-sequence');
+          held.signals.forEach((symbol, choice) => {
+            const key = button(symbols, symbol, 'signal', id, {choice, attempt}, !held.seconds);
+            key.dataset.symbol = symbol.toLowerCase();
+          });
+          team.append(symbols);
+        } else {
+          team.append(make('p', held.seconds ? 'Your teammate charged it. Catch it now!' : waiting));
+          button(team, 'Catch the charge', 'sync', id, {attempt}, !held.seconds).classList.add('primary');
+        }
+        if (held.seconds) team.append(make('p', held.seconds + 's remaining', 'crew-timing'));
+        if (held.lastMiss) team.append(make('p', 'That symbol didn’t match. Ask your teammate to repeat it.'));
+        area.append(team);
+      } else if (kind === 'orbit') {
+        const target = pattern[step];
+        const window = held.orbitPeriod;
+        const track = make('div', '', 'comet-track');
+        track.setAttribute('aria-hidden', 'true');
+        for (let lane = 0; lane < 8; lane++) {
+          track.append(make('span', lane === target ? '✦' : '', lane === target ? 'comet-target' : ''));
+        }
+        const comet = make('i', '', 'comet-cursor');
+        track.append(comet);
+        area.append(make('p', 'Comet ' + (step + 1) + ' / ' + pattern.length + ' · Catch it in the gold window.'),
+          track);
+        if (held.lastMiss) area.append(make('p', 'It flew past. Launch another comet.'));
+        const runner = button(area, 'Launch comet', 'orbit', id, {attempt});
+        runner.classList.add('primary');
+        const key = [id, stage, attempt].join('/');
+        if (orbitRun?.key !== key) orbitRun = {key};
+        let frame;
+        const animate = now => {
+          comet.style.left = ((now - orbitRun.launched) % window) / window * 100 + '%';
+          frame = requestAnimationFrame(animate);
+        };
+        const resumeOrbit = () => {
+          runner.textContent = 'Catch comet';
+          frame = requestAnimationFrame(animate);
+        };
+        if (orbitRun.launched !== undefined) resumeOrbit();
+        runner.onclick = () => {
+          if (orbitRun.launched === undefined) {
+            orbitRun.launched = performance.now();
+            resumeOrbit();
+            return;
+          }
+          const elapsed = (performance.now() - orbitRun.launched) % window;
+          delete orbitRun.launched;
+          cancelAnimationFrame(frame);
+          runner.disabled = true;
+          send({action: 'orbit', target: id, value: {attempt, elapsed}});
+        };
+        cancel = () => cancelAnimationFrame(frame);
+      } else if (kind === 'balance' || kind === 'trail') {
+        const key = [id, stage, attempt].join('/');
+        const trail = held.trail;
+        if (puzzleDraft?.key !== key) puzzleDraft = {key, selection: trail ? [trail.start] : []};
+        const selection = puzzleDraft.selection;
+        const board = make('div', '', trail ? 'trail-board' : 'balance-weights');
+        const feedback = make('p', '', 'puzzle-feedback');
+        const controls = make('div', '', 'cafe-actions');
+        const commit = button(controls, trail ? 'Follow trail' : 'Load the weights', kind, id, {attempt});
+        commit.classList.add('primary');
+        const reset = button(controls, 'Reset', 'reset-puzzle', id);
+        reset.dataset.gamepadSecondary = '';
+        const cells = trail ? Array.from({length: 16}, (_, i) => i) : held.weights;
+        const options = cells.map(cell => {
+          const label = trail ? trail.walls.includes(cell) ? '■' : cell === trail.start ? '◆' : cell === trail.end ? '⚑' : '·' : String(cell);
+          const tile = button(board, label, 'puzzle-choice', id, {choice: cell});
+          tile.onclick = () => {
+            if (trail) {
+              if (selection.at(-2) === cell) selection.pop();
+              else selection.push(cell);
+            } else if (selection.includes(cell)) selection.splice(selection.indexOf(cell), 1);
+            else selection.push(cell);
+            paint();
+          };
+          if (trail) {
+            tile.classList.toggle('trail-wall', trail.walls.includes(cell));
+            tile.setAttribute('aria-label', [cell === trail.start ? 'Start' : cell === trail.end ? 'Finish' : trail.walls.includes(cell) ? 'Barrier' : 'Tile',
+              Math.floor(cell / 4) + 1, cell % 4 + 1].join(' '));
+          }
+          return tile;
+        });
+        function paint() {
+          const last = selection.at(-1);
+          const total = selection.reduce((sum, weight) => sum + weight, 0);
+          options.forEach((tile, index) => {
+            const cell = cells[index];
+            const selected = selection.includes(cell);
+            tile.setAttribute('aria-pressed', selected);
+            const adjacent = Math.abs(Math.floor(cell / 4) - Math.floor(last / 4)) + Math.abs(cell % 4 - last % 4) === 1;
+            tile.disabled = trail
+              ? trail.walls.includes(cell) || (!adjacent || (selected && selection.at(-2) !== cell))
+              : !selected && selection.length === 2;
+          });
+          feedback.textContent = trail ? (last === trail.end ? 'Path reaches the flag.' : 'Trace to the flag. Tap the previous tile to backtrack.')
+            : 'Current weight ' + total + ' / ' + pattern[step];
+          if (!trail) board.style.setProperty('--scale-tilt', Math.min(13, Math.max(-13, total - pattern[step])) + 'deg');
+          commit.disabled = trail ? last !== trail.end : selection.length !== 2;
+          reset.disabled = selection.length <= (trail ? 1 : 0);
+          if (gamepad) highlightGamepad();
+        }
+        commit.onclick = () => send({action: kind, target: id, value: {attempt,
+          ...(trail ? {cells: [...selection]} : {weights: [...selection]})}});
+        reset.onclick = () => {
+          selection.splice(trail ? 1 : 0);
+          paint();
+        };
+        area.append(make('p', trail ? 'Start on the diamond. Move one square at a time around the barriers.'
+          : 'Plate ' + (step + 1) + ' / ' + pattern.length + ' · Pick two different weights that add up to ' + pattern[step] + '.'),
+          feedback, board, controls);
+        if (held.lastMiss) area.append(make('p', 'The plate tipped. Try another pair.'));
+        paint();
       } else if (kind === 'measure') {
         const target = pattern[step];
         const glass = make('div', '', 'measure-glass');

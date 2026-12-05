@@ -375,3 +375,126 @@ test('a broken saved ticket is ignored without discarding campaign progress', ()
   restored.tick(6);
   assert.equal(restored.state.orders.length, 1);
 });
+
+test('the expanded route has over three hours of service and a signature debut in every new chapter', () => {
+  const {baseCampaignSeconds, recipeIds, chapterFor, shopItems} = globalThis.oscarCafe;
+  assert.equal(shifts.length, 48);
+  assert.ok(baseCampaignSeconds >= 3 * 60 * 60);
+  for (let chapter = 6; chapter < 12; chapter++) {
+    const day = chapter * 4;
+    const signature = chapter + 4;
+    assert.equal(shifts[day][4].featured, signature);
+    assert.equal(chapterFor(day).index, chapter);
+    assert.equal(recipeIds(day - 1, []).includes(signature), false);
+    assert.equal(recipeIds(day, []).includes(signature), true);
+  }
+  assert.equal(shopItems(23, [])[10].locked, true);
+  assert.equal(shopItems(24, [])[10].locked, false);
+});
+
+test('both baristas can finish every expedition recipe and each puzzle survives a reload', () => {
+  const {balanceWeights, workFor, orbitPeriod, shiftFor} = globalThis.oscarCafe;
+  const go = (cafe, player, station) => {
+    if (cafe.state.crew[player].station !== station) walk(cafe, player, station);
+  };
+  const visited = new Set();
+  for (let day = 24; day < 48; day++) {
+    let cafe = createCafe({day, upgrades: [5, 5, 12]}, () => .5);
+    cafe.start();
+    let order = cafe.state.orders[0];
+    assert.equal(order.recipe, shiftFor(day)[4].featured);
+    assert.equal(play(cafe, 0, 'claim', order.id), true);
+    let player = 0;
+    while (order.status !== 'ready') {
+      const work = workFor(order);
+      visited.add(work.kind);
+      go(cafe, player, work.station);
+      if (work.kind === 'bake') {
+        assert.equal(play(cafe, player, 'bake', order.id), true);
+        player = 1 - player;
+        go(cafe, player, 'kitchen');
+        cafe.tick(4);
+        assert.equal(play(cafe, player, 'collect', order.id), true);
+        continue;
+      }
+      if (work.partner) {
+        const partner = 1 - player;
+        assert.equal(play(cafe, partner, 'assist', order.id, {attempt: order.attempt}), false);
+        go(cafe, partner, work.partner);
+        assert.equal(play(cafe, partner, 'assist', order.id, {attempt: order.attempt}), true);
+        assert.equal(play(cafe, partner, work.kind, order.id, {choice: order.pattern[0], attempt: order.attempt}), false);
+        assert.ok(cafe.chargeRemaining(order) > 0);
+      }
+      cafe = createCafe(readCheckpoint(JSON.parse(JSON.stringify(cafe.snapshot()))), () => .5);
+      cafe.start();
+      order = cafe.state.hands[player];
+      assert.ok(order, 'active ticket was restored');
+      const firstStage = order.stage;
+      for (const choice of order.pattern.slice(order.step)) {
+        const answer = {
+          orbit: {elapsed: (choice + .5) * orbitPeriod / 8},
+          trail: {cells: order.pattern},
+          balance: {weights: balanceWeights.filter(weight => balanceWeights.includes(choice - weight) && weight * 2 !== choice).slice(0, 2)},
+          signal: {choice},
+          sync: {},
+          decorate: {cells: order.pattern},
+        }[work.kind];
+        if (['trail', 'decorate'].includes(work.kind) && order.stage !== firstStage) break;
+        if (order.status === 'ready') break;
+        assert.equal(play(cafe, player, work.kind, order.id, {attempt: order.attempt, ...answer}), true);
+      }
+      assert.ok(order.stage !== firstStage || order.status === 'ready', work.kind + ' advanced');
+    }
+    go(cafe, player, 'service');
+    assert.equal(play(cafe, player, 'serve', order.id), true);
+    assert.equal(cafe.state.stats.flawless, 1);
+    assert.equal(cafe.state.stats.duets, [1, 0, 1, 1, 1, 2][order.recipe - 10]);
+  }
+  assert.deepEqual([...visited].sort(), ['bake', 'balance', 'decorate', 'orbit', 'signal', 'sync', 'trail']);
+});
+
+test('expired team charges, invalid trail jumps, and stale attempts cannot advance an order', () => {
+  let cafe = createCafe({day: 28}, () => .5);
+  cafe.start();
+  let order = cafe.state.orders[0];
+  play(cafe, 0, 'claim', order.id);
+  walk(cafe, 0, 'kitchen');
+  assert.equal(play(cafe, 0, 'trail', order.id, {attempt: order.attempt, cells: [order.pattern[0], order.pattern.at(-1)]}), true);
+  assert.equal(order.stage, 0);
+  assert.equal(order.lastMiss, true);
+
+  cafe = createCafe({day: 36}, () => .5);
+  cafe.start();
+  order = cafe.state.orders[0];
+  play(cafe, 0, 'claim', order.id);
+  walk(cafe, 0, 'espresso');
+  walk(cafe, 1, 'kitchen');
+  assert.equal(play(cafe, 0, 'sync', order.id, {attempt: order.attempt}), false);
+  assert.equal(play(cafe, 1, 'assist', order.id, {attempt: order.attempt}), true);
+  assert.equal(play(cafe, 0, 'sync', order.id, {attempt: order.attempt - 1}), false);
+  cafe.tick(10);
+  assert.equal(play(cafe, 0, 'sync', order.id, {attempt: order.attempt}), false);
+  assert.equal(play(cafe, 1, 'assist', order.id, {attempt: order.attempt}), true);
+  assert.equal(play(cafe, 0, 'sync', order.id, {attempt: order.attempt}), true);
+  assert.equal(play(cafe, 0, 'sync', order.id, {attempt: order.attempt}), false);
+  assert.equal(cafe.state.stats.duets, 1);
+  assert.equal(cafe.state.cash, 4);
+});
+
+test('old finale and After Hours saves open the new campaign with their best results intact', () => {
+  const {chapterFor} = globalThis.oscarCafe;
+  const base = createCafe({day: 23, cash: 908, adopted: ['Miso'], upgrades: [4, 0]}).snapshot();
+  const cleared = {version: 2, completed: true, history: [{day: 23, stars: 2}]};
+  const original = readCheckpoint({...base, ...cleared});
+  assert.equal(original.day, 24);
+  assert.equal(original.completed, false);
+  assert.equal(chapterFor(original.day).name, 'The Observatory');
+  assert.deepEqual(original.history, cleared.history);
+  const awards = {'Rain on the Windows': {day: 30, stars: 3, earned: 222, served: 10}};
+  const migrated = readCheckpoint({...base, ...cleared, day: 31, completed: false, endlessRecords: awards});
+  assert.equal(migrated.day, 24);
+  assert.equal(migrated.cash, 908);
+  assert.deepEqual(migrated.adopted, ['Miso']);
+  assert.deepEqual(migrated.upgrades, [4, 0]);
+  assert.equal(readCheckpoint(createCafe(migrated).snapshot()).endlessRecords['Rain on the Windows'].earned, 222);
+});

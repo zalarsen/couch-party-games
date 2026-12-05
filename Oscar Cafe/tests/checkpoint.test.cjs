@@ -84,3 +84,16 @@ test('a stale tab cannot overwrite the latest save and corrupt cookies fall back
   env.corruptCookie();
   assert.equal((await env.tab()).load().save.cash, 12);
 });
+
+test('the full campaign medal ledger fits alongside a compact cookie checkpoint', async () => {
+  const env = browser();
+  env.withNoLocalStorage();
+  const game = createCafe({day: 47, history: Array.from({length: 48}, (_, day) => ({day, stars: day % 4}))});
+  game.start();
+  const raw = game.snapshot();
+  raw.resume.extra = 'x'.repeat(4500);
+  const tab = await env.tab();
+  tab.load();
+  assert.equal(tab.save(raw), 'limited');
+  assert.deepEqual((await (await env.tab()).load()).save.history, raw.history);
+});
