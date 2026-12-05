@@ -22,7 +22,7 @@
       <button id="pause" class="quiet" type="button" hidden>Pause</button>
       <button id="journal-open" class="quiet" type="button">Café journal</button>
       <button id="help" class="quiet" type="button">How to play</button>
-      <button id="sound" class="quiet" type="button" aria-pressed="false">Sound off</button>
+      <button id="sound" class="quiet" type="button" aria-pressed="true">Sound on</button>
     </div>
   </header>
   <div class="cafe-title">
@@ -66,7 +66,19 @@
   </div>
   </div>
   <p id="save-status" role="status"></p>
-  <footer id="players" class="players"></footer>
+  <footer class="cafe-footer">
+    <div id="players" class="players"></div>
+    <details class="audio-credits">
+      <summary>Audio credits</summary>
+      <p>“<a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100806">Airport Lounge</a>” and
+        “<a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700069">Bossa Antigua</a>” by Kevin MacLeod
+        (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Edited and leveled for the game.</p>
+      <p><a href="https://freesound.org/people/kikuchiyo/sounds/214189/">Ceramic cups</a> by kikuchiyo,
+        <a href="https://freesound.org/people/FOSSarts/sounds/740116/">Water into cup</a> by FOSSarts, and
+        <a href="https://freesound.org/people/soundofsong/sounds/650575/">Cat purring</a> by soundofsong
+        (<a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>). Trimmed and leveled for the game.</p>
+    </details>
+  </footer>
   <dialog id="journal" class="instructions journal" aria-labelledby="journal-title">
     <header class="journal-top">
       <h2 id="journal-title">Café journal</h2>

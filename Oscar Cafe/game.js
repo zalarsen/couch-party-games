@@ -1,6 +1,7 @@
 import {createCafeController, recipeArt} from './controller.js';
 import {createCheckpointStore} from './checkpoint.js';
 import {storyChapters, epilogue} from './story.js';
+import {createCafeAudio} from './audio.js';
 
 const {createCafe, readCheckpoint, menu, shifts, shiftFor, chapterFor, shopItems, recipeIds, goal, stations, workFor, medals, tableLimit, adoptionReward, coatFor, baseCampaignSeconds, orbitPeriod, balanceWeights, signalNames, trailMaps} = globalThis.oscarCafe;
 const $ = id => document.getElementById(id);
@@ -40,8 +41,8 @@ const instructions = $('instructions');
 const journal = $('journal');
 let journalPage = 'journey';
 const stationNames = Object.fromEntries(Object.entries(stations).map(([id, station]) => [id, station.name]));
-let audio;
-let sound = false;
+const audio = createCafeAudio($('sound'));
+let readyOven;
 let noticeKey;
 let lastTime = performance.now();
 const practice = [0, 1].map(player => createCafeController($('practice-' + player), command => handle(player, command)));
@@ -72,45 +73,13 @@ function saveOnExit() {
   if (mode && ['active', 'shop', 'final'].includes(cafe.state.phase)) save();
 }
 
-function chime(adoption = false) {
-  if (!sound || audio?.state !== 'running') return;
-  const now = audio.currentTime;
-  (adoption ? [523, 659, 784] : [660, 880]).forEach((tone, i) => {
-    const osc = audio.createOscillator();
-    const gain = audio.createGain();
-    const start = now + i * .08;
-    osc.type = 'sine';
-    osc.frequency.value = tone;
-    gain.gain.setValueAtTime(.035, start);
-    gain.gain.exponentialRampToValueAtTime(.001, start + .18);
-    osc.connect(gain).connect(audio.destination);
-    osc.start(start);
-    osc.stop(start + .18);
-  });
-}
-
-$('sound').onclick = async () => {
-  if (sound) sound = false;
-  else {
-    try {
-      audio ??= new AudioContext();
-      await audio.resume();
-      sound = true;
-      chime();
-    } catch {
-      sound = false;
-    }
-  }
-  $('sound').textContent = sound ? 'Sound on' : 'Sound off';
-  $('sound').setAttribute('aria-pressed', sound);
-};
-
 function label(player) {
   return (mode !== 'practice' && relay?.label(seats[player])) ||
     (mode === 'practice' && localPads[player] !== null ? 'Gamepad ' : 'Player ') + (player + 1);
 }
 
 function start(nextMode, training = false) {
+  audio.unlock();
   if (training) {
     campaign = cafe;
     cafe = createCafe({}, Math.random, true);
@@ -132,8 +101,12 @@ function handle(player, command) {
   }
   if (isPaused() || !command || !cafe.task(player, command)) return;
   if (['buy', 'next', 'adopt', 'serve', 'endless', 'sync', 'signal'].includes(command.action)) save();
+  if (command.action === 'serve') audio.play('cup');
+  if (command.action === 'clear') audio.play('cup', .65);
+  if (command.action === 'play') audio.play('purr');
+  if (['pour', 'measure', 'brew'].includes(command.action) && !cafe.state.hands[player]?.lastMiss) audio.play('pour');
+  if (command.action === 'adopt') audio.play('home');
   if (command.action === 'adopt' || command.action === 'serve') {
-    chime(command.action === 'adopt');
     const flash = $('floor-flash');
     flash.textContent = command.action === 'adopt' ? '♥  Forever home!' : '✓  Order served';
     flash.classList.add('show');
@@ -292,6 +265,7 @@ function shiftPreview(day, owned, includeStory = false) {
 }
 
 function openEndless(nextMode = mode || localMode()) {
+  audio.unlock();
   mode = nextMode;
   waiting = manualPause = false;
   lastTime = performance.now();
@@ -902,6 +876,11 @@ function step() {
   const axes = mode === 'practice' ? assignGamepads().map(readGamepad)
     : seats.map(id => pads.find(pad => pad.index === id)?.axes);
   if (!isPaused()) cafe.tick(elapsed, axes);
+  const {phase, orders, time} = cafe.state;
+  const oven = phase === 'active' && orders.find(order => order.status === 'oven' && order.bakeAt <= time);
+  if (oven && oven !== readyOven && !isPaused()) audio.play('oven');
+  readyOven = oven;
+  audio.setQuiet(phase !== 'active' || isPaused() || journal.open || instructions.open);
   if (before !== cafe.state.phase || (cafe.state.phase === 'active' && now - lastSave >= 5000)) save();
   render();
 }

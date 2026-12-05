@@ -347,3 +347,8 @@ meter::-moz-meter-bar {background:#318273}
 .story-archive details .story-card {margin:0 .55rem .55rem}
 .story-locked {margin:.2rem 0;color:#6d4d59;font-size:.86rem}
 .report-body>.story-card {margin:0 0 .6rem}
+
+.audio-credits {margin:.8rem 0;color:#72505f;font-size:.83rem}
+.audio-credits summary {cursor:pointer;width:max-content;font-weight:700}
+.audio-credits p {margin:.4rem 0;max-width:75ch}
+.audio-credits a {color:inherit;text-decoration:underline}
