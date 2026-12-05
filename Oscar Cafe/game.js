@@ -1,6 +1,6 @@
 import {createCafeController} from './controller.js';
 
-const {createCafe, readCheckpoint, menu, shifts, shopItems, recipeIds, goal, stations, workFor, medals} = globalThis.oscarCafe;
+const {createCafe, readCheckpoint, menu, shifts, shiftFor, chapterFor, shopItems, recipeIds, goal, stations, workFor, medals, tableLimit, adoptionReward, coatFor} = globalThis.oscarCafe;
 const $ = id => document.getElementById(id);
 const setText = (node, text) => {
   if (node.textContent !== text) node.textContent = text;
@@ -37,6 +37,8 @@ let lastSave = 0;
 let receiptTimer;
 const isPaused = () => waiting || manualPause;
 const instructions = $('instructions');
+const journal = $('journal');
+let journalPage = 'journey';
 const stationNames = Object.fromEntries(Object.entries(stations).map(([id, station]) => [id, station.name]));
 let audio;
 let sound = false;
@@ -119,7 +121,7 @@ function handle(player, command) {
     return;
   }
   if (isPaused() || !command || !cafe.task(player, command)) return;
-  if (['buy', 'next', 'adopt', 'serve'].includes(command.action)) save();
+  if (['buy', 'next', 'adopt', 'serve', 'endless'].includes(command.action)) save();
   if (command.action === 'adopt' || command.action === 'serve') {
     chime(command.action === 'adopt');
     const flash = $('floor-flash');
@@ -138,19 +140,34 @@ function setPause(value) {
 }
 
 $('pause').onclick = () => setPause(!manualPause);
-$('help').onclick = () => {
-  instructions.dataset.resume = String(!manualPause);
+function showBook(dialog) {
+  dialog.dataset.resume = String(!manualPause);
   if (cafe.state.phase === 'active') setPause(true);
-  instructions.showModal();
+  dialog.showModal();
+}
+$('help').onclick = () => showBook(instructions);
+$('journal-open').onclick = () => {
+  paintJournal();
+  showBook(journal);
 };
-instructions.addEventListener('close', () => {
-  if (instructions.dataset.resume === 'true') setPause(false);
+for (const dialog of [instructions, journal]) {
+  dialog.addEventListener('close', () => {
+    if (dialog.dataset.resume === 'true') setPause(false);
+  });
+}
+journal.querySelector('.journal-nav').addEventListener('click', event => {
+  const button = event.target.closest('button[data-page]');
+  if (!button) return;
+  journalPage = button.dataset.page;
+  paintJournal();
 });
 window.addEventListener('pagehide', save);
 
 function describe(ids = seats) {
   const {phase, hands, orders, cats, crew, day, upgrades: owned, cash, training, dishes} = cafe.state;
   const oven = orders.find(order => order.status === 'oven');
+  const intro = ['lobby', 'shop', 'final'].includes(phase)
+    ? shiftPreview(day + Number(phase !== 'lobby' || cafe.state.resume?.phase === 'shop'), owned) : undefined;
   const info = {phase: 'spectator', note: mode === 'practice' ? 'This shift uses the shared-screen controls.'
     : 'The café has two seats. Waiting for a spot to open.'};
   return Object.fromEntries([['_default', info], ...ids.flatMap((id, player) => id === null ? [] : [[id, {
@@ -167,7 +184,7 @@ function describe(ids = seats) {
       (hands[player].status === 'ready' || workFor(hands[player]).station !== crew[player].station) &&
       crew[player].station && crew[player].station === crew[1 - player].station && !hands[1 - player]),
     dishes: crew[player].station === 'dining' ? dishes : undefined,
-    training,
+    training, shift: intro ?? (phase === 'active' && day >= 5 ? {rule: shiftFor(day)[4].briefing} : undefined),
     day, cash: phase === 'shop' ? cash : undefined,
     held: hands[player] ? {
       id: hands[player].id, icon: menu[hands[player].recipe].icon,
@@ -181,8 +198,10 @@ function describe(ids = seats) {
     orders: hands[player] || crew[player].station !== 'tickets' ? [] : orders.filter(order => order.status === 'new').map(order => ({
       id: order.id, icon: menu[order.recipe].icon, name: menu[order.recipe].name,
     })),
+    noFostersNote: day >= shifts.length ? 'Check back next shift for more fosters.' : undefined,
     cats: hands[player] || crew[player].station !== 'fosters' ? [] : cats.map(cat => ({
       id: cat.id, name: cat.name, coat: cat.coat, trust: cat.trust, adopt: cafe.canAdopt(cat),
+      adoptionFee: adoptionReward(day, owned),
       hungry: cat.food < 48, bored: cat.joy < 48,
       feed: cafe.canCare(cat, 'feed', cafe.state.time), play: cafe.canCare(cat, 'play', cafe.state.time),
     })),
@@ -198,9 +217,10 @@ relay?.describe(() => mode === 'practice'
   ? {_default: {phase: 'spectator', note: 'This shift uses the shared-screen controls.'}} : describe());
 relay?.onCafeMessage?.((id, command) => {
   const player = seats.indexOf(id);
-  if (player >= 0 && connected.has(id) && (mode === 'phones' || (!mode && command?.action === 'coat'))) {
-    handle(player, command);
-  }
+  if (player < 0 || !connected.has(id)) return;
+  if (!mode && command?.action === 'endless' && cafe.state.phase === 'final' && localMode() === 'phones') {
+    openEndless('phones');
+  } else if (mode === 'phones' || (!mode && command?.action === 'coat')) handle(player, command);
 });
 
 function actionButton(title, fn, primary = false) {
@@ -211,6 +231,20 @@ function actionButton(title, fn, primary = false) {
 }
 
 const localMode = () => relay && seats.every(id => connected.has(id)) ? 'phones' : 'practice';
+function shiftPreview(day, owned) {
+  const [headline, , , , meta] = shiftFor(day);
+  return {number: day + 1, chapter: chapterFor(day).name, headline, brief: meta.briefing,
+    nextMenu: recipeIds(day, owned).map(id => ({name: menu[id].name, icon: menu[id].icon})),
+    endless: day >= shifts.length};
+}
+
+function openEndless(nextMode = mode || localMode()) {
+  mode = nextMode;
+  waiting = manualPause = false;
+  lastTime = performance.now();
+  handle(0, {action: 'endless'});
+}
+
 function paintNotice() {
   const {phase, day, stats, note, training, resume} = cafe.state;
   const paired = seats.filter(id => connected.has(id)).length;
@@ -225,7 +259,7 @@ function paintNotice() {
       element('p', relay ? 'Both players share the same café. Pick any station on your controller.'
         : gamepads.length ? gamepads.length + ' gamepad' + (gamepads.length === 1 ? '' : 's') + ' detected. Use the stick to move.'
           : 'Pair phones from All games, or use gamepads and shared-screen controls here.'));
-    const title = resume ? 'Resume campaign' : day ? 'Continue campaign' : 'Start campaign';
+    const title = day >= shifts.length ? 'Resume open café' : resume ? 'Resume campaign' : day ? 'Continue campaign' : 'Start campaign';
     const ready = localMode() === 'phones';
     row.append(actionButton(ready ? title : title + ' on this screen', () => start(localMode()), true),
       actionButton(relay && !ready ? 'Learn on this screen' : 'Learn the café', () => start(localMode(), true)));
@@ -264,6 +298,87 @@ function returnFromTraining() {
   render();
 }
 
+function paintJournal() {
+  const {day, history, adopted, upgrades: owned, endlessRecords} = cafe.state.training && campaign ? campaign.state : cafe.state;
+  const page = $('journal-page');
+  page.replaceChildren(element('h3', journalPage === 'menu' ? 'Recipe book' : journalPage === 'cats' ? 'Forever homes' : 'Campaign route'));
+  for (const button of journal.querySelectorAll('button[data-page]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.page === journalPage));
+  }
+  if (journalPage === 'journey') {
+    const progress = new Map(history.map(shift => [shift.day, shift.stars]));
+    const completed = history.filter(shift => shift.day < shifts.length);
+    page.append(element('p', completed.length + ' of ' + shifts.length + ' shifts recorded · ' +
+      completed.reduce((total, item) => total + item.stars, 0) + ' stars earned'));
+    let chapter;
+    let list;
+    for (const [index, shift] of shifts.entries()) {
+      const next = chapterFor(index);
+      if (chapter !== next.index) {
+        chapter = next.index;
+        const group = element('section', '', 'journal-chapter');
+        group.append(element('h3', next.name), element('p', next.tagline));
+        list = element('ol', '', 'journal-days');
+        group.append(list);
+        page.append(group);
+      }
+      const row = element('li', '', index === day ? 'current' : '');
+      const stars = progress.get(index);
+      row.append(element('span', (index + 1) + ' · ' + shift[0]),
+        element('small', stars === undefined ? (index === day ? 'Current shift' : '') : '★'.repeat(stars) + '☆'.repeat(3 - stars)));
+      list.append(row);
+    }
+    const recent = history.filter(item => item.day >= shifts.length).slice(-6);
+    if (recent.length) {
+      const list = element('ol', '', 'journal-days');
+      page.append(element('h3', 'Recent open café shifts'), list);
+      for (const item of recent) {
+        const row = element('li');
+        row.append(element('span', (item.day + 1) + ' · ' + shiftFor(item.day)[0]),
+          element('small', item.stars + ' of 3 stars'));
+        list.append(row);
+      }
+    }
+    const records = Object.entries(endlessRecords ?? {});
+    if (records.length) {
+      const list = element('ul', '', 'journal-days');
+      page.append(element('h3', 'Open café records'), list);
+      for (const [theme, record] of records) {
+        const row = element('li');
+        const name = theme;
+        row.append(element('span', name), element('small', record.stars + ' stars · $' + record.earned));
+        list.append(row);
+      }
+    }
+    return;
+  }
+  const grid = element('div', '', 'journal-grid');
+  if (journalPage === 'menu') {
+    const active = new Set(recipeIds(day, owned));
+    for (const [id, recipe] of menu.entries()) {
+      const card = element('article', '', 'journal-entry' + (active.has(id) ? '' : ' locked'));
+      const steps = recipe.stages?.map(stage => stage.label).join(' · ') ?? workFor({recipe: id}).label;
+      card.append(element('strong', recipe.icon + ' ' + recipe.name), element('p', steps),
+        element('p', (active.has(id) ? 'On the menu' : 'Unlock in the campaign') + ' · $' + recipe.value, 'journal-stats'));
+      grid.append(card);
+    }
+  } else {
+    page.append(element('p', adopted.length ? adopted.length + ' cats matched with a home' : 'Adopted cats appear here after they find a home.'));
+    for (const [index, name] of adopted.entries()) {
+      const card = element('article', '', 'journal-entry journal-cat');
+      const portrait = document.createElement('img');
+      portrait.src = 'cat.svg';
+      portrait.alt = '';
+      portrait.className = coatFor(name);
+      const caption = element('div');
+      caption.append(element('strong', name), element('p', 'Adoption ' + (index + 1), 'journal-stats'));
+      card.append(portrait, caption);
+      grid.append(card);
+    }
+  }
+  page.append(grid);
+}
+
 let reportKey;
 function paintReport() {
   const {phase, day, stats, adopted, served, history, cash, training, upgrades: owned} = cafe.state;
@@ -277,7 +392,7 @@ function paintReport() {
     : adopted.length >= goal ? 'The neighborhood’s favorite café' : 'Campaign complete');
   title.id = 'report-title';
   const body = element('div', '', 'report-body');
-  const banner = element('span', phase === 'shop' ? shifts[day][0] : 'Oscar’s Cat Cafe', 'report-label');
+  const banner = element('span', phase === 'shop' ? shiftFor(day)[0] : 'Oscar’s Cat Cafe', 'report-label');
   report.replaceChildren(banner, title, body);
   if (phase === 'trained') {
     body.append(element('p', 'You served your first drink and matched a foster with a home. Training leaves your campaign as you found it.'),
@@ -293,32 +408,41 @@ function paintReport() {
   if (phase === 'shop') {
     summary.append(tile('$' + stats.earned, 'Shift earnings'), tile(String(stats.served), 'Orders served'),
       tile(String(stats.adoptions), 'Cats adopted'), tile(String(stats.missed), 'Orders missed'));
+    if (stats.specials) summary.append(tile(String(stats.specials), 'Specials served'));
+    if (stats.handoffs) summary.append(tile(String(stats.handoffs), 'Team handoffs'));
     const objectives = element('ul', '', 'medal-list');
     for (const objective of medals(day, stats)) {
       const item = element('li', (objective.done ? '★ ' : '☆ ') + objective.label);
       item.classList.toggle('earned', objective.done);
       objectives.append(item);
     }
-    const next = day === 2
-      ? ' Keep tables clear as the lunch rush picks up.' : '';
-    const menuLine = recipeIds(day + 1, owned).map(id => menu[id].name).join(' · ');
-    const shopLine = shopItems(day, owned).filter(item => item.level).map(item => item.name + ' ' + item.level + '/' + item.max).join(' · ');
-    body.append(summary, objectives, element('p', 'Next shift menu · ' + menuLine));
-    if (shopLine) body.append(element('p', 'Installed · ' + shopLine));
-    body.append(element('p', (stats.bonus ? '$8 shift bonus. ' : '') + 'Buy upgrades or open the next shift from either controller.' + next));
+    const next = shiftPreview(day + 1, owned);
+    const installed = shopItems(day, owned).filter(item => item.level)
+      .map(item => item.name + ' ' + item.level + '/' + item.max).join(' · ');
+    body.append(summary, objectives,
+      element('p', 'Next shift · ' + next.headline + (next.brief ? ' · ' + next.brief : '')),
+      element('p', 'Menu · ' + next.nextMenu.map(item => item.icon + ' ' + item.name).join(' · '), 'report-menu'));
+    if (installed) body.append(element('p', 'Installed · ' + installed, 'report-menu'));
+    body.append(element('p', (stats.bonus ? '$' + stats.bonus + ' shift bonus. ' : '') +
+      'Buy upgrades or open the next shift from either controller.'));
   } else {
-    const stars = history.reduce((total, item) => total + item.stars, 0);
+    const stars = history.filter(item => item.day < shifts.length).reduce((total, item) => total + item.stars, 0);
     summary.append(tile(String(served), 'Orders served'), tile(adopted.length + ' / ' + goal, 'Forever homes'),
       tile('$' + cash, 'Café funds'));
-    if (history.length) summary.append(tile(stars + ' / ' + history.length * 3, 'Shift stars'));
+    if (history.length) summary.append(tile(stars + ' / ' + shifts.length * 3, 'Campaign stars'));
     body.append(summary);
-    if (adopted.length) body.append(element('p', 'Found a home: ' + adopted.join(', ')));
-    body.append(actionButton('Play a new campaign', () => {
+    body.append(element('p', 'Keep the café open for rotating shifts. Your upgrades and adopted cats carry over.'));
+    const actions = element('div', '', 'notice-actions');
+    actions.append(actionButton('Keep the café open', () => openEndless(), true));
+    actions.append(actionButton('Café journal', () => $('journal-open').click()));
+    actions.append(actionButton('Start a new campaign', () => {
+      if (!window.confirm('Start a new campaign? This replaces your current café save.')) return;
       cafe = createCafe();
       mode = null;
       save();
       render();
-    }, true));
+    }));
+    body.append(actions);
   }
 }
 
@@ -380,14 +504,30 @@ function paintFloor(state) {
     cat.name + (cafe.canAdopt(cat) ? ' ♥' : ''))));
 }
 
+let shiftBriefKey;
+function paintShiftBrief(phase, chapter, meta, training) {
+  const brief = $('shift-brief');
+  brief.hidden = training || !['lobby', 'active'].includes(phase);
+  if (brief.hidden) return;
+  const key = JSON.stringify([chapter.name, meta.theme, meta.briefing, meta.featured]);
+  if (key === shiftBriefKey) return;
+  shiftBriefKey = key;
+  brief.replaceChildren(element('strong', chapter.name), element('small', meta.briefing || chapter.tagline));
+  const special = menu[meta.featured];
+  if (special) brief.append(element('span', special.icon + ' ' + special.name, 'brief-special'));
+}
+
 let boardsKey;
 let goalsKey;
 let playersKey;
 function render() {
   const {phase, day, time, cash, adopted, orders, cats, stats, dishes, history, training} = cafe.state;
-  const [name, duration, , target] = shifts[day];
+  const [name, duration, , target, shiftMeta] = shiftFor(day);
+  const chapter = chapterFor(day);
+  paintShiftBrief(phase, chapter, shiftMeta, training);
+  document.querySelector('.cafe').dataset.chapter = String(chapter.index);
   const remaining = phase === 'shop' || phase === 'final' ? 0 : Math.max(0, Math.ceil(duration - time));
-  $('shift').textContent = (day + 1) + ' / ' + shifts.length;
+  setText($('shift'), day >= shifts.length ? 'Open café ' + (day - shifts.length + 1) : (day + 1) + ' / ' + shifts.length);
   $('clock').textContent = training ? 'Untimed' : Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0');
   $('clock').closest('div').classList.toggle('urgent', phase === 'active' && !training && remaining <= 15);
   setText($('floor-dishes'), dishes ? '🍽 ' + dishes : '');
@@ -396,7 +536,8 @@ function render() {
   const stampsKey = JSON.stringify([day, phase, history]);
   if ($('stamps').dataset.key !== stampsKey) {
     $('stamps').dataset.key = stampsKey;
-    $('stamps').replaceChildren(...shifts.map(([title], index) => {
+    $('stamps').replaceChildren(...shifts.flatMap(([title], index) => {
+      if (chapterFor(index).index !== chapter.index || day >= shifts.length) return [];
       const stars = history.find(item => item.day === index)?.stars;
       const tag = element('span', stars === undefined ? index + 1 : '★'.repeat(stars) + '☆'.repeat(3 - stars),
         index === day ? 'current' : '');
@@ -410,7 +551,7 @@ function render() {
   $('homes').textContent = adopted.length + ' / ' + goal;
   setText($('sales'), training ? 'Training orders' : 'Earnings · $' + (stats?.earned ?? 0) + ' / $' + target);
   const goals = !training && ['lobby', 'active'].includes(phase)
-    ? medals(day, stats ?? {earned: 0, served: 0, adoptions: 0, flawless: 0}) : [];
+    ? medals(day, stats ?? {earned: 0, served: 0, adoptions: 0, flawless: 0, specials: 0, handoffs: 0, cleaned: 0}) : [];
   const nextGoals = JSON.stringify(goals);
   if (goalsKey !== nextGoals) {
     goalsKey = nextGoals;
@@ -488,17 +629,19 @@ function paintBoards(orders, cats, training, time) {
     row.append(art, body);
     return row;
   });
-  $('cats').replaceChildren(...(fosters.length ? fosters : [element('p', cafe.state.day < shifts.length - 1 ? 'New fosters arrive next shift.' : 'Every foster has found a home.')]));
+  $('cats').replaceChildren(...(fosters.length ? fosters : [element('p', cafe.state.day === shifts.length - 1 ? 'Every foster this shift has found a home.' : 'New fosters arrive next shift.')]));
 
 }
 
 let dispatchKey;
 function paintDispatch() {
-  const {phase, crew, hands, orders, day, dishes} = cafe.state;
+  const {phase, crew, hands, orders, day, dishes, upgrades: owned} = cafe.state;
   const dispatch = $('dispatch');
   dispatch.hidden = phase !== 'active';
   if (dispatch.hidden) return;
   const oven = orders.find(order => order.status === 'oven');
+  const adoptionFee = adoptionReward(day, owned);
+  const readyCats = cafe.state.cats.filter(cafe.canAdopt).length;
   const rows = crew.map((worker, player) => {
     const held = hands[player];
     const work = held && workFor(held);
@@ -511,7 +654,7 @@ function paintDispatch() {
   });
   const ovenTime = oven ? Math.ceil(oven.bakeAt - cafe.state.time) : null;
   const urgent = orders.filter(order => order.expires - cafe.state.time <= 8).length;
-  const key = JSON.stringify([rows, ovenTime, urgent, dishes, day]);
+  const key = JSON.stringify([rows, ovenTime, urgent, dishes, day, tableLimit(day, owned), orders.length, readyCats, adoptionFee]);
   if (key === dispatchKey) return;
   dispatchKey = key;
   const strip = rows.map(([name, location, job], i) => {
@@ -519,12 +662,17 @@ function paintDispatch() {
     card.append(element('strong', (i + 1) + ' · ' + name), element('span', location), element('small', job));
     return card;
   });
-  if (oven || day >= 2 || urgent) {
+  if (oven || day >= 2 || urgent || readyCats) {
     const card = element('article', '', 'dispatch-alerts');
     if (urgent) card.append(element('strong', urgent + (urgent === 1 ? ' guest is' : ' guests are') + ' about to leave'));
     if (oven) card.append(element('span', ovenTime > 0 ? '🥐 Oven · ' + ovenTime + 's' : ovenTime < -8
       ? '🥐 Overdone · Collect to retry' : '🥐 Ready · Either player can collect'));
-    if (day >= 2) card.append(element('small', dishes + ' of 3 tables need clearing'));
+    if (day >= 2) {
+      const free = Math.max(0, tableLimit(day, owned) - orders.length - dishes);
+      card.append(element('small', dishes + ' to clear · ' + free + ' open ' + (free === 1 ? 'table' : 'tables')));
+    }
+    if (readyCats) card.append(element('span', '♥ ' + (readyCats === 1 ? '1 foster ready' : readyCats + ' fosters ready') +
+      (adoptionFee ? ' · $' + adoptionFee + ' each' : '')));
     strip.push(card);
   }
   dispatch.replaceChildren(...strip);

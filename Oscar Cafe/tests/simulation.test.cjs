@@ -297,3 +297,65 @@ test('previous tier saves migrate and the Iced Mocha still uses measured pours',
   }
   assert.equal(mocha.status, 'ready');
 });
+
+test('completed legacy saves advance into the second chapter without losing progress', () => {
+  const old = createCafe({day: 4, cash: 108, adopted: ['Miso'], served: 19, upgrades: [4, 0]}).snapshot();
+  delete old.version;
+  old.completed = true;
+  old.history = [{day: 4, stars: 3}];
+  const saved = readCheckpoint(old);
+  assert.equal(saved.day, 5);
+  assert.equal(saved.completed, false);
+  assert.equal(saved.cash, 108);
+  assert.equal(saved.served, 19);
+  assert.deepEqual(saved.adopted, ['Miso']);
+  assert.deepEqual(saved.upgrades, [4, 0]);
+  assert.equal(globalThis.oscarCafe.chapterFor(saved.day).name, 'Neighborhood Favorite');
+});
+
+test('signature recipes open across chapters and new minigames reject stale or incorrect submissions', () => {
+  const {workFor} = globalThis.oscarCafe;
+  const cafe = createCafe({day: 10, upgrades: Array(4).fill(4)}, () => 0);
+  cafe.start();
+  const order = cafe.state.orders[0];
+  assert.equal(order.recipe, 7);
+  assert.equal(play(cafe, 0, 'claim', order.id), true);
+  walk(cafe, 0, 'espresso');
+  assert.equal(workFor(order).kind, 'brew');
+  assert.equal(play(cafe, 0, 'brew', order.id, {elapsed: 0, attempt: order.attempt}), true);
+  assert.equal(order.lastMiss, true);
+  for (const elapsed of order.pattern) {
+    assert.equal(play(cafe, 0, 'brew', order.id, {elapsed, attempt: order.attempt}), true);
+  }
+  assert.equal(workFor(order).kind, 'decorate');
+  walk(cafe, 0, 'kitchen');
+  assert.equal(play(cafe, 0, 'decorate', order.id, {cells: [0, 1], attempt: order.attempt}), true);
+  assert.equal(order.lastMiss, true);
+  assert.equal(play(cafe, 0, 'decorate', order.id, {cells: order.pattern, attempt: order.attempt - 1}), false);
+  assert.equal(play(cafe, 0, 'decorate', order.id, {cells: order.pattern, attempt: order.attempt}), true);
+  walk(cafe, 0, 'service');
+  assert.equal(play(cafe, 0, 'serve', order.id), true);
+  assert.equal(cafe.state.stats.specials, 1);
+});
+
+test('After Hours rotates events and keeps six records plus a bounded recent history', () => {
+  const {shiftFor, chapterFor, tableLimit} = globalThis.oscarCafe;
+  const cafe = createCafe({day: shifts.length - 1});
+  cafe.start();
+  cafe.tick(shifts.at(-1)[1]);
+  assert.equal(play(cafe, 0, 'endless'), true);
+  assert.equal(cafe.state.day, shifts.length);
+  assert.equal(chapterFor(cafe.state.day).name, 'After Hours');
+  assert.equal(shiftFor(cafe.state.day)[4].renewal, true);
+  assert.equal(tableLimit(cafe.state.day, [6, 6]), 5);
+  for (let index = 0; index < 14; index++) {
+    const {day} = cafe.state;
+    cafe.tick(shiftFor(day)[1]);
+    assert.equal(play(cafe, 0, 'next', day), true);
+  }
+  const saved = readCheckpoint(JSON.parse(JSON.stringify(cafe.snapshot())));
+  assert.equal(saved.day, shifts.length + 14);
+  assert.ok(saved.history.length <= 13);
+  assert.equal(Object.keys(saved.endlessRecords).length, 6);
+  assert.notEqual(shiftFor(saved.day)[0], shiftFor(saved.day + 1)[0]);
+});

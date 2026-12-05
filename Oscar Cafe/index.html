@@ -20,6 +20,7 @@
     <span class="top-label">Couch Party Games</span>
     <div class="top-actions">
       <button id="pause" class="quiet" type="button" hidden>Pause</button>
+      <button id="journal-open" class="quiet" type="button">Café journal</button>
       <button id="help" class="quiet" type="button">How to play</button>
       <button id="sound" class="quiet" type="button" aria-pressed="false">Sound off</button>
     </div>
@@ -28,11 +29,12 @@
     <h1>Oscar’s <em>Cat Cafe</em></h1>
     <div class="shift-stamps" id="stamps" aria-label="Campaign progress"></div>
   </div>
+  <div id="shift-brief" class="shift-brief" hidden></div>
   <div class="statusbar">
-    <div><small>Shift</small><strong id="shift">1 / 5</strong></div>
+    <div><small>Shift</small><strong id="shift">1</strong></div>
     <div><small id="clock-label">Time left</small><strong id="clock">0:00</strong></div>
     <div><small>Café funds</small><strong id="cash">$0</strong></div>
-    <div><small>Forever homes</small><strong id="homes">0 / 4</strong></div>
+    <div><small>Forever homes</small><strong id="homes">0</strong></div>
   </div>
   <section class="notice" id="notice" aria-live="polite"></section>
   <section id="report" class="report" aria-labelledby="report-title" hidden></section>
@@ -63,13 +65,25 @@
   </div>
   </div>
   <footer id="players" class="players"></footer>
+  <dialog id="journal" class="instructions journal" aria-labelledby="journal-title">
+    <header class="journal-top">
+      <h2 id="journal-title">Café journal</h2>
+      <form method="dialog"><button class="cafe-button" type="submit">Close</button></form>
+    </header>
+    <nav class="journal-nav" aria-label="Journal pages">
+      <button class="cafe-button" type="button" data-page="journey" aria-pressed="true">Journey</button>
+      <button class="cafe-button" type="button" data-page="menu" aria-pressed="false">Recipe book</button>
+      <button class="cafe-button" type="button" data-page="cats" aria-pressed="false">Forever homes</button>
+    </nav>
+    <section id="journal-page" class="journal-page" aria-live="polite"></section>
+  </dialog>
   <dialog id="instructions" class="instructions" aria-labelledby="instructions-title">
     <h2 id="instructions-title">Your first shift</h2>
     <ol>
       <li><strong>Take a ticket.</strong> Walk up to Tickets with the joystick or choose the station, then pick an order.</li>
       <li><strong>Make it.</strong> Follow the station shown for each step. While a croissant bakes, either player can take another job.</li>
       <li><strong>Serve it.</strong> Carry the order to the Serve counter before the guest leaves.</li>
-      <li><strong>Care for fosters.</strong> Feed and play with cats. At three hearts with both needs above 48%, you can find them a home for $18.</li>
+      <li><strong>Care for fosters.</strong> Feed and play with cats. At three hearts with both needs above 48%, you can help them find a home. Adoption fees go into the shared till.</li>
       <li><strong>Keep tables open.</strong> From shift 3 on, visit the Dining room to clear dishes.</li>
     </ol>
     <p>Gamepads use the left stick or D-pad to move, A to interact, and bumpers to select an action. Either barista can do any job. Meet at the same station to hand an order to your partner.</p>
