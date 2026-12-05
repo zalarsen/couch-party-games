@@ -359,3 +359,19 @@ test('After Hours rotates events and keeps six records plus a bounded recent his
   assert.equal(Object.keys(saved.endlessRecords).length, 6);
   assert.notEqual(shiftFor(saved.day)[0], shiftFor(saved.day + 1)[0]);
 });
+
+test('a broken saved ticket is ignored without discarding campaign progress', () => {
+  const cafe = createCafe({cash: 40, day: 1});
+  cafe.start();
+  const ticket = cafe.state.orders[0].id;
+  assert.equal(play(cafe, 0, 'claim', ticket), true);
+  const snapshot = cafe.snapshot();
+  snapshot.resume.orders[0].pattern = [];
+  const restored = createCafe(readCheckpoint(snapshot));
+  restored.start();
+  assert.equal(restored.state.cash, 40);
+  assert.equal(restored.state.phase, 'active');
+  assert.equal(restored.state.hands[0], null);
+  restored.tick(6);
+  assert.equal(restored.state.orders.length, 1);
+});

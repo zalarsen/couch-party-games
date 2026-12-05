@@ -1,4 +1,5 @@
 import {createCafeController} from './controller.js';
+import {createCheckpointStore} from './checkpoint.js';
 
 const {createCafe, readCheckpoint, menu, shifts, shiftFor, chapterFor, shopItems, recipeIds, goal, stations, workFor, medals, tableLimit, adoptionReward, coatFor} = globalThis.oscarCafe;
 const $ = id => document.getElementById(id);
@@ -15,14 +16,12 @@ function coat(player) {
   return {choice: (shared ? sharedCoats[player] : phoneCoats.get(seats[player])) ?? '',
     automatic: profile?.color ?? (player ? 'orange' : 'pink')};
 }
-const saveKey = 'couch-oscar-cafe-v1';
-let saved;
-try {
-  saved = readCheckpoint(JSON.parse(localStorage.getItem(saveKey)));
-} catch {
-  // Private browsing can disable storage. The current campaign can still be played.
-}
-let cafe = createCafe(saved ?? {});
+const checkpoints = createCheckpointStore({
+  normalize: readCheckpoint, document, location, getStorage: () => window.localStorage,
+});
+const {save: saved, limited: recoveredFromCookie} = checkpoints.load();
+if (recoveredFromCookie) setText($('save-status'), 'Recovered a compact cookie backup. Some in-shift details may restart.');
+let cafe = createCafe(saved);
 if (saved?.completed) cafe.state.phase = 'final';
 let mode = null;
 let connected = new Set();
@@ -56,11 +55,15 @@ function element(tag, text = '', className = '') {
 function save() {
   if (cafe.state.training) return;
   lastSave = performance.now();
-  try {
-    localStorage.setItem(saveKey, JSON.stringify(cafe.snapshot()));
-  } catch {
-    // Saved progress is optional for the live game.
-  }
+  const status = checkpoints.save(cafe.snapshot());
+  const message = status === 'conflict' ? 'Another tab saved this campaign. Reload here to resume that save.'
+    : status === 'unavailable' ? 'This browser blocked saving. Keep this tab open to continue.'
+      : status === 'limited' ? 'This browser can only save a compact cookie backup. The current shift may restart.' : '';
+  setText($('save-status'), message);
+}
+
+function saveOnExit() {
+  if (mode && ['active', 'shop', 'final'].includes(cafe.state.phase)) save();
 }
 
 function chime(adoption = false) {
@@ -108,6 +111,7 @@ function start(nextMode, training = false) {
   }
   mode = nextMode;
   cafe.start();
+  save();
   lastTime = performance.now();
   render();
 }
@@ -161,7 +165,10 @@ journal.querySelector('.journal-nav').addEventListener('click', event => {
   journalPage = button.dataset.page;
   paintJournal();
 });
-window.addEventListener('pagehide', save);
+window.addEventListener('pagehide', saveOnExit);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) saveOnExit();
+});
 
 function describe(ids = seats) {
   const {phase, hands, orders, cats, crew, day, upgrades: owned, cash, training, dishes} = cafe.state;

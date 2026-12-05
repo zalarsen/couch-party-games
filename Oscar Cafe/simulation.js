@@ -250,17 +250,26 @@
           !Number.isInteger(order.recipe) || !menu[order.recipe] ||
           !Number.isFinite(order.expires) || order.expires <= resume.time ||
           !Number.isFinite(order.patience) || order.patience <= 0) return false;
+      if (!['new', 'prep', 'ready', 'oven'].includes(order.status) ||
+          (order.stage !== undefined && (!Number.isInteger(order.stage) || order.stage < 0 ||
+            order.stage >= (menu[order.recipe].stages?.length ?? 1)))) return false;
       const work = workFor(order);
       const legacyWhisk = order.recipe === 3 && order.stage === undefined && order.pattern?.length === 0;
       if (order.status === 'oven' && (!Number.isFinite(order.bakeAt) || work.kind !== 'bake')) return false;
-      if (order.status !== 'new' && order.status !== 'oven') {
-        if (!['prep', 'ready'].includes(order.status) || ![0, 1].includes(order.player) || players.has(order.player) ||
-            !Array.isArray(order.pattern) || order.pattern.length > 8 ||
-            !order.pattern.every(choice => Number.isInteger(choice) && choice >= 0 &&
-              choice <= ({measure: 100, brew: 1800, decorate: 8}[work.kind] ?? 3)) ||
+      const initialized = order.status !== 'new' || order.pattern !== undefined;
+      if (initialized) {
+        const limit = {measure: 100, brew: 1800, decorate: 8}[work.kind] ??
+          (work.ingredients ? work.ingredients.length - 1 : 3);
+        if (!Array.isArray(order.pattern) || order.pattern.length > 8 ||
+            !order.pattern.every(choice => Number.isInteger(choice) && choice >= 0 && choice <= limit) ||
             !Number.isInteger(order.step) || order.step < 0 || order.step > (legacyWhisk ? 8 : order.pattern.length) ||
             !Number.isInteger(order.errors) || order.errors < 0 ||
             !Number.isInteger(order.attempt) || order.attempt < 0) return false;
+        if (['new', 'prep'].includes(order.status) && !['bake', 'pour'].includes(work.kind) &&
+            !legacyWhisk && order.step >= order.pattern.length) return false;
+      }
+      if (order.status === 'prep' || order.status === 'ready') {
+        if (![0, 1].includes(order.player) || players.has(order.player)) return false;
         players.add(order.player);
       }
       orderIds.add(order.id);
