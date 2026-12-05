@@ -326,3 +326,24 @@ meter::-moz-meter-bar {background:#318273}
 .cafe[data-event] .shift-stamps .current {background:var(--event-base,#246f63);border-color:var(--event-base,#246f63)}
 .floor-station.crew-station {outline:2px solid #f9dd90;outline-offset:2px;background:#694879;color:#fff6dd}
 .dispatch .dispatch-crew {color:#673976}
+
+/* Oscar’s chapter notes */
+#chapter-scene {margin:.65rem 0}
+.story-card {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:clamp(.45rem,2vw,1rem);
+  padding:clamp(.6rem,2vw,1.05rem);border:1px solid #d9b18e;border-inline-start:4px solid #a74f66;border-radius:.65rem;
+  color:#48303c;background:linear-gradient(120deg,#fff8e5,#f8e4cb);box-shadow:0 2px #75414f15}
+.story-card img {width:clamp(42px,10vw,76px);height:auto;display:block}
+.story-card .story-kicker {color:#874254;font-weight:800;font-size:.76rem;letter-spacing:.055em;text-transform:uppercase;margin:0 0 .2rem}
+.story-card h4 {font:700 clamp(1.14rem,3vw,1.45rem)/1.2 Georgia,serif;margin:0;color:#583247}
+.story-card blockquote {margin:.35rem 0;max-width:68ch}
+.story-card blockquote p {margin:0 0 .34rem;line-height:1.45}
+.story-card .story-signature {margin:0;color:#275b51;font-size:.87rem;font-weight:800}
+.story-button {margin-inline-start:auto;padding:.25rem .57rem;font-size:.78rem}
+.story-preview {margin:.45rem 0 .65rem}
+.story-preview summary,.story-archive summary {cursor:pointer;color:#63364e;padding:.5rem .65rem;font-weight:800}
+.story-preview summary:hover,.story-archive summary:hover {color:#953d56}
+.story-archive {display:grid;gap:.5rem}
+.story-archive details {border:1px solid #d9b69e;border-radius:.6rem;background:#fff8e9}
+.story-archive details .story-card {margin:0 .55rem .55rem}
+.story-locked {margin:.2rem 0;color:#6d4d59;font-size:.86rem}
+.report-body>.story-card {margin:0 0 .6rem}

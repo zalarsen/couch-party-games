@@ -235,3 +235,11 @@ body[data-game=cafe] #movement .stick .knob {background:#ffe9bd;border-color:#61
 .balance-weights .cafe-button {min-width:0;padding:.35rem .12rem;font-weight:800}
 .puzzle-feedback {font-weight:750;color:#62395d}
 @media(prefers-reduced-motion:reduce) {.balance-weights::before {transition:none}}
+
+.cafe-story {margin:.48rem 0;border:1px solid #d6af93;border-inline-start:3px solid #a74f66;border-radius:.55rem;
+  background:#fff2da;color:#4d3547}
+.cafe-story-title {padding:.52rem .65rem;cursor:pointer}
+.cafe-story-title>small {display:inline-block;margin-inline-end:.45rem;color:#80475a;font-weight:800}
+.cafe-story blockquote {margin:0;padding:.08rem .8rem .65rem}
+.cafe-story blockquote p {margin:.22rem 0 .45rem;line-height:1.44}
+.cafe-story blockquote small {color:#2a6156;font-weight:750}

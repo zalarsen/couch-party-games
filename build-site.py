@@ -13,7 +13,7 @@ PAGES = {
     "Blitz 7/game": "game.js style.css",
     "Blitz Hoops": "game.js style.css",
     "Blitz Track": "events.js game.js style.css",
-    "Oscar Cafe": "game.js simulation.js controller.js checkpoint.js style.css controller.css cafe.svg cat.svg cat-plum.svg cat-cream.svg staff.svg floor.svg menu-icons.svg",
+    "Oscar Cafe": "game.js simulation.js controller.js checkpoint.js story.js style.css controller.css cafe.svg cat.svg cat-plum.svg cat-cream.svg staff.svg floor.svg menu-icons.svg",
     "Bedrock": "game.js style.css phone-controller.js",
     "Ringout": ("build-mode.js card-effects.js cards.js cosmetics.js floor-sprites.svg "
                 "game.js kinetic.js maps.js pickups.svg sprites.svg style.css themes.js ui-sprites.svg"),
@@ -63,6 +63,7 @@ def build(output, relay):
             if folder == "Oscar Cafe" and asset == "game.js":
                 js = (ROOT / folder / asset).read_text().replace("./controller.js", f"./controller.js?v={revision}")
                 js = js.replace("./checkpoint.js", f"./checkpoint.js?v={revision}")
+                js = js.replace("./story.js", f"./story.js?v={revision}")
                 js = js.replace("staff.svg#staff", f"staff.svg?v={revision}#staff")
                 (destination / asset).write_text(js)
             elif folder == "Oscar Cafe" and asset == "style.css":

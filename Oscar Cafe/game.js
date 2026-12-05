@@ -1,5 +1,6 @@
 import {createCafeController, recipeArt} from './controller.js';
 import {createCheckpointStore} from './checkpoint.js';
+import {storyChapters, epilogue} from './story.js';
 
 const {createCafe, readCheckpoint, menu, shifts, shiftFor, chapterFor, shopItems, recipeIds, goal, stations, workFor, medals, tableLimit, adoptionReward, coatFor, baseCampaignSeconds, orbitPeriod, balanceWeights, signalNames, trailMaps} = globalThis.oscarCafe;
 const $ = id => document.getElementById(id);
@@ -169,6 +170,7 @@ journal.querySelector('.journal-nav').addEventListener('click', event => {
   if (!button) return;
   journalPage = button.dataset.page;
   paintJournal();
+  journal.scrollTop = 0;
 });
 window.addEventListener('pagehide', saveOnExit);
 document.addEventListener('visibilitychange', () => {
@@ -187,8 +189,12 @@ function describe(ids = seats) {
   const {phase, hands, orders, cats, crew, day, upgrades: owned, cash, training, dishes} = cafe.state;
   const oven = orders.find(order => order.status === 'oven');
   const requests = [0, 1].map(teamRequest);
-  const intro = ['lobby', 'shop', 'final'].includes(phase)
-    ? shiftPreview(day + Number(phase !== 'lobby' || cafe.state.resume?.phase === 'shop'), owned) : undefined;
+  const previewDay = day + Number(phase === 'shop' || (phase === 'lobby' && cafe.state.resume?.phase === 'shop'));
+  const intro = ['lobby', 'shop'].includes(phase)
+    ? shiftPreview(previewDay, owned, previewDay === chapterFor(previewDay).start) : undefined;
+  const currentChapter = chapterFor(day);
+  const closingStory = phase === 'shop' && day === currentChapter.end - 1 ? storyChapters[currentChapter.index]
+    : phase === 'final' ? epilogue : undefined;
   const info = {phase: 'spectator', note: mode === 'practice' ? 'This shift uses the shared-screen controls.'
     : 'The café has two seats. Waiting for a spot to open.'};
   return Object.fromEntries([['_default', info], ...ids.flatMap((id, player) => {
@@ -214,6 +220,7 @@ function describe(ids = seats) {
       dishes: crew[player].station === 'dining' ? dishes : undefined,
       training, shift: intro ?? (phase === 'active' && day >= 5 ? {rule: shiftFor(day)[4].briefing} : undefined),
       day, cash: phase === 'shop' ? cash : undefined,
+      closingStory: closingStory && {title: closingStory.title, speaker: closingStory.speaker, lines: closingStory.closing},
       held: order ? {
         id: order.id, icon: menu[order.recipe].icon,
         recipe: menu[order.recipe].name, kind: work.kind,
@@ -274,9 +281,12 @@ function actionButton(title, fn, primary = false) {
 }
 
 const localMode = () => relay && seats.every(id => connected.has(id)) ? 'phones' : 'practice';
-function shiftPreview(day, owned) {
+function shiftPreview(day, owned, includeStory = false) {
   const [headline, , , , meta] = shiftFor(day);
-  return {number: day + 1, chapter: chapterFor(day).name, headline, brief: meta.briefing,
+  const chapter = chapterFor(day);
+  const scene = storyChapters[chapter.index];
+  return {number: day + 1, chapter: chapter.name, headline, brief: meta.briefing,
+    story: includeStory && scene ? {title: scene.title, speaker: scene.speaker, lines: scene.opening} : undefined,
     nextMenu: recipeIds(day, owned).map(id => ({name: menu[id].name, icon: menu[id].icon})),
     endless: day >= shifts.length};
 }
@@ -341,13 +351,67 @@ function returnFromTraining() {
   render();
 }
 
+function storyCard(scene, beat, caption) {
+  const card = element('article', '', 'story-card');
+  const portrait = document.createElement('img');
+  portrait.src = catArt(scene.portrait);
+  portrait.alt = '';
+  portrait.width = 76;
+  portrait.height = 68;
+  const content = element('div', '', 'story-content');
+  content.append(element('p', caption, 'story-kicker'), element('h4', scene.title));
+  const quote = document.createElement('blockquote');
+  quote.append(...scene[beat].map(line => element('p', line)));
+  content.append(quote, element('p', '— ' + scene.speaker, 'story-signature'));
+  card.append(portrait, content);
+  return card;
+}
+
+function paintChapterScene(day, phase, training) {
+  const section = $('chapter-scene');
+  const chapter = chapterFor(day);
+  const scene = storyChapters[chapter.index];
+  section.hidden = !scene || training || phase !== 'lobby' || !!cafe.state.resume;
+  if (section.hidden || section.dataset.chapter === String(chapter.index)) return;
+  section.dataset.chapter = String(chapter.index);
+  section.replaceChildren(storyCard(scene, 'opening', chapter.name + ' · Before opening'));
+}
+
+function paintStory(state, page) {
+  const {day, history, completed, phase} = state;
+  const lastChapter = Math.min(storyChapters.length - 1, chapterFor(day).index);
+  const seen = new Set(history.map(entry => entry.day));
+  const finale = day >= shifts.length || completed || phase === 'final' || seen.has(shifts.length - 1);
+  const archive = element('div', '', 'story-archive');
+  page.append(archive);
+  for (const [index, scene] of storyChapters.entries()) {
+    const chapter = chapterFor(shifts.findIndex(shift => shift[4].chapter === index));
+    if (index > lastChapter) {
+      archive.append(element('p', 'Next chapter · ' + chapter.name + ' · Shift ' + (chapter.start + 1), 'story-locked'));
+      break;
+    }
+    const end = chapter.end - 1;
+    const details = document.createElement('details');
+    details.open = index === lastChapter;
+    details.append(element('summary', chapter.name + ' · ' + scene.title), storyCard(scene, 'opening', 'Before opening'));
+    if (day > end || seen.has(end) || (finale && end === shifts.length - 1)) {
+      details.append(storyCard(scene, 'closing', 'After closing'));
+    }
+    archive.append(details);
+  }
+  if (finale) archive.append(storyCard(epilogue, 'closing', 'Epilogue'));
+}
+
 function paintJournal() {
-  const {day, history, adopted, upgrades: owned, endlessRecords} = cafe.state.training && campaign ? campaign.state : cafe.state;
+  const state = cafe.state.training && campaign ? campaign.state : cafe.state;
+  const {day, history, adopted, upgrades: owned, endlessRecords} = state;
   const page = $('journal-page');
-  page.replaceChildren(element('h3', journalPage === 'menu' ? 'Recipe book' : journalPage === 'cats' ? 'Forever homes' : 'Campaign route'));
+  const pages = {menu: 'Recipe book', cats: 'Forever homes', journey: 'Campaign route', story: 'Oscar’s story'};
+  page.replaceChildren(element('h3', pages[journalPage]));
   for (const button of journal.querySelectorAll('button[data-page]')) {
     button.setAttribute('aria-pressed', String(button.dataset.page === journalPage));
   }
+  if (journalPage === 'story') return paintStory(state, page);
   if (journalPage === 'journey') {
     const progress = new Map(history.map(shift => [shift.day, shift.stars]));
     const completed = history.filter(shift => shift.day < shifts.length);
@@ -468,7 +532,21 @@ function paintReport() {
       item.classList.toggle('earned', objective.done);
       objectives.append(item);
     }
+    const chapter = chapterFor(day);
+    const scene = storyChapters[chapter.index];
+    const nextChapter = chapterFor(day + 1);
     const next = shiftPreview(day + 1, owned);
+    if (nextChapter.index !== chapter.index && scene) {
+      body.append(storyCard(scene, 'closing', chapter.name + ' · After closing'));
+      const nextScene = storyChapters[nextChapter.index];
+      if (nextScene) {
+        const preview = document.createElement('details');
+        preview.className = 'story-preview';
+        preview.append(element('summary', 'Read the opening of ' + nextChapter.name),
+          storyCard(nextScene, 'opening', 'Before the next shift'));
+        body.append(preview);
+      }
+    }
     const installed = shopItems(day, owned).filter(item => item.level)
       .map(item => item.name + ' ' + item.level + '/' + item.max).join(' · ');
     body.append(summary, objectives,
@@ -482,7 +560,8 @@ function paintReport() {
     summary.append(tile(String(served), 'Orders served'), tile(adopted.length + ' / ' + goal, 'Forever homes'),
       tile('$' + cash, 'Café funds'));
     if (history.length) summary.append(tile(stars + ' / ' + shifts.length * 3, 'Campaign stars'));
-    body.append(summary);
+    body.append(storyCard(storyChapters.at(-1), 'closing', chapterFor(day).name + ' · After closing'),
+      storyCard(epilogue, 'closing', 'Epilogue'), summary);
     body.append(element('p', 'Keep the café open for rotating shifts. Your upgrades and adopted cats carry over.'));
     const actions = element('div', '', 'notice-actions');
     actions.append(actionButton('Keep the café open', () => openEndless(), true));
@@ -584,6 +663,14 @@ function paintShiftBrief(phase, chapter, meta, training) {
     highlight.prepend(recipeArt(special.icon));
     brief.append(highlight);
   }
+  if (storyChapters[chapter.index]) {
+    const storyButton = actionButton('Read chapter', () => {
+      journalPage = 'story';
+      $('journal-open').click();
+    });
+    storyButton.classList.add('story-button');
+    brief.append(storyButton);
+  }
 }
 
 let boardsKey;
@@ -633,6 +720,7 @@ function render() {
       'span', (item.done ? '★ ' : '☆ ') + item.label, item.done ? 'earned' : '')));
   }
   paintNotice();
+  paintChapterScene(day, phase, training);
   paintReport();
   paintFloor(cafe.state);
 

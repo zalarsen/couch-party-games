@@ -31,7 +31,7 @@ export function recipeArt(icon) {
 
 const defaultCoats = {pink: ['Pink', '#e88fad'], orange: ['Orange', '#e7a15f']};
 
-function showShift(root, shift) {
+function showShift(root, shift, showStory) {
   if (!shift) return;
   const panel = make('section', '', 'cafe-shift-brief');
   const name = shift.headline ?? shift.title ?? shift.name;
@@ -44,6 +44,7 @@ function showShift(root, shift) {
   if (shift.nextMenu?.length) panel.append(make('p', 'Next menu · ' +
     shift.nextMenu.map(item => typeof item === 'string' ? item : [item.icon, item.name].filter(Boolean).join(' ')).join(' · ')));
   if (panel.childElementCount) root.append(panel);
+  showStory(shift.story, 'Before opening');
 }
 
 export function createCafeController(root, send) {
@@ -53,6 +54,23 @@ export function createCafeController(root, send) {
   let stencilDraft;
   let puzzleDraft;
   let orbitRun;
+  const openStories = new Set();
+  const showStory = (story, caption) => {
+    if (!story?.lines?.length) return;
+    const key = caption + story.title;
+    const details = make('details', '', 'cafe-story');
+    details.open = openStories.has(key);
+    details.ontoggle = () => {
+      if (details.open) openStories.add(key);
+      else openStories.delete(key);
+    };
+    const title = make('summary', '', 'cafe-story-title');
+    title.append(make('small', caption), make('strong', story.title));
+    const quote = make('blockquote');
+    quote.append(...story.lines.map(line => make('p', line)), make('small', '— ' + story.speaker));
+    details.append(title, quote);
+    root.append(details);
+  };
   const update = info => {
     const next = JSON.stringify(info);
     if (next === signature) return;
@@ -67,7 +85,7 @@ export function createCafeController(root, send) {
       return;
     }
     const {phase, name, held, orders, cats, day, shop, cash, station, destination, stationNames,
-      handoff, dishes, training, oven, gamepad, color, shift, assist} = info;
+      handoff, dishes, training, oven, gamepad, color, shift, assist, closingStory} = info;
     if (phase !== 'paused' && held?.kind !== 'decorate') stencilDraft = undefined;
     if (phase !== 'paused' && !['trail', 'balance'].includes(held?.kind)) puzzleDraft = undefined;
     if (phase !== 'active' || held?.kind !== 'orbit' || held.prep !== station) orbitRun = undefined;
@@ -111,8 +129,9 @@ export function createCafeController(root, send) {
     if (phase === 'lobby' || phase === 'spectator' || phase === 'paused' || phase === 'final' || phase === 'trained') {
       root.append(make('p', info.note));
     }
-    if (!training && (phase === 'lobby' || phase === 'shop')) showShift(root, shift);
+    if (!training && phase === 'lobby') showShift(root, shift, showStory);
     if (phase === 'final' && info.endless !== false) {
+      showStory(closingStory, 'Epilogue');
       button(root, 'Open for endless service', 'endless').classList.add('primary');
     }
     if (phase === 'shop') {
@@ -122,6 +141,8 @@ export function createCafeController(root, send) {
       nextShift.classList.add('primary');
       nextShift.dataset.gamepadSecondary = '';
       root.append(toolbar);
+      showStory(closingStory, 'After closing');
+      showShift(root, shift, showStory);
       const items = shop ?? [];
       const categories = [...new Set(items.map(item => item.category || 'Upgrades'))];
       if (categories.length > 1) {
