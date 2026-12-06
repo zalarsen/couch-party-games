@@ -360,7 +360,7 @@ meter::-moz-meter-bar {background:#318273}
 .cafe:fullscreen .top>a,.cafe.fit-only .top>a {display:none}
 
 .cafe[data-phase=active] :is(.cafe-title,#shift-brief,.cafe-footer,.top-label) {display:none!important}
-.cafe[data-phase=active]:not(.paused) :is(#journal-open,#help) {display:none}
+.cafe[data-phase=active]:not(.paused) :is(#journal-open,#help,#reset-open) {display:none}
 .cafe[data-phase=active] #save-status:empty {display:none}
 .cafe[data-phase=active] .top {min-height:auto;padding:.3rem 0;gap:.35rem}
 .cafe[data-phase=active] .top-actions {margin-inline-start:auto;flex-wrap:wrap;justify-content:flex-end}
@@ -427,3 +427,7 @@ meter::-moz-meter-bar {background:#318273}
 .shared-recipe li.done {color:#705965}
 .shared-stencil {display:grid;grid-template-columns:repeat(3,1.1rem);grid-auto-rows:1.1rem;gap:.13rem;margin:.18rem 0 0}
 .shared-stencil span {display:grid;place-items:center;border:1px solid #b58494;border-radius:.22rem;background:#fff4d7;color:#683755;font-size:.62rem}
+
+.reset-dialog {max-width:min(29rem,calc(100% - 1rem))}
+.reset-dialog .notice-actions {justify-content:flex-end}
+#reset-error {color:#912f4a;font-weight:750}

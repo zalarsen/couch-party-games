@@ -36,7 +36,7 @@ let manualPause = false;
 let campaign;
 let lastSave = 0;
 let receiptTimer;
-const isPaused = () => waiting || manualPause;
+const isPaused = () => waiting || manualPause || resetDialog.open;
 const shell = document.querySelector('.cafe');
 const stage = shell.querySelector('.stage');
 const screenButton = $('fullscreen');
@@ -76,6 +76,7 @@ document.addEventListener('keydown', event => {
 });
 const instructions = $('instructions');
 const journal = $('journal');
+const resetDialog = $('reset-dialog');
 let journalPage = 'journey';
 const stationNames = Object.fromEntries(Object.entries(stations).map(([id, station]) => [id, station.name]));
 const audio = createCafeAudio($('sound'));
@@ -175,6 +176,39 @@ for (const dialog of [instructions, journal]) {
     if (dialog.dataset.resume === 'true') setPause(false);
   });
 }
+function openResetDialog() {
+  $('reset-error').hidden = true;
+  resetDialog.showModal();
+}
+
+$('reset-open').onclick = openResetDialog;
+$('reset-confirm').onclick = () => {
+  const fresh = createCafe();
+  // Write a newer checkpoint so another open tab cannot restore the old campaign.
+  const result = checkpoints.save(fresh.snapshot());
+  if (result === 'conflict' || result === 'unavailable') {
+    const error = $('reset-error');
+    error.textContent = result === 'conflict'
+      ? 'Another tab updated this save. Close that tab and reload before resetting.'
+      : 'This browser blocked the save change. Your campaign is still open.';
+    error.hidden = false;
+    return;
+  }
+  cafe = fresh;
+  campaign = undefined;
+  mode = null;
+  waiting = manualPause = false;
+  journalPage = 'journey';
+  readyOven = undefined;
+  lastSave = lastTime = performance.now();
+  clearTimeout(receiptTimer);
+  $('floor-flash').classList.remove('show');
+  setText($('save-status'), 'Campaign reset. Shift 1 is ready.');
+  resetDialog.close();
+  render();
+  $('reset-open').focus({preventScroll:true});
+};
+
 journal.querySelector('.journal-nav').addEventListener('click', event => {
   const button = event.target.closest('button[data-page]');
   if (!button) return;
@@ -600,13 +634,6 @@ function paintReport() {
     const actions = element('div', '', 'notice-actions');
     actions.append(actionButton('Keep the café open', () => openEndless(), true));
     actions.append(actionButton('Café journal', () => $('journal-open').click()));
-    actions.append(actionButton('Start a new campaign', () => {
-      if (!window.confirm('Start a new campaign? This replaces your current café save.')) return;
-      cafe = createCafe();
-      mode = null;
-      save();
-      render();
-    }));
     body.append(actions);
   }
 }

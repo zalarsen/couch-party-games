@@ -97,3 +97,27 @@ test('the full campaign medal ledger fits alongside a compact cookie checkpoint'
   assert.equal(tab.save(raw), 'limited');
   assert.deepEqual((await (await env.tab()).load()).save.history, raw.history);
 });
+
+test('a reset clears campaign progress in both storage copies and blocks an older tab from restoring it', async () => {
+  const env = browser();
+  const previous = createCafe({day: 5, cash: 120, adopted: ['Miso'], history: [{day: 4, stars: 3}]});
+  previous.start();
+  const stale = await env.tab();
+  stale.load();
+  assert.equal(stale.save(previous.snapshot()), 'saved');
+
+  const resetting = await env.tab();
+  assert.equal(resetting.load().save.day, 5);
+  assert.equal(resetting.save(createCafe().snapshot()), 'saved');
+  assert.equal(stale.save(previous.snapshot()), 'conflict');
+
+  for (let copy = 0; copy < 2; copy++) {
+    if (copy) env.withNoLocalStorage();
+    const {save} = (await env.tab()).load();
+    assert.equal(save.day, 0);
+    assert.equal(save.cash, 0);
+    assert.deepEqual(save.adopted, []);
+    assert.deepEqual(save.history, []);
+    assert.equal(save.resume, undefined);
+  }
+});
