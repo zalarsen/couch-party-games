@@ -19,6 +19,7 @@
     <a href="/">All games</a>
     <span class="top-label">Couch Party Games</span>
     <div class="top-actions">
+      <button id="fullscreen" class="quiet fullscreen-toggle" type="button" aria-pressed="false">Fullscreen</button>
       <button id="pause" class="quiet" type="button" hidden>Pause</button>
       <button id="journal-open" class="quiet" type="button">Café journal</button>
       <button id="help" class="quiet" type="button">How to play</button>
@@ -42,6 +43,7 @@
   <section id="dispatch" class="dispatch" aria-label="Live crew and station status" hidden></section>
   <section class="shift-goals" id="shift-goals" aria-label="Shift goals"></section>
   <div class="stage">
+  <div class="arena">
   <section class="floor" aria-label="Walkable café">
     <div id="floor-stations"></div>
     <div id="floor-guests" aria-hidden="true"></div>
@@ -50,11 +52,12 @@
     <div id="floor-dishes" aria-hidden="true"></div>
     <div id="floor-flash" class="floor-flash" aria-hidden="true"></div>
   </section>
+  </div>
   <section class="practice" id="practice" aria-label="Shared-screen controls" hidden>
     <section class="station cafe-pad" id="practice-0"></section>
     <section class="station cafe-pad" id="practice-1"></section>
   </section>
-  <div class="board">
+  <div class="board" role="region" aria-label="Orders and foster care" tabindex="0">
     <section class="station tickets">
       <div class="station-head"><span aria-hidden="true">☕</span><div><h2>Order counter</h2><p id="sales"></p></div></div>
       <div id="orders" class="list"></div>

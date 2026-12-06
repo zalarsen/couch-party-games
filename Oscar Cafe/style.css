@@ -352,3 +352,70 @@ meter::-moz-meter-bar {background:#318273}
 .audio-credits summary {cursor:pointer;width:max-content;font-weight:700}
 .audio-credits p {margin:.4rem 0;max-width:75ch}
 .audio-credits a {color:inherit;text-decoration:underline}
+
+/* During service, give the floor the space left by the live HUD. */
+.fullscreen-toggle {border:1px solid #c9a28b;background:#fff7e8}
+.cafe:fullscreen,.cafe.fit-only {width:100%;max-width:none;height:100dvh;margin:0;overflow:auto;background:#fff0dd}
+.cafe.fit-only {position:fixed;inset:0;z-index:12}
+.cafe:fullscreen .top>a,.cafe.fit-only .top>a {display:none}
+
+.cafe[data-phase=active] :is(.cafe-title,#shift-brief,.cafe-footer,.top-label) {display:none!important}
+.cafe[data-phase=active]:not(.paused) :is(#journal-open,#help) {display:none}
+.cafe[data-phase=active] #save-status:empty {display:none}
+.cafe[data-phase=active] .top {min-height:auto;padding:.3rem 0;gap:.35rem}
+.cafe[data-phase=active] .top-actions {margin-inline-start:auto;flex-wrap:wrap;justify-content:flex-end}
+.cafe[data-phase=active] .top .quiet {min-height:36px;padding:.24rem .48rem}
+.cafe[data-phase=active] .statusbar {margin:.35rem 0;gap:.35rem}
+.cafe[data-phase=active] .statusbar>div {padding:.25rem .55rem}
+.cafe[data-phase=active] .statusbar strong {font-size:clamp(.94rem,2vw,1.35rem);line-height:1.16}
+.cafe[data-phase=active] .notice {min-height:0;padding:.28rem .55rem;margin:.2rem 0}
+.cafe[data-phase=active]:not(.paused,.training) .notice {font-size:.82rem}
+.cafe[data-phase=active]:not(.paused,.training) .notice-actions:empty {display:none}
+.cafe[data-phase=active] .dispatch {margin:.25rem 0;gap:.3rem}
+.cafe[data-phase=active] .dispatch article {min-height:0;padding:.28rem .52rem;line-height:1.18}
+.cafe[data-phase=active] .shift-goals {margin:.22rem 0 .4rem;font-size:.84rem;gap:.25rem .4rem}
+.cafe[data-phase=active] .shift-goals span {padding:.12rem .46rem}
+.cafe[data-phase=active] #save-status {margin:.25rem 0}
+
+@media(min-height:440px) {
+  .cafe[data-phase=active] {display:flex;flex-direction:column;width:100%;max-width:none;
+    height:100dvh;padding:0 clamp(.4rem,1.5vw,1.4rem) .55rem;overflow:hidden}
+  .cafe[data-phase=active]>.stage {flex:1 1 auto;min-height:0;margin:0;display:grid;align-items:stretch;
+    grid-template-columns:minmax(0,1fr) clamp(14rem,25vw,24rem);
+    grid-template-areas:"floor boards";gap:.45rem}
+  .cafe[data-phase=active] .stage.with-practice {grid-template-columns:minmax(0,1fr) minmax(16rem,33%);
+    grid-template-rows:minmax(0,1fr) minmax(6.4rem,26%);grid-template-areas:"floor pads" "boards pads"}
+  .cafe[data-phase=active] .arena {grid-area:floor;container-type:size;min-height:0;min-width:0;
+    display:grid;place-items:center}
+  .cafe[data-phase=active] .floor {width:min(100%,calc(100cqh * 1000 / 565));height:auto;
+    min-height:0;max-height:100%;margin:0}
+  .cafe[data-phase=active] .board {grid-area:boards;min-height:0;max-height:100%;overflow:auto;
+    overscroll-behavior:contain;align-content:start;gap:.4rem}
+  .cafe[data-phase=active] .stage:not(.with-practice) .board {grid-template-columns:minmax(0,1fr)}
+  .cafe[data-phase=active] .practice {grid-area:pads;min-height:0;margin:0;
+    grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:.4rem}
+  .cafe[data-phase=active] .practice>.station {overflow:auto;overscroll-behavior:contain;padding:.55rem .65rem}
+  .cafe[data-phase=active] .station {padding:.5rem .55rem}
+}
+@media(min-height:440px) and (min-width:1480px) {
+  .cafe[data-phase=active] .stage.with-practice {grid-template-columns:minmax(0,1fr) minmax(30rem,34%)}
+  .cafe[data-phase=active] .practice {grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
+}
+@media(min-height:440px) and (max-width:720px) {
+  .cafe[data-phase=active]>.stage {grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr) minmax(0,38%);grid-template-areas:"floor" "boards"}
+  .cafe[data-phase=active] .stage.with-practice {grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(0,42%) minmax(0,1fr) minmax(0,18%);grid-template-areas:"floor" "pads" "boards"}
+  .cafe[data-phase=active] .practice {grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
+  .cafe[data-phase=active] .board,.cafe[data-phase=active] .stage:not(.with-practice) .board {
+    grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cafe[data-phase=active] .dispatch {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cafe[data-phase=active] .dispatch-alerts {grid-column:1/-1}
+  .cafe[data-phase=active] .floor-station .recipe-art {display:none}
+  .cafe[data-phase=active] .floor-station {font-size:clamp(.5rem,1.75cqw,.8rem);padding:.08rem .16rem;gap:.08rem}
+  .cafe[data-phase=active] .notice,.cafe[data-phase=active] .dispatch article {font-size:.76rem}
+  .cafe[data-phase=active] .dispatch article small {font-size:.72rem}
+}
+@media(max-height:439px) {
+  .cafe[data-phase=active] .floor {max-height:none}
+}

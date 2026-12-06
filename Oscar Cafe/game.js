@@ -37,6 +37,43 @@ let campaign;
 let lastSave = 0;
 let receiptTimer;
 const isPaused = () => waiting || manualPause;
+const shell = document.querySelector('.cafe');
+const stage = shell.querySelector('.stage');
+const screenButton = $('fullscreen');
+let fitOnly = false;
+
+function paintFullscreen() {
+  const native = document.fullscreenElement === shell;
+  const expanded = native || fitOnly;
+  shell.classList.toggle('fit-only', fitOnly);
+  screenButton.textContent = native ? 'Exit fullscreen' : fitOnly ? 'Exit fit view' : 'Fullscreen';
+  screenButton.setAttribute('aria-pressed', String(expanded));
+}
+
+screenButton.addEventListener('click', async () => {
+  screenButton.disabled = true;
+  try {
+    if (document.fullscreenElement === shell) await document.exitFullscreen();
+    else if (fitOnly) fitOnly = false;
+    else if (document.fullscreenEnabled && shell.requestFullscreen) {
+      try {
+        await shell.requestFullscreen();
+      } catch {
+        fitOnly = true;
+      }
+    } else fitOnly = true;
+  } finally {
+    screenButton.disabled = false;
+    paintFullscreen();
+    screenButton.focus({preventScroll: true});
+  }
+});
+document.addEventListener('fullscreenchange', paintFullscreen);
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !fitOnly || shell.querySelector('dialog[open]')) return;
+  fitOnly = false;
+  paintFullscreen();
+});
 const instructions = $('instructions');
 const journal = $('journal');
 let journalPage = 'journey';
@@ -655,10 +692,16 @@ function render() {
   const [name, duration, , target, shiftMeta] = shiftFor(day);
   const chapter = chapterFor(day);
   paintShiftBrief(phase, chapter, shiftMeta, training);
-  const shell = document.querySelector('.cafe');
+  const enteredShift = phase === 'active' && shell.dataset.phase !== phase;
   shell.dataset.chapter = String(chapter.index);
   shell.dataset.event = shiftMeta.style;
   shell.dataset.phase = phase;
+  shell.classList.toggle('training', training);
+  shell.classList.toggle('paused', isPaused());
+  if (enteredShift) {
+    window.scrollTo(0, 0);
+    shell.scrollTop = 0;
+  }
   const remaining = phase === 'shop' || phase === 'final' ? 0 : Math.max(0, Math.ceil(duration - time));
   setText($('shift'), day >= shifts.length ? 'Open café ' + (day - shifts.length + 1) : (day + 1) + ' / ' + shifts.length);
   $('clock').textContent = training ? 'Untimed' : Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0');
@@ -713,7 +756,7 @@ function render() {
     $('players').replaceChildren(...statuses.map(status => element('span', status)));
   }
   $('practice').hidden = mode !== 'practice' || !['active', 'shop'].includes(phase);
-  document.querySelector('.stage').classList.toggle('with-practice', !$('practice').hidden);
+  stage.classList.toggle('with-practice', !$('practice').hidden);
   if (!$('practice').hidden) {
     const items = describe(['practice-0', 'practice-1']);
     practice.forEach((panel, player) => panel.update({
