@@ -29,10 +29,10 @@
       const bit = buttonMap.indexOf(number);
       return buttonStates[bit < 0 ? 0 : (mask >> bit) & 1];
     })));
-  const heartbeatTimeout = {blitz: 1400, track: 1400, ringout: 1500, hoops: 1600, cafe: 1400, bedrock: 1250}[game];
+  const heartbeatTimeout = {blitz: 1400, track: 1400, ringout: 1500, hoops: 1600, cafe: 1400, bedrock: 1250, control: 1500, air: 1500}[game];
   const players = new Map();
   let nextId = 1_000_000;
-  let describe, onBlitzCommand, bedrockMessage, ringoutMessage, cafeMessage;
+  let describe, onBlitzCommand, bedrockMessage, ringoutMessage, cafeMessage, studioMessage;
 
   function addPlayer(slot) {
     const player = {slot, index: nextId++};
@@ -120,6 +120,7 @@
     },
     onRingoutMessage(callback) { ringoutMessage = callback; },
     onCafeMessage(callback) { cafeMessage = callback; },
+    onStudioMessage(callback) { studioMessage = callback; },
     onBedrockMessage(callback) { bedrockMessage = callback; },
     sample() {
       if (room.status !== 'connected') return [];
@@ -205,6 +206,12 @@
         if (data.cafePulse === true) player.heartbeat = now;
         if (data.cafeCancel === true) player.heartbeat = -Infinity;
         if (data.cafe && room.connected(slot)) cafeMessage?.(player.index, data.cafe);
+        break;
+      case 'control':
+        if (data.control && room.connected(slot)) studioMessage?.(player.index, data.control);
+        break;
+      case 'air':
+        if (data.air && room.connected(slot)) studioMessage?.(player.index, data.air);
         break;
       case 'hoops':
         if (data.hoopsPulse === true) player.heartbeat = now;

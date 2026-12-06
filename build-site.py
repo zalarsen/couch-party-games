@@ -15,6 +15,8 @@ PAGES = {
     "Blitz Track": "events.js game.js style.css",
     "Oscar Cafe": "game.js simulation.js controller.js checkpoint.js story.js audio.js airport-lounge.m4a bossa-antigua.m4a ceramic-cup.m4a coffee-pour.m4a cat-purr.m4a style.css controller.css cafe.svg cat.svg cat-plum.svg cat-cream.svg staff.svg floor.svg menu-icons.svg",
     "Bedrock": "game.js style.css phone-controller.js",
+    "Control Room": "game.js style.css",
+    "Live on Air": "game.js style.css",
     "Ringout": ("build-mode.js card-effects.js cards.js cosmetics.js floor-sprites.svg "
                 "game.js kinetic.js maps.js pickups.svg sprites.svg style.css themes.js ui-sprites.svg"),
 }
@@ -28,6 +30,8 @@ def build(output, relay):
     version_inputs = [ROOT / "joinstick-host.js", source / "index.html", source / "profiles.js",
                       source / "pad.js", ROOT / "Oscar Cafe/index.html"]
     version_inputs += [ROOT / "Oscar Cafe" / name for name in PAGES["Oscar Cafe"].split()]
+    version_inputs += [ROOT / game / name for game in ("Control Room", "Live on Air") for name in PAGES[game].split()]
+    version_inputs += [source / "flagship-controller.js", source / "flagship-controller.css", ROOT / "index.html"]
     digest = hashlib.sha256(relay.encode())
     for path in version_inputs:
         digest.update(path.read_bytes())
@@ -58,6 +62,9 @@ def build(output, relay):
             html = html.replace('src="/profiles.js"', f'src="{parent}{profiles}"')
             for asset in ("game.js", "simulation.js", "style.css", "controller.css", "cat.svg"):
                 html = html.replace(f'"{asset}"', f'"{asset}?v={revision}"')
+        if folder in ("Control Room", "Live on Air"):
+            html = html.replace('src="./game.js"', f'src="./game.js?v={revision}"')
+            html = html.replace('href="./style.css"', f'href="./style.css?v={revision}"')
         (destination / "index.html").write_text(html)
         for asset in assets.split():
             if folder == "Oscar Cafe" and asset == "game.js":
@@ -80,6 +87,8 @@ def build(output, relay):
     for game in COVERS:
         file = f"{game}.webp"
         copyfile(ROOT / "covers" / file, covers / file)
+    for file in ("control.svg", "air.svg"):
+        copyfile(ROOT / "covers" / file, covers / file)
 
     copyfile(source / "profiles.js", output / "profiles.js")
     copyfile(source / "direct-link.js", output / "direct-link.js")
@@ -97,8 +106,11 @@ def build(output, relay):
         copyfile(source / "profiles.js", phone / "profiles.js")
         copyfile(source / "direct-link.js", phone / "direct-link.js")
         copyfile(source / "ringout-controller.js", phone / "ringout-controller.js")
+        copyfile(source / "flagship-controller.js", phone / "flagship-controller.js")
+        copyfile(source / "flagship-controller.css", phone / "flagship-controller.css")
         phone_script = (f"const couchPhoneRelay = {json.dumps(relay)};\n" + (source / "pad.js").read_text())
         (phone / "pad.js").write_text(phone_script.replace("./profiles.js", f"./{profiles}")
+                                 .replace("./flagship-controller.js", f"./flagship-controller.js?v={revision}")
                                  .replace("../Oscar%20Cafe/controller.js", f"../Oscar%20Cafe/controller.js?v={revision}"))
     (output / "joinstick-host.js").write_text(script)
     (output / ".nojekyll").touch()

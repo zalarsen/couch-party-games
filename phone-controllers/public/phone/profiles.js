@@ -5,11 +5,13 @@
     track: ['Blitz Track', '<path fill="currentColor" d="M5 28h20l4-17h7l3 14c1 5 6 6 6 11H5z"/><path d="M5 36h40M26 23h10m-13 5h15" stroke="#fff" stroke-width="2.5"/>'],
     bedrock: ['Bedrock Rivals', '<path fill="currentColor" d="M7 29a17 17 0 0 1 34 0l4 3v6H3v-6z"/><path d="M24 13v16" stroke="#fff" stroke-width="3"/><circle cx="24" cy="26" r="5" fill="#fff"/>'],
     cafe: ['Oscar’s Cat Cafe', '<path d="M7 20 6 7l13 8a19 19 0 0 1 10 0l13-8-1 13q9 20-17 21Q-2 40 7 20z" fill="currentColor"/><path d="M13 27q3-4 6 0m10 0q3-4 6 0m-14 5 3 3 3-3" fill="none" stroke="#622d47" stroke-width="2.5" stroke-linecap="round"/>'],
+    control: ['Control Room', '<rect x="6" y="10" width="36" height="28" rx="5" fill="currentColor"/><path d="M12 17h24M15 24l6 4 8-9M14 34h21" fill="none" stroke="#1e3142" stroke-width="3"/>'],
+    air: ['Live on Air', '<rect x="7" y="11" width="34" height="25" rx="4" fill="currentColor"/><circle cx="18" cy="23" r="6" fill="#1e3142"/><path d="M29 18h7m-7 5h7m-7 5h7M17 36v7m-7 0h18" stroke="#1e3142" stroke-width="3"/>'],
     ringout: ['Ringout', '<circle cx="24" cy="24" r="17" fill="#c0c8e6" stroke="currentColor" stroke-width="4"/><path d="M17 21h3m8 0h3m-12 8q5 4 10 0" stroke="#18232b" stroke-linecap="round" stroke-width="3" fill="none"/>'],
   };
   const icons = {
     ...Object.fromEntries(Object.entries(games).map(([id, [title, art]]) =>
-      [id, [({blitz:'Helmet', hoops:'Jersey', track:'Running shoe', bedrock:'Mining helmet', ringout:'Fighter', cafe:'Cat'})[id], art]])),
+      [id, [({blitz:'Helmet', hoops:'Jersey', track:'Running shoe', bedrock:'Mining helmet', ringout:'Fighter', cafe:'Cat', control:'Control room', air:'Broadcast monitor'})[id], art]])),
     football: ['Football', '<ellipse cx="24" cy="24" rx="20" ry="12" transform="rotate(-35 24 24)" fill="currentColor"/><path d="M16 30l16-12m-12 3l5 7m0-11l5 7" stroke="#19212d" stroke-width="2.5"/>'],
     soccer: ['Soccer ball', '<circle cx="24" cy="24" r="19" fill="currentColor"/><path fill="#19212d" d="M24 15l9 7-4 10H19l-4-10zM8 13l8-6 2 7-7 6zm24-6l8 6-3 7-7-6zM5 30l9 1 5 10-9-4zm29 1l9-1-5 7-9 4z"/><path d="M18 14l6 1 6-1M11 20l4 2m22-2l-4 2M19 32l-1 7m11-7l1 7" stroke="#19212d" stroke-width="2"/>'],
     basketball: ['Basketball', '<circle cx="24" cy="24" r="19" fill="currentColor"/><g stroke="#19212d" stroke-width="2.5" fill="none"><path d="M5 24h38M24 5v38M12 9q22 15 0 30M36 9Q14 24 36 39"/></g>'],
@@ -21,6 +23,7 @@
   const accents = {
     blitz: 'Helmet color', hoops: 'Jersey stripe', track: 'Running shoes',
     bedrock: 'Mining helmet', ringout: 'Player outline', cafe: 'Cat coat',
+    control: 'Department highlight', air: 'Broadcast accent',
   };
   const colors = {
     teal: ['Teal', '#65e7cb'], blue: ['Blue', '#7abaff'], violet: ['Violet', '#be99ff'],
