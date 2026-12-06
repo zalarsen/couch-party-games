@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Control Room · Couch Party Games</title>
+<link rel="stylesheet" href="./style.css">
+<script src="/joinstick-host.js" data-game="control" defer></script>
+<script src="./game.js" defer></script>
+</head>
+<body>
+<div class="shell">
+<header class="mast">
+ <div class="brand"><span class="brand-symbol" aria-hidden="true">✳</span><div><small>COUCH PARTY ORIGINALS / CO-OP TYCOON</small><h1>CONTROL <em>ROOM</em></h1></div></div>
+ <div class="shift-heading"><span id="phase-pill" class="phase-pill">PRE-SHIFT BRIEFING</span><span id="clock">09:00</span><button id="fullscreen" title="Toggle fullscreen">FULL SCREEN ⛶</button></div>
+</header>
+<section class="top-hud" aria-label="Facility performance">
+ <div class="metric"><span>OPERATING BALANCE</span><strong id="money">$1,200</strong><small id="income">+$0 / sec</small></div>
+ <div class="metric"><span>GUEST HAPPINESS</span><strong id="joy">85%</strong><div class="meter"><i id="joy-bar"></i></div></div>
+ <div class="metric"><span>POWER RESERVE</span><strong id="power">90%</strong><div class="meter cyan"><i id="power-bar"></i></div></div>
+ <div class="metric"><span>WAITING GUESTS</span><strong id="queue">24</strong><small id="capacity">Capacity: 45</small></div>
+ <div class="metric"><span>PARK REPUTATION</span><strong id="reputation">A</strong><small id="incidents-count">0 incidents resolved</small></div>
+</section>
+<main class="workplace">
+ <section class="facility" aria-label="Live miniature theme park">
+  <div class="world-header"><div><span class="eyebrow">LIVE FACILITY FEED / CAMERA 01</span><strong>MIDNIGHT PIER</strong><small>One pier. One team. Questionable electrical wiring.</small></div><div class="camera-dot">LIVE <span></span></div></div>
+  <svg id="pier" viewBox="0 0 1160 585" role="img" aria-label="Animated illustrated amusement pier with Ferris wheel, coaster, rides, queues, shops and workers">
+   <defs>
+    <linearGradient id="night" x2="0" y2="1"><stop stop-color="#081c31"/><stop offset=".62" stop-color="#21455b"/><stop offset="1" stop-color="#ba745e"/></linearGradient>
+    <linearGradient id="water" x2="0" y2="1"><stop stop-color="#23536b"/><stop offset="1" stop-color="#0c263d"/></linearGradient>
+    <linearGradient id="planks" x2="0" y2="1"><stop stop-color="#c59b71"/><stop offset="1" stop-color="#8a5e4b"/></linearGradient>
+    <linearGradient id="tent" x2="0" y2="1"><stop stop-color="#ffdaac"/><stop offset="1" stop-color="#e77976"/></linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="3"/></filter>
+    <pattern id="wave" width="90" height="25" patternUnits="userSpaceOnUse"><path d="M0 12q20-8 44 0t46 0" stroke="#83bdc6" stroke-opacity=".22" stroke-width="2" fill="none"/></pattern>
+    <g id="person"><ellipse cx="0" cy="0" rx="7" ry="3" fill="#0b2234" opacity=".25"/><path d="M-3-10v9m6-9v9" stroke="#254057" stroke-width="3"/><rect x="-5" y="-24" width="10" height="14" rx="4" fill="currentColor"/><circle cx="0" cy="-29" r="6" fill="#eab998"/></g>
+    <g id="lamp"><rect x="-3" y="-92" width="6" height="92" rx="3" fill="#20354b"/><path d="M-8-91h16l-4-15H-4z" fill="#ffe7aa"/><circle cy="-94" r="17" fill="#ffe9aa" opacity=".14" filter="url(#glow)"/></g>
+    <g id="cabin"><rect x="-14" y="-10" width="28" height="23" rx="7" fill="#ffcca2" stroke="#f9e9d0" stroke-width="3"/><rect x="-7" y="-5" width="14" height="11" rx="3" fill="#50859a"/></g>
+   </defs>
+   <rect width="1160" height="585" fill="url(#night)"/>
+   <g class="stars" fill="#ffdfaf" opacity=".75"><circle cx="120" cy="60" r="1.7"/><circle cx="225" cy="110" r="1.5"/><circle cx="505" cy="52" r="1.6"/><circle cx="645" cy="87" r="1.7"/><circle cx="810" cy="48" r="1.5"/><circle cx="1045" cy="110" r="1.3"/><circle cx="1117" cy="59" r="2"/></g>
+   <circle cx="950" cy="95" r="50" fill="#ffdda9" opacity=".17" filter="url(#glow)"/><circle cx="950" cy="95" r="33" fill="#ffe3aa"/>
+   <path d="M0 308Q112 256 205 307t190 1 185-28 201 15 185-19 194 1v308H0z" fill="#1b4150" opacity=".7"/>
+   <rect y="412" width="1160" height="173" fill="url(#water)"/><rect y="412" width="1160" height="173" fill="url(#wave)"/>
+   <g id="pierstructure"><path d="M32 419h1103v57H32z" fill="url(#planks)" stroke="#ebbd84" stroke-width="6"/><path d="M70 476v109m135-109v109m135-109v109m135-109v109m135-109v109m135-109v109m135-109v109m135-109v109" stroke="#734f47" stroke-width="25"/><path d="M46 439h1082m-1082 17h1082" stroke="#f1c592" stroke-opacity=".4" stroke-width="3"/></g>
+   <g class="coaster" stroke-linejoin="round" fill="none">
+    <path d="M555 366q67-193 125-4 68-133 142-38t99-30" stroke="#ffd293" stroke-width="11"/>
+    <path d="M555 366q67-193 125-4 68-133 142-38t99-30" stroke="#b65268" stroke-width="5"/>
+    <path d="M576 371v46m31-123v124m34-86v88m46-46v46m40-92v94m46-114v114m46-77v76m58-107v106" stroke="#7b7991" stroke-width="9"/>
+   </g>
+   <g transform="translate(418 251)">
+    <path d="M-85 172L0 0 85 172" stroke="#d7a9a5" stroke-width="15" fill="none"/><path d="M-107 172h214" stroke="#f6c59d" stroke-width="13"/>
+    <g class="wheel">
+     <circle r="150" stroke="#ffd5ae" stroke-width="13" fill="none"/><circle r="137" stroke="#6bd0d5" stroke-opacity=".65" stroke-width="4" fill="none"/>
+     <g stroke="#e7c6ad" stroke-width="5"><path d="M-150 0h300M0-150v300M-106-106l212 212M-106 106l212-212"/></g>
+     <circle r="28" fill="#faf1d8" stroke="#a64e6c" stroke-width="9"/>
+     <g class="cabins"><use href="#cabin" x="0" y="-150"/><use href="#cabin" x="106" y="-106"/><use href="#cabin" x="150" y="0"/><use href="#cabin" x="106" y="106"/><use href="#cabin" x="0" y="150"/><use href="#cabin" x="-106" y="106"/><use href="#cabin" x="-150" y="0"/><use href="#cabin" x="-106" y="-106"/></g>
+    </g>
+   </g>
+   <g id="lighthouse"><rect x="1015" y="222" width="69" height="199" fill="#f6ddc2"/><path d="M1015 271h69v24h-69zm0 70h69v24h-69z" fill="#bd5972"/><path d="M1001 219h100l-17-21h-66z" fill="#253c55"/><rect x="1027" y="188" width="45" height="31" fill="#fbe7a2"/><path d="M1049 188V145" stroke="#253c55" stroke-width="6"/><path d="M1072 191 1150 164 1150 237 1072 212z" fill="#ffdf9b" opacity=".12"/><rect x="1041" y="380" width="19" height="42" rx="9" fill="#30435d"/></g>
+   <g id="rides">
+    <path d="M64 376h235v43H64z" fill="#f9d5a5"/><path d="M86 309h188l30 65H56z" fill="url(#tent)" stroke="#f5c4a9" stroke-width="5"/>
+    <path d="M97 311v63m35-63v63m35-63v63m35-63v63m35-63v63" stroke="#fff3d5" stroke-width="11" stroke-opacity=".7"/>
+    <rect x="89" y="378" width="182" height="35" rx="8" fill="#68475b"/><text x="180" y="402" font-size="19" font-weight="900" text-anchor="middle" fill="#ffe6a8" letter-spacing="3">CURIOSITIES</text>
+    <path d="M650 367l62-78 62 78z" fill="#d77b7e" stroke="#fad3aa" stroke-width="7"/><rect x="674" y="365" width="77" height="56" fill="#e7b586"/><rect x="700" y="376" width="28" height="45" rx="8" fill="#273e5c"/>
+    <path d="M881 375q40-65 86 0" stroke="#ffdbb5" stroke-width="11" fill="none"/><rect x="864" y="376" width="118" height="43" rx="4" fill="#b95a68"/><path d="M864 376h118l-16-38h-86z" fill="#edc399"/>
+    <text x="922" y="405" font-size="19" font-weight="800" text-anchor="middle" fill="#fff2d4">SPLASH!</text>
+   </g>
+   <g class="pier-lamps"><use href="#lamp" x="65" y="422"/><use href="#lamp" x="328" y="422"/><use href="#lamp" x="560" y="422"/><use href="#lamp" x="816" y="422"/><use href="#lamp" x="996" y="422"/></g>
+   <g id="crowd" class="crowd">
+    <use href="#person" x="86" y="457" style="color:#df7675"/><use href="#person" x="127" y="448" style="color:#f1cf83"/><use href="#person" x="178" y="467" style="color:#8ccfba"/>
+    <use href="#person" x="275" y="462" style="color:#b9a3d6"/><use href="#person" x="348" y="466" style="color:#8ac9d4"/><use href="#person" x="491" y="456" style="color:#e6a0ae"/>
+    <use href="#person" x="583" y="466" style="color:#edba7d"/><use href="#person" x="621" y="456" style="color:#a0d0d0"/><use href="#person" x="792" y="466" style="color:#ffd59a"/><use href="#person" x="846" y="452" style="color:#e1a3b8"/><use href="#person" x="1003" y="461" style="color:#86baad"/><use href="#person" x="1092" y="460" style="color:#d9af95"/>
+   </g>
+   <g class="train"><rect x="584" y="299" width="48" height="22" rx="7" fill="#e8b685" stroke="#fff1d7" stroke-width="3"/><circle cx="594" cy="323" r="5" fill="#26364f"/><circle cx="622" cy="323" r="5" fill="#26364f"/></g>
+   <g class="light-points" fill="#ffe6a2"><circle cx="307" cy="324" r="4"/><circle cx="560" cy="314" r="4"/><circle cx="1019" cy="221" r="4"/></g>
+  </svg>
+  <div class="zone-label wheel-label"><span class="zone-status" id="zone-0"></span> STARLIGHT WHEEL</div>
+  <div class="zone-label coaster-label"><span class="zone-status" id="zone-1"></span> SKYLINE COASTER</div>
+  <div class="zone-label splash-label"><span class="zone-status" id="zone-2"></span> SPLASH POINT</div>
+  <div class="overlay" id="start-overlay"><div class="overlay-panel"><span class="eyebrow">YOUR SHIFT STARTS HERE</span><h2>Good evening, managers.</h2><p>Keep the pier alive for nine minutes. Each phone runs a different department; emergencies need multiple departments in sequence.</p><p id="players-ready">0 phones connected · Start a room in the lobby first.</p><button id="start" class="main-button">OPEN THE GATES</button><small>Host can start a practice run without phones.</small></div></div>
+  <div class="overlay" id="end-overlay" hidden><div class="overlay-panel"><span class="eyebrow">END OF SHIFT · FINAL REPORT</span><h2 id="ending">Park closed.</h2><p id="summary"></p><button id="again" class="main-button">RUN ANOTHER SHIFT</button></div></div>
+  <div class="ticker"><b>PIER DISPATCH</b><span id="ticker">All systems nominal. Somehow.</span></div>
+ </section>
+ <aside class="sidebar">
+  <div class="aside-heading"><span>01 / INCIDENT DESK</span><b id="alert-count">ALL CLEAR</b></div>
+  <div class="issues" id="issues"><div class="empty"><strong>No active emergencies</strong><p>Enjoy the silence. It won't last.</p></div></div>
+  <div class="aside-heading"><span>02 / TEAM &amp; DEPARTMENTS</span><b id="staff">4 STAFF ON DUTY</b></div>
+  <div id="roster" class="roster"><div class="empty"><p>Connect phones from the Couch Party lobby to assign departments.</p></div></div>
+  <div class="aside-heading"><span>03 / RECENT OPERATIONS</span><b id="level">LEVEL 01</b></div>
+  <ul id="log" class="log"><li>The pier has been handed to an inexplicably inexperienced management team.</li></ul>
+ </aside>
+</main>
+<footer><span>CONTROL ROOM · MIDNIGHT PIER</span><span>Work together. Delegate the disasters. Get home before sunrise.</span><a href="/">EXIT TO GAMES</a></footer>
+</div>
+</body>
+</html>

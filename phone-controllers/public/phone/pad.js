@@ -25,6 +25,8 @@ const games = {
     ], hint: 'Tap Join to claim a player. Tap a picker to choose equipment.',
   },
   cafe: {title: 'Oscar’s Cat Cafe', move: 'Walk', actions: [], hint: 'Waiting for the shared screen to open the café.'},
+  control: {title: 'Control Room', actions: [], hint: 'Your department controls will appear here.'},
+  air: {title: 'Live on Air', actions: [], hint: 'Your production desk will appear here.'},
   ringout: {
     title: 'Ringout', move: 'Move', aim: true, actions: [
       [2, 'Push'], [0, 'Join'], [1, 'Dodge'], [3, 'Emote'], [5, 'Trick'], [9, 'Ready'],
@@ -89,6 +91,7 @@ let relayInterval = 1000 / 60;
 let lastAim = [0, 0];
 let blitzBook, blitzMenu, blitzChoices, blitzPreview;
 let cafeController;
+let flagshipController;
 let bedrockState, bedrockPicker, bedrockController, heartbeatTimer;
 const heartbeats = {
   blitz: {interval: 400, message: {blitzActive: true}},
@@ -844,7 +847,7 @@ async function connect() {
       if(status!=='connected') bedrockController?.reset();
       if(status!=='connected') ringoutController?.reset();
       if (status !== 'connected') cafeController?.update(null);
-      if (status === 'connected' && gameKey !== 'cafe') openDirectLink();
+      if (status === 'connected' && !['cafe','control','air'].includes(gameKey)) openDirectLink();
     });
     pad.on('message', data => {
       if(gameKey==='ringout' && !document.hidden && Number.isFinite(data?.ringoutFeedback)) navigator.vibrate?.(Math.max(0,Math.min(80,data.ringoutFeedback)));
@@ -874,13 +877,14 @@ async function connect() {
       updateLobbySelection();
     });
     const update = {blitz: updateBlitz, bedrock: updateBedrock, hoops: updateHoops,
-      track: updateTrack, ringout: updateRingout, cafe: cafeController?.update}[gameKey];
+      track: updateTrack, ringout: updateRingout, cafe: cafeController?.update,
+       control: flagshipController?.update, air: flagshipController?.update}[gameKey];
     if (update) pad.on('message', data => {
       if (data && Object.hasOwn(data, gameKey)) update(data[gameKey]);
     });
     if (gameKey === 'hoops') updateHoops();
     roomStatus('connected');
-    if (gameKey === 'cafe') return;
+    if (['cafe','control','air'].includes(gameKey)) return;
     openDirectLink();
     const probe = () => {
       send({inputPing: performance.now()});
@@ -1036,6 +1040,14 @@ if (validCode && (lobby || game)) {
       connect();
     }).catch(error => {
       $('status').textContent = 'Controller update unavailable. Refresh to retry.';
+      console.error(error);
+    });
+  } else if (gameKey === 'control' || gameKey === 'air') {
+    import('./flagship-controller.js').then(({installFlagshipPhone}) => {
+      flagshipController = installFlagshipPhone({gameKey,send});
+      connect();
+    }).catch(error => {
+      $('status').textContent = 'Role controller unavailable. Refresh to retry.';
       console.error(error);
     });
   } else if(gameKey==='bedrock') {

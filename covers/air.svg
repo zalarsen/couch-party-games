@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 450">
+<defs><linearGradient id="n" x2="1" y2="1"><stop stop-color="#192a49"/><stop offset=".65" stop-color="#355371"/><stop offset="1" stop-color="#14243e"/></linearGradient><pattern id="lines" width="55" height="55" patternUnits="userSpaceOnUse"><path d="M55 0H0V55" stroke="#ffffff10" fill="none"/></pattern></defs>
+<rect width="960" height="450" fill="url(#n)"/><rect width="960" height="450" fill="url(#lines)"/>
+<path d="M0 0h345l-56 450H0z" fill="#bb4b67" opacity=".63"/><path d="M50 0h170l-70 450H0z" fill="#ec9290" opacity=".4"/>
+<g transform="translate(70 46)"><rect width="375" height="258" rx="3" fill="#e8e2d9"/><rect x="10" y="10" width="355" height="238" fill="#8faabb"/>
+<rect x="20" y="158" width="335" height="90" fill="#829aa3"/><path d="M20 175h335" stroke="#e6e5d9" stroke-width="4"/>
+<path d="M80 178V82h72v96m50 0V53h76v125m40 0v-71h28v71" fill="#c8d3cb" stroke="#5e788d" stroke-width="6"/>
+<path d="M150 180l48-120 48 120" fill="#f3c89b"/><circle cx="200" cy="105" r="34" fill="#eab985"/><path d="M148 180h101l-20-52h-61z" fill="#304761"/>
+<path d="M167 104h17m34 0h17" stroke="#2b3849" stroke-width="5" stroke-linecap="round"/><path d="M194 120l8 10 8-10" fill="#ae7869"/>
+<rect x="0" y="201" width="375" height="57" fill="#d25263"/><text x="17" y="228" font-size="18" font-family="sans-serif" font-weight="900" fill="#fff6ec">BREAKING NEWS</text><text x="17" y="247" font-size="11" font-family="sans-serif" fill="#ffe8dc" letter-spacing="2">THE WORLD IS SOMEWHAT CONCERNING</text></g>
+<rect x="498" y="65" width="416" height="233" rx="11" fill="#0b1b32bb" stroke="#d4a5ad" stroke-width="2"/><rect x="516" y="83" width="381" height="17" fill="#ca6d7b"/><circle cx="526" cy="91" r="4" fill="#fff"/><circle cx="538" cy="91" r="4" fill="#fff"/><circle cx="550" cy="91" r="4" fill="#fff"/>
+<text x="525" y="151" font-family="serif" font-size="52" font-weight="900" fill="#fff0dd">LIVE</text><text x="525" y="200" font-family="serif" font-size="51" font-weight="900" fill="#f5afb0">ON AIR</text><text x="529" y="234" font-size="13" font-family="sans-serif" letter-spacing="3" fill="#c7d4df">MAKE THE NEWS. KEEP A STRAIGHT FACE.</text><path d="M524 257h345" stroke="#ef9d9c" stroke-width="3"/>
+<rect y="339" width="960" height="65" fill="#f4e9d9"/><rect y="339" width="128" height="65" fill="#bd435e"/><text x="22" y="379" font-size="22" font-family="sans-serif" fill="#fff" font-weight="900">PNN LIVE</text><text x="145" y="380" font-size="22" font-family="sans-serif" fill="#253950" font-weight="900" letter-spacing="1">LOCAL GOVERNMENT DECLARES MONDAY ILLEGAL</text>
+<rect y="404" width="960" height="46" fill="#14283e"/><text x="24" y="432" font-family="sans-serif" font-size="13" letter-spacing="3" fill="#f8bea5">THE PLAUSIBLE NEWS NETWORK</text></svg>
