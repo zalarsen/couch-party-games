@@ -419,3 +419,11 @@ meter::-moz-meter-bar {background:#318273}
 @media(max-height:439px) {
   .cafe[data-phase=active] .floor {max-height:none}
 }
+
+.notice-actions a.cafe-button {display:inline-flex;align-items:center;text-decoration:none}
+.shared-recipe {display:flex;flex-wrap:wrap;gap:.2rem;list-style:none;margin:.18rem 0 0;padding:0}
+.shared-recipe li {border:1px solid #d9b69e;border-radius:.3rem;padding:.12rem .27rem;background:#fff8e7;font-size:.76rem}
+.shared-recipe li.next {background:#e1edcf;border-color:#79a06f;color:#245741;font-weight:800}
+.shared-recipe li.done {color:#705965}
+.shared-stencil {display:grid;grid-template-columns:repeat(3,1.1rem);grid-auto-rows:1.1rem;gap:.13rem;margin:.18rem 0 0}
+.shared-stencil span {display:grid;place-items:center;border:1px solid #b58494;border-radius:.22rem;background:#fff4d7;color:#683755;font-size:.62rem}

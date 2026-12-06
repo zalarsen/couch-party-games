@@ -195,6 +195,8 @@ function teamRequest(player) {
   return {order, work, seconds: cafe.chargeRemaining(order)};
 }
 
+const sharedReferences = new Set(['recipe', 'decorate']);
+
 function describe(ids = seats) {
   const {phase, hands, orders, cats, crew, day, upgrades: owned, cash, training, dishes} = cafe.state;
   const oven = orders.find(order => order.status === 'oven');
@@ -211,6 +213,7 @@ function describe(ids = seats) {
     if (id === null) return [];
     const order = hands[player];
     const work = order && workFor(order);
+    const sharedReference = mode === 'phones' && sharedReferences.has(work?.kind);
     const request = requests[player];
     const assist = requests[1 - player];
     const trail = work?.kind === 'trail' ? trailMaps[order.id % trailMaps.length] : undefined;
@@ -237,7 +240,8 @@ function describe(ids = seats) {
         prep: work.station, stageLabel: work.label,
         stage: order.stage ?? 0, stages: menu[order.recipe].stages?.length ?? 1,
         ingredients: work.ingredients, status: order.status,
-        pattern: work.kind === 'signal' ? undefined : order.pattern,
+        sharedReference,
+        pattern: work.kind === 'signal' ? undefined : sharedReference ? Array(order.pattern.length).fill(null) : order.pattern,
         step: order.step, errors: order.errors, steps: order.pattern.length,
         attempt: order.attempt, lastMiss: order.lastMiss,
         partner: work.partner, seconds: request?.seconds,
@@ -320,14 +324,22 @@ function paintNotice() {
   $('notice').classList.toggle('opening', phase === 'lobby');
   if (phase === 'lobby') {
     text.append(element('strong', relay ? paired + ' of 2 phones connected' : 'Your table is ready'),
-      element('p', relay ? 'Both players share the same café. Pick any station on your controller.'
+      element('p', relay ? paired === 2 ? 'Walk and act on your phones. Watch the café floor and recipe cues here.'
+        : 'Connect both phones before starting a phone-controlled shift.'
         : gamepads.length ? gamepads.length + ' gamepad' + (gamepads.length === 1 ? '' : 's') + ' detected. Use the stick to move.'
           : 'Pair phones from All games, or use gamepads and shared-screen controls here.'));
     const title = day >= shifts.length ? 'Resume open café' : resume ? 'Resume campaign' : day ? 'Continue campaign' : 'Start campaign';
     const ready = localMode() === 'phones';
-    row.append(actionButton(ready ? title : title + ' on this screen', () => start(localMode()), true),
-      actionButton(relay && !ready ? 'Learn on this screen' : 'Learn the café', () => start(localMode(), true)));
-    if (ready) row.append(actionButton('Use shared-screen controls', () => start('practice')));
+    if (relay) {
+      const phones = actionButton(title + ' with phones', () => start('phones'), true);
+      phones.disabled = !ready;
+      row.append(phones, actionButton(title + ' without phones', () => start('practice')));
+    } else {
+      const pair = element('a', 'Pair phones', 'cafe-button primary');
+      pair.href = new URL('#phone-room', shell.querySelector('.top>a').href);
+      row.append(pair, actionButton(title + ' on this screen', () => start('practice')));
+    }
+    row.append(actionButton(relay && !ready ? 'Learn on this screen' : 'Learn the café', () => start(localMode(), true)));
   } else if (isPaused()) {
     text.append(element('strong', waiting ? 'Waiting for a player' : 'Shift paused'),
       element('p', waiting ? 'Reconnect a phone to continue, or switch both controls to this screen.'
@@ -337,7 +349,13 @@ function paintNotice() {
       waiting = false;
       setPause(false);
     }));
-    else row.append(actionButton('Resume shift', () => setPause(false), true));
+    else {
+      row.append(actionButton('Resume shift', () => setPause(false), true));
+      if (mode === 'practice' && paired === 2) row.append(actionButton('Use phone controllers', () => {
+        mode = 'phones';
+        setPause(false);
+      }));
+    }
   } else if (phase === 'active' && training) {
     const cue = !stats.served ? 'Claim an espresso, make it at the bar, then serve it.'
       : 'Feed and play with a foster until it’s ready to adopt.';
@@ -511,7 +529,8 @@ function paintReport() {
   const report = $('report');
   report.hidden = !['shop', 'final', 'trained'].includes(phase) || isPaused();
   if (report.hidden) return;
-  const key = JSON.stringify([phase, day, cash, training, stats, adopted, history, owned]);
+  const phonesReady = mode === 'practice' && localMode() === 'phones';
+  const key = JSON.stringify([phase, day, cash, training, stats, adopted, history, owned, phonesReady]);
   if (key === reportKey) return;
   reportKey = key;
   const title = element('h2', phase === 'trained' ? 'You’re ready to open!' : phase === 'shop' ? 'Shift complete'
@@ -566,6 +585,10 @@ function paintReport() {
     if (installed) body.append(element('p', 'Installed · ' + installed, 'report-menu'));
     body.append(element('p', (stats.bonus ? '$' + stats.bonus + ' shift bonus. ' : '') +
       'Buy upgrades or open the next shift from either controller.'));
+    if (phonesReady) body.append(actionButton('Use phone controllers', () => {
+      mode = 'phones';
+      render();
+    }, true));
   } else {
     const stars = history.filter(item => item.day < shifts.length).reduce((total, item) => total + item.stars, 0);
     summary.append(tile(String(served), 'Orders served'), tile(adopted.length + ' / ' + goal, 'Forever homes'),
@@ -827,7 +850,10 @@ function paintDispatch() {
       : 'Free to grab a ticket or help';
     const location = stations[worker.station]?.name ?? (worker.destination
       ? 'Walking to ' + stations[worker.destination].name : 'On the floor');
-    return [label(player), location, job];
+    const reference = mode === 'phones' && !isPaused() && held?.status === 'prep' &&
+      worker.station === work.station && sharedReferences.has(work.kind)
+      ? {kind: work.kind, pattern: held.pattern, step: held.step, ingredients: work.ingredients} : null;
+    return [label(player), location, job, reference];
   });
   const ovenTime = oven ? Math.ceil(oven.bakeAt - cafe.state.time) : null;
   const urgent = orders.filter(order => order.expires - cafe.state.time <= 8).length;
@@ -841,9 +867,28 @@ function paintDispatch() {
   const key = JSON.stringify([rows, team, ovenTime, urgent, dishes, day, tableLimit(day, owned), orders.length, readyCats, adoptionFee]);
   if (key === dispatchKey) return;
   dispatchKey = key;
-  const strip = rows.map(([name, location, job], i) => {
+  const strip = rows.map(([name, location, job, reference], i) => {
     const card = element('article', '', 'dispatch-player');
     card.append(element('strong', (i + 1) + ' · ' + name), element('span', location), element('small', job));
+    if (reference?.kind === 'recipe') {
+      const sequence = element('ol', '', 'shared-recipe');
+      sequence.setAttribute('aria-label', 'Recipe ingredients in order');
+      for (const [index, choice] of reference.pattern.entries()) {
+        const item = element('li', (index + 1) + ' · ' + reference.ingredients[choice],
+          index === reference.step ? 'next' : index < reference.step ? 'done' : '');
+        if (index === reference.step) item.setAttribute('aria-current', 'step');
+        sequence.append(item);
+      }
+      card.append(sequence);
+    } else if (reference?.kind === 'decorate') {
+      const stencil = element('div', '', 'shared-stencil');
+      const positions = ['top left', 'top middle', 'top right', 'middle left', 'center', 'middle right',
+        'bottom left', 'bottom middle', 'bottom right'];
+      stencil.setAttribute('role', 'img');
+      stencil.setAttribute('aria-label', 'Stencil dots at ' + reference.pattern.map(index => positions[index]).join(', '));
+      for (let i = 0; i < 9; i++) stencil.append(element('span', reference.pattern.includes(i) ? '●' : ''));
+      card.append(stencil);
+    }
     return card;
   });
   if (oven || day >= 2 || urgent || readyCats || team.length) {
@@ -904,16 +949,14 @@ function step() {
   lastTime = now;
   // The relay still publishes the spectator state while both controls share the screen.
   const pads = relay?.sample() ?? [];
-  if (mode !== 'practice') {
-    connected = new Set(pads.map(pad => pad.index));
-    for (const id of connected) {
-      if (seats.includes(id)) continue;
-      const vacant = seats.findIndex(seat => seat === null || !connected.has(seat));
-      if (vacant >= 0) seats[vacant] = id;
-    }
-    waiting = mode === 'phones' && ['active', 'shop'].includes(cafe.state.phase) &&
-      seats.some(id => !connected.has(id));
+  connected = new Set(pads.map(pad => pad.index));
+  for (const id of connected) {
+    if (seats.includes(id)) continue;
+    const vacant = seats.findIndex(seat => seat === null || !connected.has(seat));
+    if (vacant >= 0) seats[vacant] = id;
   }
+  waiting = mode === 'phones' && ['active', 'shop'].includes(cafe.state.phase) &&
+    seats.some(id => !connected.has(id));
   gamepads = sampleGamepads();
   const before = cafe.state.phase;
   const axes = mode === 'practice' ? assignGamepads().map(readGamepad)

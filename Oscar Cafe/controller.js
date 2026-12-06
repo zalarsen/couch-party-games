@@ -520,16 +520,20 @@ export function createCafeController(root, send) {
         const key = [id, stage, attempt].join('/');
         if (stencilDraft?.key !== key) stencilDraft = {key, cells: new Set()};
         const cells = stencilDraft.cells;
-        const patternSet = new Set(pattern);
-        area.append(make('p', 'Copy the stencil onto the pastry. Tap a pastry cell to add or remove a dot.'));
+        area.append(make('p', held.sharedReference
+          ? 'Copy your stencil from the shared screen onto the pastry below.'
+          : 'Copy the stencil onto the pastry. Tap a pastry cell to add or remove a dot.'));
         const worktop = make('div', '', 'decorating-worktop');
         const targetBoard = make('div', '', 'decorating-board');
         const targetGrid = make('div', '', 'decorating-grid stencil-grid');
         targetGrid.setAttribute('role', 'img');
         const positions = ['top left', 'top middle', 'top right', 'middle left', 'center', 'middle right',
           'bottom left', 'bottom middle', 'bottom right'];
-        targetGrid.setAttribute('aria-label', 'Stencil dots at ' + pattern.map(index => positions[index]).join(', '));
-        for (let i = 0; i < 9; i++) targetGrid.append(make('span', '', patternSet.has(i) ? 'dotted' : ''));
+        if (!held.sharedReference) {
+          const patternSet = new Set(pattern);
+          targetGrid.setAttribute('aria-label', 'Stencil dots at ' + pattern.map(index => positions[index]).join(', '));
+          for (let i = 0; i < 9; i++) targetGrid.append(make('span', '', patternSet.has(i) ? 'dotted' : ''));
+        }
         targetBoard.append(make('strong', 'Stencil'), targetGrid);
         const pastryBoard = make('div', '', 'decorating-board');
         const pastry = make('div', '', 'decorating-grid pastry-grid');
@@ -566,7 +570,8 @@ export function createCafeController(root, send) {
         };
         paintDots();
         pastryBoard.append(make('strong', 'Your pastry'), pastry);
-        worktop.append(targetBoard, pastryBoard);
+        if (!held.sharedReference) worktop.append(targetBoard);
+        worktop.append(pastryBoard);
         area.append(worktop, count, confirm);
         if (held.lastMiss) area.append(make('p', 'The dots did not match the stencil. Try again.'));
       } else if (kind === 'pour' || kind === 'fizz' || kind === 'brew') {
@@ -636,7 +641,10 @@ export function createCafeController(root, send) {
         progress.className = 'recipe-progress';
         progress.setAttribute('aria-live', 'polite');
         area.append(progress);
-        if (kind === 'recipe') show();
+        if (kind === 'recipe') {
+          if (held.sharedReference) recipeLine.textContent = 'Read your recipe on the shared screen. Tap the ingredients here.';
+          else show();
+        }
         else {
           recipeLine.textContent = revealed ? 'Tap the toppings in order.' : 'Memorize the toppings and tap them in order.';
           const peek = make('button', revealed ? 'Peek again' : 'Show toppings', 'cafe-button');
@@ -684,7 +692,7 @@ export function createCafeController(root, send) {
   }};
 }
 
-export function installCafePhone({send}) {
+export function installCafePhone({send, neutral}) {
   const root = make('section', '', 'cafe-pad');
   const css = document.createElement('link');
   css.rel = 'stylesheet';
@@ -696,9 +704,23 @@ export function installCafePhone({send}) {
   const ui = createCafeController(root, command => send({cafe: command}));
   ui.update(null);
   const movement = document.getElementById('movement');
-  movement.hidden = true;
+  const stick = movement.querySelector('[data-stick="move"]');
+  const label = document.getElementById('move-label');
+  const hint = document.getElementById('hint');
+  movement.hidden = false;
+  stick.inert = true;
+  stick.setAttribute('aria-disabled', 'true');
+  label.textContent = 'Walk · waiting for play';
+  let active = false;
   return {update(info) {
-    movement.hidden = info?.phase !== 'active';
+    const next = info?.phase === 'active';
+    if (active && !next) neutral();
+    active = next;
+    stick.inert = !active;
+    stick.setAttribute('aria-disabled', String(!active));
+    label.textContent = active ? 'Walk' : 'Walk · waiting for play';
+    hint.textContent = active ? 'Move with the joystick or choose a station. Watch your cat on the shared screen.'
+      : 'Keep this phone connected. The shared screen opens the shift.';
     ui.update(info);
   }};
 }

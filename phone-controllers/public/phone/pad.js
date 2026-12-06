@@ -24,7 +24,7 @@ const games = {
       [5, 'Pick minion'], [7, 'Pick upgrade'], [2, 'Summon'], [3, 'Upgrade'], [0, 'Join'], [1, 'Leave'],
     ], hint: 'Tap Join to claim a player. Tap a picker to choose equipment.',
   },
-  cafe: {title: 'Oscar’s Cat Cafe', move: 'Walk', actions: [], hint: 'Use the joystick or choose a station.'},
+  cafe: {title: 'Oscar’s Cat Cafe', move: 'Walk', actions: [], hint: 'Waiting for the shared screen to open the café.'},
   ringout: {
     title: 'Ringout', move: 'Move', aim: true, actions: [
       [2, 'Push'], [0, 'Join'], [1, 'Dodge'], [3, 'Emote'], [5, 'Trick'], [9, 'Ready'],
@@ -1032,7 +1032,7 @@ if (validCode && (lobby || game)) {
   });
   if (gameKey === 'cafe') {
     import('../Oscar%20Cafe/controller.js').then(({installCafePhone}) => {
-      cafeController = installCafePhone({send});
+      cafeController = installCafePhone({send, neutral});
       connect();
     }).catch(error => {
       $('status').textContent = 'Controller update unavailable. Refresh to retry.';
