@@ -34,7 +34,7 @@ export function installFlagshipPhone({gameKey,send}) {
     parent.append(b);return b;
   }
   function controlView(){
-    const stat=box('div','flag-strip');
+    const stat=box('div','flag-strip');stat.id='flag-stats';
     for(const [name,value] of [['Balance','$'+info.cash.toLocaleString()],['Power',info.power+'%'],['Guests',info.joy+'%']]){
       const c=box('div');c.append(box('span','',name),box('strong','',value));stat.append(c);
     }
@@ -136,8 +136,43 @@ export function installFlagshipPhone({gameKey,send}) {
     $('status').textContent=(control?'PIER DEPARTMENT':'PNN PRODUCTION')+' · '+(info.roles||[]).map(r=>r.name).join(' / ');
     $('hint').textContent=info.hint||'Look at the shared screen for the next cue.';
     if(timerNode)timerNode.textContent=Math.max(0,info.remaining)+'s REMAINING';
-    const nextKey=JSON.stringify({...info,remaining:null,issues:(info.issues||[]).map(x=>({...x,remaining:null}))});
-    if(key===nextKey)return;
+    const nextKey=JSON.stringify({
+      phase:info.phase,round:info.round,roles:info.roles,issues:(info.issues||[]).map(x=>({...x,remaining:null})),
+      staff:info.staff,level:info.level,upgrade:info.upgrade,loan:info.loan,
+      // Preserve pressed buttons during fast-changing financial simulation ticks.
+      afford:control?[info.cash>=35,info.cash>=45,info.cash>=65,info.cash>=75,
+        info.cash>=170,info.cash>=(info.upgrade?.cost||Infinity)]:null,
+      story:info.story,visual:info.visual,lower:info.lower,prompt:info.prompt,
+      canTwist:info.canTwist,canBreak:info.canBreak,canAd:info.canAd,canRescue:info.canRescue,
+      voted:info.voted,hint:info.hint
+    });
+    if(key===nextKey){
+      const stats=root.querySelectorAll('#flag-stats strong');
+      if(stats.length===3){
+        stats[0].textContent='
+    key=nextKey;root.replaceChildren();
+    const top=box('section','flag-top');
+    top.append(box('span','flag-overline',control?'MIDNIGHT PIER / DEPARTMENT DESK':'PNN / LIVE PRODUCTION CONSOLE'));
+    top.append(box('h2','',control?(info.phase==='running'?'Keep the pier running.':info.phase==='final'?'Your shift is complete.':'The pier opens soon.'):
+      (info.phase==='live'?'YOU ARE LIVE.':info.phase==='prep'?'BUILD THE BROADCAST':info.phase==='reveal'?'THE BIG REVEAL':info.phase==='final'?'THAT’S A WRAP.':'The studio is waiting.')));
+    const time=box('div','flag-time');time.append(box('span','',control?'SHIFT CLOCK':'BROADCAST '+info.round+' / 3'));
+    timerNode=box('strong','',Math.max(0,info.remaining)+'s REMAINING');time.append(timerNode);top.append(time);
+    top.append(box('p','',info.hint||'Watch the shared screen for updates.'));
+    root.append(top);
+    if(info.phase==='lobby'||info.phase==='final'){
+      root.append(box('div','flag-message',info.phase==='final'?'Return to the shared screen for the results and play-again button.':'The host starts the game from the shared screen. Keep your phone connected.'));
+      return;
+    }
+    if(control)controlView();else airView();
+  }
+  update(null);
+  return {update};
+}
++info.cash.toLocaleString();
+        stats[1].textContent=info.power+'%';stats[2].textContent=info.joy+'%';
+      }
+      return;
+    }
     key=nextKey;root.replaceChildren();
     const top=box('section','flag-top');
     top.append(box('span','flag-overline',control?'MIDNIGHT PIER / DEPARTMENT DESK':'PNN / LIVE PRODUCTION CONSOLE'));
