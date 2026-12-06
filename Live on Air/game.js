@@ -141,7 +141,7 @@
       const twist=item().twists[state.twists%3];state.twists++;state.ticker='BREAKING UPDATE: '+twist;
       state.breaking=5;log('BREAKING UPDATE: '+twist);actionAt.set('twist',now);success=true;tone('alert');
     }
-    if(live&&action==='cut'&&allowed('director')&&now-(actionAt.get('cut')||0)>2800){
+    if((prep||live)&&action==='cut'&&allowed('director')&&now-(actionAt.get('cut')||0)>2800){
       state.camera=state.camera==='close'?'wide':'close';state.cutCount++;log('DIRECTOR: camera cuts to '+state.camera+' shot.');actionAt.set('cut',now);success=true;
     }
     if(live&&action==='breaking'&&allowed('director')&&now-(actionAt.get('breaking')||0)>16000){
