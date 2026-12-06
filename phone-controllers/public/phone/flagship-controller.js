@@ -149,26 +149,7 @@ export function installFlagshipPhone({gameKey,send}) {
     if(key===nextKey){
       const stats=root.querySelectorAll('#flag-stats strong');
       if(stats.length===3){
-        stats[0].textContent='
-    key=nextKey;root.replaceChildren();
-    const top=box('section','flag-top');
-    top.append(box('span','flag-overline',control?'MIDNIGHT PIER / DEPARTMENT DESK':'PNN / LIVE PRODUCTION CONSOLE'));
-    top.append(box('h2','',control?(info.phase==='running'?'Keep the pier running.':info.phase==='final'?'Your shift is complete.':'The pier opens soon.'):
-      (info.phase==='live'?'YOU ARE LIVE.':info.phase==='prep'?'BUILD THE BROADCAST':info.phase==='reveal'?'THE BIG REVEAL':info.phase==='final'?'THAT’S A WRAP.':'The studio is waiting.')));
-    const time=box('div','flag-time');time.append(box('span','',control?'SHIFT CLOCK':'BROADCAST '+info.round+' / 3'));
-    timerNode=box('strong','',Math.max(0,info.remaining)+'s REMAINING');time.append(timerNode);top.append(time);
-    top.append(box('p','',info.hint||'Watch the shared screen for updates.'));
-    root.append(top);
-    if(info.phase==='lobby'||info.phase==='final'){
-      root.append(box('div','flag-message',info.phase==='final'?'Return to the shared screen for the results and play-again button.':'The host starts the game from the shared screen. Keep your phone connected.'));
-      return;
-    }
-    if(control)controlView();else airView();
-  }
-  update(null);
-  return {update};
-}
-+info.cash.toLocaleString();
+        stats[0].textContent=String.fromCharCode(36)+info.cash.toLocaleString();
         stats[1].textContent=info.power+'%';stats[2].textContent=info.joy+'%';
       }
       return;
