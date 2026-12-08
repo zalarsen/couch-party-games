@@ -122,6 +122,22 @@
     onCafeMessage(callback) { cafeMessage = callback; },
     onStudioMessage(callback) { studioMessage = callback; },
     onBedrockMessage(callback) { bedrockMessage = callback; },
+    // For a game's own join screen. Null when no phone room is open.
+    invite() {
+      if (!room?.code) return null;
+      return {code: room.code, inviteUrl: room.inviteUrl ?? null, qrImage: room.qrImage ?? null};
+    },
+    get room() { return this.invite(); },
+    get code() { return room?.code ?? null; },
+    get inviteUrl() { return room?.inviteUrl ?? null; },
+    get qrImage() { return room?.qrImage ?? null; },
+    // Buzz one player's phone: a duration in ms (up to 200) or a short pattern array.
+    haptic(index, pattern) {
+      const player = playerAt(index);
+      if (!player || !room.connected(player.slot)) return false;
+      room.send(player.slot, {couchHaptic: pattern});
+      return true;
+    },
     sample() {
       if (room.status !== 'connected') return [];
       let labels;
