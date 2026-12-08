@@ -112,7 +112,7 @@ window.couchGames = [
     "cover": "Oscar Cafe/cafe.svg",
     "coverAlt": "A striped cat café storefront with Oscar at the counter",
     "coverSize": [820, 400],
-    "files": ["game.js", "simulation.js", "controller.js", "checkpoint.js", "story.js", "audio.js", "fx.js", "cafe-sfx.m4a", "airport-lounge.m4a",
+    "files": ["game.js", "simulation.js", "controller.js", "checkpoint.js", "story.js", "audio.js", "fx.js", "floor.js", "cafe-sfx.m4a", "airport-lounge.m4a",
       "bossa-antigua.m4a", "ceramic-cup.m4a", "coffee-pour.m4a", "cat-purr.m4a", "style.css", "controller.css", "cafe.svg",
       "cat.svg", "cat-plum.svg", "cat-cream.svg", "staff.svg", "floor.svg", "menu-icons.svg"]
   }

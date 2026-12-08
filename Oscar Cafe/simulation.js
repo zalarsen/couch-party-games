@@ -260,6 +260,11 @@
   const chargeSeconds = (owned, kind) => (kind === 'signal' ? 26 : 9) + [0, 4, 8][rank(owned, 12)];
   const adjacent = (a, b) => Math.abs(Math.floor(a / 4) - Math.floor(b / 4)) + Math.abs(a % 4 - b % 4) === 1;
   const goal = 30;
+  const moveStep = 1 / 60;
+  const deadZone = .18;
+  const ySquash = .6;
+  const accelRate = 16;
+  const stopRate = 26;
   const mistakeSeconds = 3;
   const emptyStats = () => ({arrivals: 0, served: 0, adoptions: 0, earned: 0, missed: 0, flawless: 0, cleaned: 0, specials: 0, handoffs: 0, duets: 0});
   const defaultCrew = (size = 2) => Array.from({length: size}, () => ({
@@ -510,33 +515,80 @@
       state.phase = state.day === totalShifts - 1 ? 'final' : 'shop';
     }
 
+    // Movement runs in small fixed sub-steps so it is smooth and deterministic at any tick size.
+    // The stick sets a target velocity; the cat eases toward it, glides to a station's counter
+    // spot when the stick is released nearby, and slows gently when auto-walking to a station.
     function move(seconds, inputs) {
       const speed = 29 * [1, 1.35, 1.45, 1.55][rank(state.upgrades, 3)];
+      const steps = Math.max(1, Math.ceil(seconds / moveStep - 1e-9));
+      const h = seconds / steps;
       state.crew.forEach((worker, index) => {
-        const [x = 0, y = 0] = inputs[index] ?? [];
-        const strength = Math.hypot(x, y);
-        if (Number.isFinite(strength) && strength > .18) {
-          const step = seconds * speed / Math.max(1, strength);
-          worker.x = Math.max(7, Math.min(94, worker.x + x * step));
-          worker.y = Math.max(34, Math.min(89, worker.y + y * step / .62));
-          worker.destination = null;
-          worker.station = nearbyStation(worker);
-          worker.moving = true;
-          if (Math.abs(x) > .1) worker.facing = Math.sign(x);
-          return;
+        let [x = 0, y = 0] = inputs[index] ?? [];
+        let strength = Math.hypot(x, y);
+        if (!Number.isFinite(strength)) x = y = strength = 0;
+        worker.vx = Number.isFinite(worker.vx) ? worker.vx : 0;
+        worker.vy = Number.isFinite(worker.vy) ? worker.vy : 0;
+        const driving = strength > deadZone;
+        if (driving) worker.destination = null;
+        let moved = 0;
+        for (let i = 0; i < steps; i++) {
+          let tx = 0;
+          let ty = 0;
+          let goal = null;
+          if (driving) {
+            const amount = Math.min(1, (Math.min(1, strength) - deadZone) / .6);
+            const scale = speed * (.32 + .68 * amount) / strength;
+            tx = x * scale;
+            ty = y * scale * ySquash;
+          } else {
+            const target = worker.destination && worker.station !== worker.destination ? worker.destination : worker.station;
+            goal = target ? stations[target] : null;
+            if (goal) {
+              const dx = goal.x - worker.x;
+              const dy = (goal.y - worker.y) * ySquash;
+              const distance = Math.hypot(dx, dy);
+              if (distance < .3) {
+                worker.x = goal.x;
+                worker.y = goal.y;
+                worker.vx = worker.vy = 0;
+                if (worker.destination && worker.station !== worker.destination) worker.station = worker.destination;
+                continue;
+              }
+              const desired = Math.min(speed, 6 + distance * 9);
+              tx = dx / distance * desired;
+              ty = dy / distance * desired;
+            }
+          }
+          const rate = tx || ty ? accelRate : stopRate;
+          const blend = 1 - Math.exp(-h * rate);
+          worker.vx += (tx - worker.vx) * blend;
+          worker.vy += (ty - worker.vy) * blend;
+          if (!tx && !ty && Math.hypot(worker.vx, worker.vy) < .4) worker.vx = worker.vy = 0;
+          let mx = worker.vx * h;
+          let my = worker.vy * h;
+          if (goal) {
+            // Never overshoot the counter spot.
+            const dx = goal.x - worker.x;
+            const dy = (goal.y - worker.y) * ySquash;
+            const distance = Math.hypot(dx, dy);
+            const travel = Math.hypot(mx, my);
+            if (travel > distance) {
+              mx = dx;
+              my = dy;
+            }
+          }
+          const nx = Math.max(7, Math.min(94, worker.x + mx));
+          const ny = Math.max(34, Math.min(89, worker.y + my / ySquash));
+          if (nx !== worker.x + mx) worker.vx = 0;
+          if (ny !== worker.y + my / ySquash) worker.vy = 0;
+          moved += Math.hypot(nx - worker.x, (ny - worker.y) * ySquash);
+          worker.x = nx;
+          worker.y = ny;
+          if (driving) worker.station = nearbyStation(worker);
         }
-        worker.moving = false;
-        if (!worker.destination || worker.station === worker.destination) return;
-        const destination = stations[worker.destination];
-        const dx = destination.x - worker.x;
-        const dy = destination.y - worker.y;
-        const distance = Math.hypot(dx, dy * .56);
-        const step = Math.min(1, (seconds * speed) / (distance || 1));
-        worker.x += dx * step;
-        worker.y += dy * step;
-        if (Math.abs(dx) > .2) worker.facing = Math.sign(dx);
-        if (step === 1) worker.station = worker.destination;
-        else worker.moving = true;
+        worker.moving = Math.hypot(worker.vx, worker.vy) > 1.5;
+        worker.walked = (worker.walked ?? 0) + moved;
+        if (Math.abs(worker.vx) > .6) worker.facing = Math.sign(worker.vx);
       });
     }
 

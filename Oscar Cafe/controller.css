@@ -1,326 +1,435 @@
-.cafe-pad {color:#602b41;font:600 1rem/1.4 system-ui,sans-serif;text-align:left}
-.cafe-pad h2,.cafe-pad h3,.cafe-pad p {margin:.35rem 0 .6rem}
-.cafe-pad h2 {font-size:1.45rem}
-.cafe-pad h3 {font-size:1.02rem}
-.cafe-actions {display:flex;gap:.45rem;flex-wrap:wrap;margin-bottom:.65rem;align-items:center}
-.cafe-button {appearance:none;cursor:pointer;background:#f9c0d3;border:1px solid #b95f7b;color:#57263b;
-  border-radius:.7rem;padding:.65rem .8rem;min-height:44px;font:700 .96rem/1.25 system-ui,sans-serif}
-.cafe-button:hover {background:#ffd5e3}
-.cafe-button:active {background:#ffaf7e}
-.cafe-button:focus-visible {outline:3px solid #93436a;outline-offset:2px}
-.cafe-button:disabled {opacity:.58;cursor:default}
-.cafe-care,.cafe-upgrade {display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;padding:.45rem;
-  background:#fff1e0;border:1px solid #efb98b;border-radius:.7rem}
-.cafe-upgrade small {padding:.25rem}
-.cafe-care strong {padding-inline:.35rem}
-.cafe-minigame {display:block}
-.cafe-minigame > .cafe-button {margin:0 .4rem .4rem 0}
-.cafe-recipe {min-height:2.8em;background:#fff0db;padding:.6rem;border-radius:.55rem}
-.cafe-pour {height:23px;position:relative;margin:.7rem 0 .9rem;background:#f4bacb;border-radius:99px;overflow:hidden}
-.cafe-pour span {position:absolute;left:40%;right:35%;inset-block:0;background:#7cbc88}
-.cafe-pour i {position:absolute;inset-block:0;left:0;width:4px;background:#672543;transform:translateX(-50%)}
-
-body[data-game=cafe] {color-scheme:light;--base:#fff1e7;--panel:#f9c0d3;--edge:#b95f7b;
-  --text:#602b41;--muted:#794a59;--accent:#71374d;background:var(--base);color:var(--text);
-  overflow:auto;touch-action:manipulation}
-body[data-game=cafe] header {display:flex}
-body[data-game=cafe] #system-buttons:empty {display:none}
-body[data-game=cafe] .controller-viewport {position:static;width:100%;height:auto;min-height:100dvh;transform:none;
-  --pad-height:100dvh;overflow:visible}
-body[data-game=cafe] main {display:flex;flex-direction:column;align-items:stretch;max-width:650px;min-height:100dvh;
-  height:auto;margin:auto;padding:1rem max(1rem,env(safe-area-inset-right)) max(1rem,env(safe-area-inset-bottom))
-  max(1rem,env(safe-area-inset-left));gap:.8rem}
-body[data-game=cafe] #controls:not([hidden]) {display:block}
-body[data-game=cafe] #actions,body[data-game=cafe] #aim {display:none}
-body[data-game=cafe] .cafe-pad {padding:1rem;background:#fffaf4;border:1px solid #edbbad;border-radius:1rem}
-body[data-game=cafe] .controller-footer {margin-top:auto;min-height:44px}
-.cafe-locations {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.35rem;
-  background:repeating-conic-gradient(#fff1dc 0% 25%,#fbd9c4 0% 50%) 0 0 / 30px 30px;
-  border:1px solid #ecb6a2;border-radius:.7rem;padding:.4rem}
-.cafe-locations .cafe-button {font-size:clamp(.74rem,2.8vw,.9rem);padding:.3rem .25rem}
-.cafe-locations .cafe-button:last-child {grid-column:2 / span 2}
-.cafe-locations .cafe-button:disabled {background:#ac6a83;color:white;opacity:1}
-.cafe-locations .next-stop {background:#ffc47f;border-color:#a45c2f}
-.cafe-location-status {font-weight:850;color:#803c57}
-.cafe-button.primary {background:#773753;color:#fff8ef;border-color:#773753;box-shadow:0 2px #4d2336}
-.cafe-button.primary:hover {background:#894462}
-.cafe-button.primary:active {box-shadow:none;transform:translateY(2px)}
-.cafe-actions .ticket-button {border-left:4px solid #c57475;background:#fff1d9}
-.cafe-actions .ticket-button:hover {background:#ffe2b6}
-.cafe-care {flex:1 1 15rem}
-.care-profile {margin-right:auto;display:grid;min-width:5.2rem}
-.care-profile small {display:block;padding-left:.35rem;color:#773b55}
-.cafe-pour.training span {left:25%;right:20%}
-.cafe-locations {grid-template-columns:repeat(6,minmax(0,1fr))}
-.cafe-locations .cafe-button {grid-column:span 2}
-.cafe-locations .cafe-button:last-child {grid-column:span 2}
-.recipe-progress {color:#813c59;font-weight:800}
-body[data-game=cafe] .cafe-pad {box-shadow:0 6px 22px #af69591c}
-body[data-game=cafe] main {padding-top:max(1rem,env(safe-area-inset-top))}
-body[data-game=cafe] #movement:not([hidden]) {display:grid;min-height:0;position:relative;grid-area:auto;
-  place-items:center;margin:0;padding:.1rem;gap:.35rem;justify-self:center}
-body[data-game=cafe] #movement .stick {width:clamp(82px,28vw,112px);min-width:0;background:#f9c0d3;border-color:#a85d7b}
-body[data-game=cafe] #movement .knob {background:#883e60;border-color:#702d48}
-body[data-game=cafe] #controls:not([hidden]) {display:grid;gap:.65rem;grid-template-columns:minmax(0,1fr);align-items:start;justify-items:stretch;touch-action:pan-y}
-body[data-game=cafe] .cafe-pad {grid-row:1}
-body[data-game=cafe] #movement {grid-row:2}
-@media (orientation:landscape) and (max-height:600px) {
-  body[data-game=cafe] #controls:not([hidden]):has(#movement:not([hidden])) {grid-template-columns:120px minmax(0,1fr)}
-  body[data-game=cafe] #controls:has(#movement:not([hidden])) .cafe-pad {grid-area:1/2}
-  body[data-game=cafe] #movement:not([hidden]) {grid-area:1/1;position:sticky;top:.5rem}
+/* Oscar's Cat Cafe controls: the phone app and the shared-screen practice pads.
+   One cozy palette; every touch target is at least 48px; presses squash and spring. */
+.cafe-pad {
+  --ink: #3b2836; --ink-soft: #6c4a58; --paper: #fff8ea; --paper-2: #f8ead4; --line: #e0bea2;
+  --teal: #246f63; --teal-dark: #173f3c; --rose: #a8405a; --rose-dark: #6d2238; --gold: #f2b32d;
+  --good: #2f8a5f; --bad: #b8433f;
+  position: relative; color: var(--ink); font: 600 1rem/1.4 system-ui, sans-serif; text-align: left;
 }
-.gamepad-selected {outline:3px solid #6a3d9d;outline-offset:2px}
-.gamepad-hint {font-size:.78rem;color:#814663}
-.cafe-pour span {left:clamp(0%,var(--zone-start,40%),100%);right:calc(100% - var(--zone-end,65%))}
-.pour-cup,.fizz-glass {position:relative;display:grid;place-items:center;width:6rem;height:4.6rem;margin:.45rem auto;color:#71374d}
-.pour-cup span {position:absolute;width:75%;height:72%;bottom:0;overflow:hidden;border:3px solid #b4667a;
-  border-radius:10% 10% 40% 40%;background:#ffdbea}
-.pour-cup span::before {content:'';position:absolute;inset:auto 0 0;height:calc(var(--fill,0) * 100%);
-  background:linear-gradient(#fff0bb 10%,#a65338 16%);border-radius:35% 35% 0 0}
-.pour-cup i {width:15%;height:42%;background:linear-gradient(#eebb8f,#aa6342);border-radius:99px;
-  position:absolute;left:43%;top:0;opacity:calc(var(--fill,0) * 2)}
-.fizz-glass span,.fizz-glass i {width:2.3rem;height:2.3rem;position:absolute;border:3px solid #a9509b;border-radius:50%}
-.fizz-glass span {border-color:#51a187;background:#bef5d2aa}
-.fizz-glass i {transform:scale(var(--ring,.1));background:radial-gradient(circle at 28% 20%,white,#cf90ed70 40%,transparent)}
-.whisk-bowl {position:relative;width:min(13rem,100%);aspect-ratio:1;margin:.6rem auto;border-radius:50%;touch-action:none;
-  border:4px solid #719178;background:conic-gradient(#9eb86c calc(var(--strokes,0) * 12.5%),#d5e6a9 0);
-  box-shadow:inset 0 0 0 .5rem #f0f4c587;display:grid;place-items:center}
-.whisk-center {font-size:2.7rem;pointer-events:none}
-.whisk-bowl .cafe-button {position:absolute;font-size:.74rem;min-height:42px;padding:.38rem;min-width:42px}
-.whisk-bowl button:nth-of-type(1) {top:.2rem}
-.whisk-bowl button:nth-of-type(2) {right:.2rem}
-.whisk-bowl button:nth-of-type(3) {bottom:.2rem}
-.whisk-bowl button:nth-of-type(4) {left:.2rem}
-.whisk-bowl .next-point {background:#fbd16d;border-color:#80522d;box-shadow:0 0 10px #ffc85f}
-.oven-window {min-width:4.5rem;display:grid;place-items:center;padding:.25rem;border:.2rem solid #ad6373;
-  border-radius:.5rem;background:#7c3f53;font-size:1.7rem}
-.oven-window.heating {animation:oven-heat 1.35s ease-in-out infinite alternate}
-@keyframes oven-heat {to {background:#cc7747;box-shadow:0 0 12px #fbc189}}
-@media(prefers-reduced-motion:reduce) {.oven-window.heating {animation:none}}
-@media (orientation:portrait) {
-  /* Keep the walk stick under the thumb at the bottom while the station panel scrolls above it. */
-  body[data-game=cafe] #movement:not([hidden]) {grid-row:2;position:sticky;top:auto;bottom:0;z-index:3;justify-self:stretch;
-    padding:.5rem 0 max(.4rem,env(safe-area-inset-bottom));background:var(--base);border-radius:.8rem .8rem 0 0;
-    box-shadow:0 -8px 16px -12px #602b4140}
-  body[data-game=cafe] .cafe-pad {grid-row:1}
-  body[data-game=cafe] #controls:not([hidden]) {flex:1 0 auto;grid-template-rows:auto minmax(0,1fr)}
-  body[data-game=cafe] #movement:not([hidden]) {align-self:end}
-  body[data-game=cafe] #movement .stick {width:clamp(112px,34vw,140px)}
+.cafe-pad h2, .cafe-pad h3, .cafe-pad p {margin: .3rem 0 .55rem}
+.cafe-pad h3 {font-size: 1.05rem; color: #573149}
+.cafe-pad-title {font-size: 1.3rem; margin: 0 0 .4rem}
+.cafe-region[hidden] {display: none}
+.recipe-art {display: inline-block; width: 1.32em; height: 1.32em; flex: none; vertical-align: middle}
+.recipe-heading {display: flex; align-items: center; gap: .45rem; margin: 0}
+.recipe-heading .recipe-art {width: 2.1rem; height: 2.1rem}
+
+/* Buttons */
+.cafe-button {
+  appearance: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+  min-height: 48px; padding: .55rem .9rem; border: 2px solid #c99d84; border-radius: .9rem;
+  color: #503648; background: #f7e6cb; box-shadow: 0 3px 0 #c9978a;
+  font: 750 .98rem/1.2 system-ui, sans-serif; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: transform .08s ease, box-shadow .08s ease, background .15s ease, filter .15s ease;
 }
-.cafe-measure {display:grid;grid-template-columns:1fr auto;gap:.35rem .6rem;margin:.45rem 0 .7rem}
-.cafe-measure input {grid-row:2;min-height:44px;width:100%;accent-color:#874969}
-.cafe-measure output {grid-row:2;align-self:center}
-.measure-glass {width:4.4rem;height:4.2rem;margin:.45rem auto;border:3px solid #a9739a;border-radius:8% 8% 29% 29%;
-  overflow:hidden;display:flex;align-items:end;background:repeating-linear-gradient(0deg,#e8b9d767 0 1px,transparent 1px 10px)}
-.measure-glass span {width:100%;height:var(--measure,0%);background:linear-gradient(#f7ce9b,#a2614c);transition:height .13s}
-.cafe-coat {display:flex;gap:.45rem;align-items:center;margin:.25rem 0 .55rem;font-size:.84rem}
-.cafe-coat select {max-width:100%;min-height:40px;border:1px solid #ca8aa2;border-radius:.55rem;background:#fff4e2;color:#602b41;font:inherit}
+.cafe-button:hover {background: #ffeccf}
+.cafe-button:enabled:active {transform: translateY(3px) scale(.98); box-shadow: 0 0 0 #0000}
+.cafe-button:focus-visible {outline: 3px solid #93436a; outline-offset: 2px}
+.cafe-button:disabled {opacity: .5; cursor: default; box-shadow: none}
+.cafe-button.primary {color: #fff4e2; background: var(--teal); border-color: #1d5b51; box-shadow: 0 4px 0 var(--teal-dark)}
+.cafe-button.primary:hover {background: #2d7b6f}
+.cafe-button.quiet-button {min-height: 44px; background: transparent; box-shadow: none; border-color: #dcc0a8; color: var(--ink-soft); font-size: .88rem}
+.cafe-button.big-action {width: 100%; min-height: 68px; font-size: 1.2rem; border-radius: 1.1rem; box-shadow: 0 5px 0 var(--teal-dark)}
+.cafe-button.big-action:enabled:active {transform: translateY(5px) scale(.985)}
+.cafe-actions {display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin: .4rem 0}
+.gamepad-selected {outline: 4px solid #7a4bb0 !important; outline-offset: 3px}
+.gamepad-hint {font-size: .8rem; color: #814663}
 
-.cafe-shift-brief {margin:.65rem 0 .85rem;padding:.7rem .8rem;border:1px solid #dfa79b;
-  border-radius:.75rem;background:linear-gradient(135deg,#ffecdb,#ffe9ef);color:#682e47}
-.cafe-shift-brief strong {font:800 1.25rem/1.15 Georgia,serif}
-.cafe-shift-brief p:last-child {margin-bottom:0}
-.cafe-shift-brief .cafe-brief-kicker {margin:0 0 .28rem;font-size:.75rem;font-weight:850;letter-spacing:.045em}
-.cafe-shift-rule {color:#7d3c52;font-size:.84rem;font-weight:780}
-.cafe-shop-toolbar {display:flex;align-items:center;justify-content:space-between;gap:.55rem;flex-wrap:wrap;margin:.75rem 0}
-.cafe-shop-toolbar strong {font-size:1.12rem}
-.cafe-shop-categories {display:flex;gap:.35rem;flex-wrap:wrap;margin-bottom:.65rem}
-.cafe-shop-categories .cafe-button {min-height:40px;padding:.4rem .66rem;background:#ffeddb;border-color:#d09083}
-.cafe-shop-categories [aria-pressed=true] {background:#893e5b;color:#fff9f0;border-color:#893e5b}
-.cafe-shop-list {display:grid;grid-template-columns:minmax(0,1fr);gap:.48rem}
-.cafe-shop-list .cafe-upgrade {justify-content:space-between;align-items:center;row-gap:.52rem;padding:.65rem}
-.cafe-upgrade-details {display:grid;gap:.2rem;flex:1;min-width:7.5rem}
-.cafe-upgrade-details small {padding:0;line-height:1.35}
-.cafe-upgrade-details .cafe-installed {color:#416148}
-.cafe-upgrade-levels {display:flex;gap:.22rem;flex-wrap:wrap}
-.cafe-upgrade-levels span {display:block;width:1rem;height:.35rem;border-radius:.5rem;background:#d7afab}
-.cafe-upgrade-levels .unlocked {background:#a04865}
-.cafe-shop-state {padding:.3rem .55rem;border-radius:.4rem;background:#f2d7cc;color:#723950;font-size:.79rem}
-.packing-tray {display:grid;gap:.35rem;grid-template-columns:repeat(2,minmax(0,1fr));list-style:none;
-  padding:.45rem;margin:.55rem 0 .75rem;border:2px solid #b3846a;border-radius:.75rem;
-  background:#e8bba0;box-shadow:inset 0 2px 5px #71473840}
-.packing-tray li {display:grid;align-content:center;gap:.15rem;min-height:3.35rem;padding:.4rem .55rem;
-  border-radius:.45rem;border:1px solid #b68b72;background:#ffefdc;line-height:1.2}
-.packing-tray small {color:#784b52;font-size:.72rem;font-weight:800}
-.packing-tray strong {font-size:.86rem;overflow-wrap:anywhere}
-.packing-tray .packing-next {background:#fff5b8;border:2px solid #b57b43}
-.packing-tray .packed {background:#d4efcc;border-color:#739260;animation:cafe-portion .24s ease-out}
-.packing-tray .packed small {color:#3a633f}
-@keyframes cafe-portion {from {transform:scale(.91)} to {transform:scale(1)}}
-.packing-options .cafe-button {flex:1 1 5rem}
-.decorating-worktop {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;margin:.55rem 0;max-width:26rem}
-.decorating-board {display:grid;gap:.25rem;align-content:start;text-align:center}
-.decorating-board>strong {font-size:.88rem}
-.decorating-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.15rem;padding:.3rem;
-  border:2px solid #ad786a;border-radius:.6rem;aspect-ratio:1}
-.stencil-grid {background:#f3e4cb}
-.pastry-grid {background:#e7a765;isolation:isolate}
-.decorating-grid span,.decorating-grid button {display:grid;place-items:center;min-width:0;min-height:0;
-  aspect-ratio:1;border:1px solid #ad786a86;border-radius:.38rem;background:#fff2da;position:relative;padding:0}
-.decorating-grid button {cursor:pointer;background:linear-gradient(#ffe1aa,#ffcd8f);touch-action:manipulation}
-.decorating-grid .dotted::after,.decorating-grid [aria-pressed=true]::after {content:'';display:block;width:56%;aspect-ratio:1;
-  border-radius:50%;border:1px solid #9e365d;background:radial-gradient(circle at 33% 28%,#ffc8df,#c5507d 63%,#a63d67);
-  box-shadow:0 .15rem 0 #94305240;pointer-events:none}
-.decorating-grid [aria-pressed=true]::after {animation:cafe-portion .2s ease-out}
-.decorating-grid .gamepad-selected,.decorating-grid :focus-visible {outline-offset:0;z-index:1}
-.cafe-minigame>output {display:block;margin:.38rem 0 .52rem}
-.brew-gauge {width:5.6rem;aspect-ratio:1;margin:.55rem auto .78rem;border:3px solid #ab716a;border-radius:50%;
-  position:relative;isolation:isolate;background:#fff1da;box-shadow:0 .18rem 0 #a0655e33,inset 0 0 0 .15rem #f1cdb6}
-.brew-gauge span {position:absolute;inset:.45rem;border-radius:50%;
-  background:conic-gradient(from 225deg,#f5c4cb 0 var(--zone-start),#7cbb87 var(--zone-start) var(--zone-end),
-    #f5c4cb var(--zone-end) 270deg,transparent 270deg);
-  mask:radial-gradient(transparent 57%,#000 59%)}
-.brew-gauge i {position:absolute;bottom:50%;left:calc(50% - .12rem);width:.24rem;height:36%;border-radius:1rem;
-  background:#75334d;transform-origin:center bottom;transform:rotate(var(--needle,-135deg))}
-.brew-gauge::after {content:'';position:absolute;left:50%;top:50%;width:.62rem;height:.62rem;border-radius:50%;
-  background:#75334d;transform:translate(-50%,-50%)}
-@media(max-width:420px) {
-  .decorating-worktop {grid-template-columns:minmax(0,.76fr) minmax(0,1fr);gap:.45rem}
+/* Instant feedback toast and screen flash */
+.cafe-toast {
+  position: fixed; left: 50%; top: 46%; z-index: 50; pointer-events: none; padding: .55rem 1.2rem; border-radius: 99px;
+  font: 900 clamp(1.2rem, 6vw, 1.8rem)/1.1 system-ui, sans-serif; color: #fff; opacity: 0; white-space: nowrap;
+  transform: translate(-50%, -50%) scale(.5); box-shadow: 0 6px 0 #0002, 0 14px 30px #0003;
 }
-@media(prefers-reduced-motion:reduce) {
-  .packing-tray .packed,.decorating-grid [aria-pressed=true]::after {animation:none}
+.practice .cafe-toast {position: absolute; top: 40%}
+.cafe-toast.good {background: var(--good)}
+.cafe-toast.miss {background: var(--bad)}
+.cafe-toast.show {animation: toast .9s cubic-bezier(.2, 1.5, .4, 1) forwards}
+@keyframes toast {0% {opacity: 0; transform: translate(-50%, -30%) scale(.5)} 18% {opacity: 1; transform: translate(-50%, -50%) scale(1.08)}
+  30% {transform: translate(-50%, -50%) scale(1)} 75% {opacity: 1} 100% {opacity: 0; transform: translate(-50%, -80%) scale(.96)}}
+.cafe-pad.flash-good .cafe-minigame {animation: flash-good .5s ease}
+.cafe-pad.flash-miss .cafe-minigame {animation: flash-miss .45s ease}
+@keyframes flash-good {30% {box-shadow: 0 0 0 4px #5fc48b, 0 0 24px #5fc48b88}}
+@keyframes flash-miss {20%, 60% {translate: -6px 0; box-shadow: 0 0 0 4px #e0706b} 40%, 80% {translate: 6px 0}}
+
+/* Coach line (first shifts) */
+.cafe-coach {display: flex; align-items: center; gap: .55rem; margin: 0 0 .55rem; padding: .6rem .8rem; border-radius: .9rem;
+  background: #fff1c9; border: 2px solid #e3b75c; color: #5b3a1c; font-weight: 800; animation: coach-in .35s cubic-bezier(.3, 1.5, .5, 1)}
+.coach-arrow {display: grid; place-items: center; width: 1.8rem; height: 1.8rem; flex: none; border-radius: 50%; background: #e3a93a; color: #fff;
+  animation: nudge 1s ease-in-out infinite}
+@keyframes coach-in {from {transform: translateY(-8px); opacity: 0}}
+@keyframes nudge {50% {transform: translateX(3px)}}
+
+/* Lobby and menus */
+.cafe-menu {display: grid; gap: .6rem; margin: .4rem 0 .8rem}
+.cafe-menu-option {
+  appearance: none; display: grid; justify-items: start; gap: .1rem; width: 100%; padding: .85rem 1rem; text-align: left; cursor: pointer;
+  border: 2px solid #c98f84; border-radius: 1.1rem; background: #fffaf1; color: #5d2a3e; box-shadow: 0 4px 0 #d9a08e; font: inherit;
+  transition: transform .1s ease, box-shadow .1s ease;
+}
+.cafe-menu-option strong {font-size: 1.15rem}
+.cafe-menu-option small {font-size: .85rem; color: #83566a; font-weight: 650}
+.cafe-menu-option.primary {background: linear-gradient(#a8405a, #8b2f4a); border-color: var(--rose-dark); color: #fff7ea; box-shadow: 0 5px 0 #5b1d31}
+.cafe-menu-option.primary small {color: #ffe1cf}
+.cafe-menu-option:enabled:active {transform: translateY(4px); box-shadow: 0 1px 0 #d9a08e}
+.cafe-menu-option:disabled {opacity: .55; box-shadow: none; cursor: default}
+.cafe-note {padding: .7rem .8rem; border-radius: .8rem; background: #fff0db; font-weight: 700}
+.cafe-coat {display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .2rem 0 .8rem}
+.cafe-coat small {flex-basis: 100%; font-weight: 800; color: #7d4a5b}
+.coat-swatch {appearance: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; border: 3px solid #fff; cursor: pointer;
+  background: var(--swatch); box-shadow: 0 0 0 2px #d6aaa0; transition: transform .15s cubic-bezier(.3, 1.6, .5, 1)}
+.coat-swatch[aria-pressed=true] {box-shadow: 0 0 0 3px #5d2a3e; transform: scale(1.12)}
+.cafe-resume {width: 100%}
+.cafe-shift-brief {margin: .65rem 0; padding: .75rem .85rem; border: 1px solid #dfa79b; border-radius: .9rem;
+  background: linear-gradient(135deg, #ffecdb, #ffe9ef); color: #682e47}
+.cafe-shift-brief strong {display: block; font: 800 1.3rem/1.15 Georgia, serif}
+.cafe-shift-brief p {margin: .3rem 0 0}
+.cafe-shift-brief .cafe-brief-kicker {margin: 0 0 .25rem; font-size: .75rem; font-weight: 850; letter-spacing: .05em; text-transform: uppercase}
+.cafe-brief-menu {display: flex; flex-wrap: wrap; gap: .3rem}
+.menu-chip {display: inline-flex; align-items: center; gap: .25rem; padding: .15rem .5rem .15rem .2rem; border-radius: 99px;
+  background: #fff8ec; border: 1px solid #e3c1a8; font-size: .85rem}
+.menu-chip .recipe-art {width: 1.5rem; height: 1.5rem}
+.cafe-story {margin: .5rem 0; border: 1px solid #d6af93; border-inline-start: 4px solid #a74f66; border-radius: .7rem; background: #fff2da; color: #4d3547}
+.cafe-story-title {padding: .6rem .7rem; cursor: pointer; min-height: 44px}
+.cafe-story-title > small {display: inline-block; margin-inline-end: .45rem; color: #80475a; font-weight: 800}
+.cafe-story blockquote {margin: 0; padding: .1rem .85rem .7rem}
+.cafe-story blockquote p {margin: .22rem 0 .45rem; line-height: 1.45}
+.cafe-story blockquote small {color: #2a6156; font-weight: 750}
+
+/* Shop */
+.cafe-shop-toolbar {display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin: .2rem 0 .7rem}
+.shop-funds {display: grid; line-height: 1.1}
+.shop-funds small {font-size: .78rem; color: var(--ink-soft); font-weight: 800; text-transform: uppercase; letter-spacing: .05em}
+.shop-funds strong {font-size: 1.7rem; color: #9a5b0c}
+.cafe-shop-categories {display: flex; gap: .35rem; overflow-x: auto; padding: .15rem .1rem .45rem; margin-bottom: .2rem; scrollbar-width: none}
+.cafe-tab {appearance: none; position: relative; flex: none; min-height: 44px; padding: .4rem .85rem; border-radius: 99px; cursor: pointer;
+  border: 2px solid #d9b59d; background: #fff4e3; color: var(--ink); font: 800 .92rem system-ui, sans-serif}
+.cafe-tab[aria-selected=true] {background: var(--teal); color: #fff4e2; border-color: var(--teal)}
+.tab-badge {position: absolute; top: -6px; right: -4px; min-width: 1.2rem; height: 1.2rem; padding: 0 .25rem; border-radius: 99px;
+  background: var(--gold); color: #3b2836; font-size: .72rem; display: grid; place-items: center}
+.cafe-shop-list {display: grid; gap: .5rem}
+.cafe-upgrade {display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .7rem .8rem;
+  border: 2px solid var(--line); border-radius: 1rem; background: var(--paper-2)}
+.cafe-upgrade.affordable {border-color: #9fc6a8; background: #f2f7e6}
+.cafe-upgrade-details {display: grid; gap: .2rem; flex: 1; min-width: 0}
+.cafe-upgrade-details small {line-height: 1.35; color: var(--ink-soft)}
+.cafe-upgrade-details .cafe-installed {color: #2f6a4c}
+.cafe-upgrade-levels {display: flex; gap: .22rem}
+.cafe-upgrade-levels span {display: block; width: 1.1rem; height: .38rem; border-radius: .5rem; background: #d7afab}
+.cafe-upgrade-levels .unlocked {background: var(--rose)}
+.cafe-upgrade .buy-button {min-width: 5.5rem; font-size: 1.05rem; color: #3b2836; background: #ffd77a; border-color: #b8862a; box-shadow: 0 3px 0 #9a6b17}
+.cafe-shop-state {padding: .35rem .6rem; border-radius: .5rem; background: #f2d7cc; color: #723950; font-size: .82rem; white-space: nowrap}
+
+/* Station strip */
+.cafe-locations {display: grid; grid-template-columns: repeat(auto-fit, minmax(3.6rem, 1fr)); gap: .35rem; padding: .35rem;
+  border-radius: 1rem; background: repeating-conic-gradient(#fff1dc 0% 25%, #fbe2cd 0% 50%) 0 0 / 26px 26px; border: 1px solid #ecc6ae}
+.cafe-station {appearance: none; position: relative; display: grid; justify-items: center; align-content: center; gap: .1rem; min-height: 60px;
+  padding: .3rem .1rem; border: 2px solid #d5ab93; border-radius: .85rem; background: #fff8ec; color: var(--ink); cursor: pointer;
+  font: 800 clamp(.68rem, 2.9vw, .85rem)/1.05 system-ui, sans-serif; box-shadow: 0 3px 0 #d6aa98; touch-action: manipulation;
+  transition: transform .08s ease, box-shadow .08s ease, background .2s ease}
+.cafe-station .recipe-art {width: 1.55rem; height: 1.55rem; font-size: 1.2rem; line-height: 1}
+.cafe-station:active {transform: translateY(3px); box-shadow: none}
+.cafe-station.here {background: var(--teal); color: #fff4e2; border-color: var(--teal-dark); box-shadow: 0 3px 0 var(--teal-dark)}
+.cafe-station.heading {background: #d7ece5; border-color: #6fa597}
+.cafe-station.next-stop {background: #ffd77a; border-color: #b8862a; box-shadow: 0 3px 0 #9a6b17; animation: next-stop 1.1s ease-in-out infinite}
+.cafe-station.next-stop::after {content: '▼'; position: absolute; top: -.95rem; color: #c48a1d; font-size: .8rem; animation: guide-bob .9s ease-in-out infinite}
+.cafe-station.help-stop:not(.here) {border-color: #865593; box-shadow: 0 3px 0 #6b4378, inset 0 0 0 2px #e6caee}
+@keyframes next-stop {50% {box-shadow: 0 3px 0 #9a6b17, 0 0 0 5px #ffd77a88}}
+@keyframes guide-bob {50% {transform: translateY(-3px)}}
+.cafe-location-status {margin: .35rem .2rem .2rem; font-size: .88rem; font-weight: 800; color: #803c57}
+
+/* Context cards */
+.tickets-card, .fosters-card, .carry-card, .dining-card, .oven-card, .cafe-minigame {
+  margin-top: .55rem; padding: .8rem; border-radius: 1.1rem; background: var(--paper); border: 2px solid var(--line);
+  box-shadow: 0 3px 0 #64405320; animation: card-in .25s ease}
+@keyframes card-in {from {opacity: 0; transform: translateY(6px)}}
+.cafe-idle {color: var(--ink-soft); font-weight: 700}
+.ticket-list {display: grid; gap: .5rem}
+.ticket-button {position: relative; justify-content: flex-start; width: 100%; min-height: 64px; padding: .5rem .8rem .7rem; overflow: hidden;
+  text-align: left; background: #fff4dd; border-color: #d3a88a; border-inline-start: 6px solid var(--rose)}
+.ticket-button .recipe-art {width: 2.4rem; height: 2.4rem}
+.ticket-body {display: grid; line-height: 1.15}
+.ticket-body strong {font-size: 1.08rem}
+.ticket-body small {font-size: .8rem; color: var(--ink-soft)}
+.ticket-patience {position: absolute; left: 0; bottom: 0; height: 5px; width: calc(var(--patience, 1) * 100%); background: #3b9a74;
+  transition: width .3s linear}
+.ticket-button.urgent .ticket-patience {background: var(--bad)}
+.ticket-button.urgent {animation: urgent-ticket .8s ease-in-out infinite}
+@keyframes urgent-ticket {50% {border-inline-start-color: var(--bad)}}
+
+.cafe-care {display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .35rem .6rem; align-items: center; margin-top: .5rem;
+  padding: .65rem .7rem; border-radius: 1rem; border: 2px solid var(--line); background: var(--paper-2)}
+.cafe-care.ready {border-color: #e08aa6; background: #fff0f4; animation: ready-pulse 1.4s ease-in-out infinite}
+@keyframes ready-pulse {50% {box-shadow: 0 0 0 4px #f6c3d4}}
+.care-profile {display: flex; align-items: baseline; gap: .5rem; min-width: 0}
+.care-profile strong {font-size: 1.1rem}
+.care-hearts {color: #c0476e; letter-spacing: .08em}
+.care-meters {display: grid; gap: .25rem; grid-row: 2; grid-column: 1}
+.care-meter {display: grid; grid-template-columns: 2.6rem 1fr; align-items: center; gap: .35rem}
+.care-meter small {font-size: .72rem; font-weight: 800; color: var(--ink-soft)}
+.care-meter i {height: .5rem; border-radius: 99px; background: linear-gradient(90deg, #3b9a74 calc(var(--level, .5) * 100%), #ead5bd 0)}
+.care-meter.low i {background: linear-gradient(90deg, #d87a3a calc(var(--level, .5) * 100%), #ead5bd 0)}
+.care-actions {grid-row: 1 / span 2; grid-column: 2; display: grid; gap: .35rem}
+.care-actions .cafe-button {min-height: 46px; padding: .35rem .7rem; font-size: .92rem}
+.care-actions .care-adopt {background: var(--rose); border-color: var(--rose-dark); box-shadow: 0 3px 0 var(--rose-dark)}
+.cafe-care:has(.care-adopt:not([hidden])) .care-actions {grid-template-columns: 1fr 1fr}
+.cafe-care:has(.care-adopt:not([hidden])) .care-adopt {grid-column: 1 / -1}
+
+.dish-stack {display: flex; gap: .3rem; font-size: 1.8rem; margin: .3rem 0 .6rem}
+.oven-window {display: grid; place-items: center; width: 5.5rem; aspect-ratio: 1.3; margin: .4rem auto .6rem; border: .3rem solid #ad6373;
+  border-radius: .8rem; background: #7c3f53; font-size: 2rem}
+.oven-window.big {width: 8rem}
+.oven-window.heating {animation: oven-heat 1.3s ease-in-out infinite alternate}
+.oven-card.ready .oven-window {background: #f0a040; box-shadow: 0 0 22px #ffc76a; animation: ready-pulse 1s ease-in-out infinite}
+@keyframes oven-heat {to {background: #cc7747; box-shadow: 0 0 14px #fbc189}}
+.carry-card p {margin-top: .4rem}
+
+/* Minigame shell */
+.cafe-minigame {position: relative; overflow: hidden}
+.minigame-head {display: flex; align-items: center; justify-content: space-between; gap: .5rem}
+.stage-pips {display: flex; gap: .3rem}
+.stage-pips i {width: .8rem; height: .8rem; border-radius: 50%; background: #e2cbb6; border: 2px solid #b48f7b}
+.stage-pips i.done {background: var(--teal); border-color: var(--teal-dark)}
+.stage-pips i.current {background: var(--gold); border-color: #9a6b17; animation: help-pulse 1s ease-in-out infinite}
+@keyframes help-pulse {50% {transform: scale(1.25)}}
+.patience-strip {display: block; height: 6px; margin: .45rem 0 .2rem; border-radius: 99px;
+  background: linear-gradient(90deg, #3b9a74 calc(var(--patience, 1) * 100%), #ead5bd 0); transition: background .3s}
+.patience-strip.urgent {background: linear-gradient(90deg, var(--bad) calc(var(--patience, 1) * 100%), #ead5bd 0); animation: help-pulse .8s ease-in-out infinite}
+.minigame-label {font-weight: 850; color: #573149; margin: .35rem 0 .1rem}
+.minigame-hint {color: var(--ink-soft); font-size: .9rem; margin: .2rem 0 .5rem}
+.miss-note {color: var(--bad); font-weight: 800}
+.minigame-extras {display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .6rem}
+.minigame-extras .cafe-button {flex: 1}
+.ready-banner {font: 900 1.6rem/1.1 Georgia, serif; text-align: center; color: var(--teal); animation: coach-in .35s cubic-bezier(.3, 1.5, .5, 1)}
+.recipe-progress {color: #813c59; font-weight: 800}
+
+/* Ingredient tiles (recipe, memory, pack) */
+.recipe-sequence {display: flex; flex-wrap: wrap; gap: .35rem; list-style: none; padding: .5rem; margin: .2rem 0 .6rem;
+  border-radius: .9rem; background: #fff0db; border: 1px dashed #d8b08f; min-height: 3.4rem}
+.recipe-sequence li {display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .55rem .25rem .3rem; border-radius: 99px;
+  background: #fffaf1; border: 2px solid #e3c4ab; font-size: .88rem}
+.recipe-sequence li b {display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: #f3e0c8; font-size: 1rem}
+.recipe-sequence li.next {border-color: var(--gold); background: #fff3c4; animation: glow 1.2s ease-in-out infinite}
+.recipe-sequence li.done {border-color: #8fc0a0; background: #e8f4e6; color: #2f6a4c}
+.recipe-sequence li.done b {background: #3b9a74; color: #fff}
+.recipe-sequence.revealed li {animation: card-in .25s ease both}
+.ingredient-grid {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem}
+.ingredient-tile {flex-direction: column; min-height: 84px; padding: .45rem; background: #fff6e6; border-color: #d8b597; gap: .15rem}
+.ingredient-tile b {font-size: 1.9rem; line-height: 1}
+.ingredient-tile span {font-size: .95rem}
+.ingredient-tile:enabled:active {background: #ffe6b8}
+.peek-button {width: 100%; margin-top: .55rem}
+.packing-tray {display: grid; gap: .35rem; grid-template-columns: repeat(2, minmax(0, 1fr)); list-style: none; padding: .45rem; margin: .4rem 0 .7rem;
+  border: 2px solid #b3846a; border-radius: .9rem; background: #e8bba0; box-shadow: inset 0 2px 5px #71473840}
+.packing-tray li {display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: .4rem; min-height: 3.3rem; padding: .35rem .5rem;
+  border-radius: .55rem; border: 1px solid #b68b72; background: #ffefdc; line-height: 1.15}
+.packing-tray li b {grid-row: span 2; font-size: 1.5rem}
+.packing-tray small {color: #784b52; font-size: .7rem; font-weight: 800}
+.packing-tray strong {font-size: .86rem; overflow-wrap: anywhere}
+.packing-tray .packing-next {background: #fff5b8; border: 2px solid #b57b43}
+.packing-tray .packed {background: #d4efcc; border-color: #739260; animation: portion .25s cubic-bezier(.3, 1.7, .5, 1)}
+@keyframes portion {from {transform: scale(.85)}}
+
+/* Pour, fizz, brew */
+.pour-cup, .fizz-glass {position: relative; display: grid; place-items: center; width: 9rem; height: 7.5rem; margin: .4rem auto}
+.pour-cup span {position: absolute; width: 74%; height: 70%; bottom: 0; overflow: hidden; border: 4px solid #b4667a; border-radius: 10% 10% 42% 42%; background: #ffe5ef}
+.pour-cup span::before {content: ''; position: absolute; inset: auto 0 0; height: calc(var(--fill, 0) * 100%);
+  background: linear-gradient(#fff0bb 8%, #a65338 14%, #7f3c27)}
+.pour-cup span::after {content: ''; position: absolute; left: 0; right: 0; bottom: calc(var(--target, .5) * 100%); border-top: 3px dashed #2f8a5f}
+.pour-cup i {width: 12%; height: 45%; background: linear-gradient(#eebb8f, #aa6342); border-radius: 99px; position: absolute; left: 44%; top: 0;
+  opacity: 0; transition: opacity .15s}
+.minigame-area.running .pour-cup i {opacity: 1}
+.pour-cup b {position: absolute; right: -8%; top: 30%; width: 22%; height: 30%; border: 4px solid #b4667a; border-left: 0; border-radius: 0 50% 50% 0}
+.fizz-glass span, .fizz-glass i {width: 4.2rem; height: 4.2rem; position: absolute; border: 4px solid #a9509b; border-radius: 50%}
+.fizz-glass span {border-color: #51a187; background: #bef5d2aa}
+.fizz-glass i {transform: scale(var(--ring, .1)); background: radial-gradient(circle at 28% 20%, white, #cf90ed70 40%, transparent)}
+.fizz-glass b {display: none}
+.brew-gauge {width: 9rem; aspect-ratio: 1; margin: .5rem auto .8rem; border: 4px solid #ab716a; border-radius: 50%; position: relative; isolation: isolate;
+  background: #fff1da; box-shadow: 0 .2rem 0 #a0655e33, inset 0 0 0 .2rem #f1cdb6}
+.brew-gauge span {position: absolute; inset: .55rem; border-radius: 50%;
+  background: conic-gradient(from 225deg, #f5c4cb 0 var(--zone-start), #5fb37a var(--zone-start) var(--zone-end), #f5c4cb var(--zone-end) 270deg, transparent 270deg);
+  mask: radial-gradient(transparent 56%, #000 58%)}
+.brew-gauge i {position: absolute; bottom: 50%; left: calc(50% - .15rem); width: .3rem; height: 38%; border-radius: 1rem; background: #75334d;
+  transform-origin: center bottom; transform: rotate(var(--needle, -135deg))}
+.brew-gauge::after {content: ''; position: absolute; left: 50%; top: 50%; width: .8rem; height: .8rem; border-radius: 50%; background: #75334d; transform: translate(-50%, -50%)}
+.brew-gauge b {display: none}
+.cafe-pour {height: 34px; position: relative; margin: .6rem 0 .9rem; background: #f4bacb; border-radius: 99px; overflow: hidden; border: 2px solid #d48aa0}
+.cafe-pour span {position: absolute; left: clamp(0%, var(--zone-start, 40%), 100%); right: calc(100% - var(--zone-end, 65%)); inset-block: 0; background: #7cbc88;
+  transition: background .1s}
+.cafe-pour.in-zone span {background: #4fc47a; box-shadow: 0 0 14px #4fc47a}
+.cafe-pour i {position: absolute; inset-block: -2px; left: -3px; width: 6px; background: #672543; border-radius: 3px; will-change: transform}
+.timing-button.in-zone {background: #2f9a5f; border-color: #1f6c43}
+.minigame-area.landed .pour-cup span::before {animation: settle .4s ease}
+@keyframes settle {50% {filter: brightness(1.15)}}
+
+/* Measure */
+.measure-glass {position: relative; width: 6.5rem; height: 7rem; margin: .4rem auto; border: 4px solid #a9739a; border-radius: 8% 8% 29% 29%;
+  overflow: hidden; display: flex; align-items: end; background: repeating-linear-gradient(0deg, #e8b9d767 0 1px, transparent 1px 10px)}
+.measure-glass span {width: 100%; height: 0; background: linear-gradient(#f7ce9b, #a2614c); transition: height .12s ease-out}
+.measure-mark {position: absolute; left: 0; right: 0; height: var(--band, 8%); transform: translateY(50%); background: #2f8a5f33;
+  border-block: 2px dashed #2f8a5f}
+.measure-glass.on-target {border-color: #2f8a5f; box-shadow: 0 0 14px #5fc48b}
+.cafe-measure {display: grid; grid-template-columns: 1fr auto; gap: .35rem .6rem; margin: .45rem 0 .5rem}
+.measure-target {justify-self: end; font-weight: 850; color: #2f6a4c}
+.cafe-measure input {grid-column: 1; min-height: 48px; width: 100%; accent-color: #874969}
+.cafe-measure output {align-self: center; font-variant-numeric: tabular-nums; font-weight: 850}
+.nudges {display: grid; grid-template-columns: repeat(4, 1fr)}
+.nudge {min-height: 48px; padding: .3rem; font-variant-numeric: tabular-nums}
+
+/* Whisk */
+.whisk-bowl {position: relative; width: min(17rem, 100%); aspect-ratio: 1; margin: .6rem auto; border-radius: 50%; touch-action: none;
+  border: 5px solid #719178; background: conic-gradient(#9eb86c calc(var(--strokes, 0) * 12.5%), #d5e6a9 0);
+  box-shadow: inset 0 0 0 .6rem #f0f4c587; display: grid; place-items: center}
+.whisk-center {font-size: 3rem; pointer-events: none}
+.whisk-point {position: absolute; min-width: 52px; min-height: 52px; padding: 0; border-radius: 50%}
+.whisk-point:nth-of-type(1) {top: .2rem}
+.whisk-point:nth-of-type(2) {right: .2rem}
+.whisk-point:nth-of-type(3) {bottom: .2rem}
+.whisk-point:nth-of-type(4) {left: .2rem}
+.whisk-point.next-point {background: #fbd16d; border-color: #80522d; box-shadow: 0 0 14px #ffc85f; animation: glow 1s ease-in-out infinite}
+@keyframes glow {50% {box-shadow: 0 0 0 6px #ffd77a99, 0 0 18px #ffc85f}}
+
+/* Decorate */
+.decorating-worktop {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin: .5rem 0}
+.decorating-board {display: grid; gap: .25rem; align-content: start; text-align: center}
+.decorating-board > strong {font-size: .88rem}
+.decorating-grid {display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .2rem; padding: .35rem; border: 2px solid #ad786a; border-radius: .8rem; aspect-ratio: 1}
+.stencil-grid {background: #f3e4cb}
+.pastry-grid {background: #e7a765}
+.decorating-grid span, .decorating-grid button {display: grid; place-items: center; min-width: 0; min-height: 0; aspect-ratio: 1;
+  border: 1px solid #ad786a86; border-radius: .45rem; background: #fff2da; position: relative; padding: 0}
+.decorating-grid button {cursor: pointer; background: linear-gradient(#ffe1aa, #ffcd8f); touch-action: manipulation}
+.decorating-grid .dotted::after, .decorating-grid [aria-pressed=true]::after {content: ''; display: block; width: 58%; aspect-ratio: 1; border-radius: 50%;
+  border: 1px solid #9e365d; background: radial-gradient(circle at 33% 28%, #ffc8df, #c5507d 63%, #a63d67); box-shadow: 0 .15rem 0 #94305240; pointer-events: none}
+.decorating-grid [aria-pressed=true]::after {animation: portion .2s ease-out}
+
+/* Orbit, balance, trail, team */
+.comet-track {height: 3.2rem; width: 100%; display: grid; grid-template-columns: repeat(8, 1fr); position: relative; overflow: hidden;
+  background: linear-gradient(90deg, #453454, #2a3451); border: 2px solid #4f3a60; border-radius: .8rem; margin: .3rem 0 .6rem}
+.comet-track span {border-right: 1px solid #fff2d335; display: grid; place-items: center}
+.comet-track .comet-target {background: #ffda7b; color: #573951; font-size: 1.3rem}
+.comet-cursor {position: absolute; top: .1rem; bottom: .1rem; left: -3px; width: .4rem; background: #fff9ea; border-radius: 1rem;
+  box-shadow: 0 0 12px #ffb987; will-change: transform}
+.balance-scale {position: relative; height: 3rem; margin: .4rem auto .2rem; width: min(100%, 16rem)}
+.scale-beam {position: absolute; left: 8%; right: 8%; top: 1.1rem; height: .35rem; border-radius: .3rem; background: #9c647a;
+  transform: rotate(var(--tilt, 0deg)); transition: transform .25s cubic-bezier(.3, 1.5, .5, 1)}
+.scale-target {position: absolute; left: 50%; top: 1.45rem; transform: translateX(-50%); display: grid; place-items: center; width: 2.2rem; height: 1.5rem;
+  border-radius: .4rem; background: #573149; color: #fff; font-size: .9rem}
+.balance-weights {display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .4rem; margin: .3rem 0}
+.balance-weights .weight {min-width: 0; min-height: 56px; padding: 0; font-size: 1.25rem; font-weight: 900}
+.trail-board {display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .3rem; width: min(100%, 18rem); margin: .3rem auto; padding: .35rem;
+  border-radius: .8rem; background: #dacdcf}
+.trail-board .trail-cell {min-width: 0; min-height: 0; aspect-ratio: 1; padding: 0; font-size: 1.3rem; background: #fff7e8; border-color: #ab8ba4; box-shadow: none}
+.trail-board .trail-cell:disabled {opacity: 1; color: #8e7591}
+.trail-board .trail-wall:disabled {background: #604766; border-color: #604766}
+.trail-board [aria-pressed=true], .balance-weights [aria-pressed=true] {background: var(--teal); color: #fffaec; border-color: #1c5c52}
+.puzzle-feedback {font-weight: 750; color: #62395d}
+.crew-request {border: 2px solid #c6a8c8; border-left: 6px solid #885995; border-radius: 1rem; background: #f5ebf2; color: #452e4c;
+  padding: .7rem .8rem; margin: .55rem 0; display: grid; gap: .45rem}
+.crew-request h3, .crew-request p {margin: 0}
+.crew-timing {font-weight: 850; font-variant-numeric: tabular-nums; color: #62516d}
+.crew-timing:empty {display: none}
+.crew-live {font-weight: 850; color: #205e52}
+.signal-count {font-size: 1.05rem}
+.signal-sequence {display: flex; flex-wrap: wrap; gap: .35rem; margin: 0; padding: 0; list-style: none}
+.signal-sequence li {background: #fff5e5; border: 2px solid #c4a3c5; border-radius: .6em; padding: .4em .7em; font-weight: 800; font-size: 1.1rem}
+.signal-sequence li.current {background: #674076; color: #fff7e8}
+.signal-sequence li.called {color: #3b6658; background: #e3eee0}
+.signal-pad {display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem}
+.signal-key {flex-direction: column; min-height: 76px; gap: 0}
+.signal-key b {font-size: 1.8rem; line-height: 1; color: #774785}
+.cafe-button.charged {animation: charged .5s ease-in-out infinite alternate}
+@keyframes charged {to {box-shadow: 0 5px 0 var(--teal-dark), 0 0 22px #ffd36a}}
+
+/* ---- Phone page (pad.js host) ---- */
+body[data-game=cafe] {color-scheme: light; --base: #f6e7cf; --panel: #fff8ea; --edge: #c99d84; --text: #3b2836; --muted: #6c4a58; --accent: #246f63;
+  background: radial-gradient(ellipse at top, #fff1d3, #efd9bc 82%); color: #3b2836; overflow: auto; touch-action: manipulation}
+body[data-game=cafe] header {display: flex; border-bottom: 1px solid #c79b86; padding-bottom: .3rem}
+body[data-game=cafe] #system-buttons:empty {display: none}
+body[data-game=cafe] #leave {min-height: 40px; padding: .3rem .7rem; border-radius: 99px; background: #fff4e3; border-color: #c99d84; color: #5d2a3e; font-size: .85rem}
+body[data-game=cafe] .controller-viewport {position: static; width: 100%; height: auto; min-height: 100dvh; transform: none; --pad-height: 100dvh; overflow: visible}
+body[data-game=cafe] main {display: flex; flex-direction: column; align-items: stretch; max-width: 640px; min-height: 100dvh; height: auto; margin: auto;
+  padding: max(.6rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.5rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+  gap: .55rem}
+body[data-game=cafe] #controls:not([hidden]) {display: flex; flex-direction: column; align-items: stretch; justify-items: stretch; flex: 1 0 auto; gap: .55rem; touch-action: pan-y}
+body[data-game=cafe] #actions, body[data-game=cafe] #aim {display: none}
+body[data-game=cafe] .cafe-pad {flex: 1 0 auto; padding: .8rem; background: #fffaf0; border: 1px solid #dbbca0; border-radius: 1.2rem; box-shadow: 0 3px #64405328}
+body[data-game=cafe] .cafe-pad-title {display: none}
+body[data-game=cafe] .controller-footer {min-height: 0}
+body[data-game=cafe] #hint {font-size: .8rem}
+body.cafe-busy #hint, body.cafe-offshift #hint:empty {display: none}
+body.cafe-busy .cafe-location-status {display: none}
+body.cafe-busy .cafe-locations .cafe-station {min-height: 48px; font-size: .62rem}
+body.cafe-busy .cafe-locations .recipe-art {width: 1.2rem; height: 1.2rem}
+
+/* HUD */
+.cafe-hud {display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto auto; align-items: center; gap: .45rem; padding: .45rem .6rem;
+  border-radius: 1.1rem; background: #5d2a3e; color: #fff7ea; box-shadow: 0 4px 0 #3e1b2a; position: sticky; top: max(.3rem, env(safe-area-inset-top)); z-index: 20}
+.cafe-hud[hidden] {display: none}
+.hud-badge {position: relative; width: 2.8rem; height: 2.8rem; border-radius: 50%; display: grid; place-items: end center; overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #fff3df, #f1c9b4); border: 3px solid var(--cat-fur, #ffd79d)}
+.hud-badge svg {width: 82%; color: var(--cat-fur, #ffd79d); transform: translateY(8%)}
+.hud-seat {position: absolute; top: -2px; left: -2px; display: grid; place-items: center; width: 1.15rem; height: 1.15rem; border-radius: 50%;
+  font-size: .7rem; background: #fff7ea; color: #5d2a3e}
+.hud-who {display: grid; min-width: 0; line-height: 1.15}
+.hud-who strong {font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap}
+.hud-who small {font-size: .76rem; color: #ffd9c7; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap}
+.hud-clock {font: 800 1.2rem/1 ui-monospace, monospace; font-variant-numeric: tabular-nums}
+.hud-clock.urgent {color: #ffb36b; animation: hud-pulse 1s ease-in-out infinite}
+@keyframes hud-pulse {50% {transform: scale(1.12)}}
+.hud-money {font-weight: 850; color: #ffe08a}
+.hud-money.pop, .hud-stars.pop {animation: star-pop .6s cubic-bezier(.3, 1.8, .5, 1)}
+.hud-stars {color: #ffd25e; letter-spacing: .05em; font-size: .95rem}
+@keyframes star-pop {40% {transform: scale(1.45)}}
+.hud-pause {appearance: none; width: 40px; height: 40px; border: 2px solid #ffd9c7; border-radius: .7rem; background: transparent; color: #fff7ea;
+  font: 800 .95rem system-ui, sans-serif; cursor: pointer}
+.hud-pause[hidden] {display: none}
+@media (max-width: 370px) {.cafe-hud {grid-template-columns: auto minmax(0, 1fr) auto auto auto} .hud-stars {display: none}}
+
+/* Thumb dock: stick left, A right, like the other Couch Party controllers. */
+.cafe-dock {position: sticky; bottom: 0; z-index: 20; display: grid; grid-template-columns: 1fr 1fr; align-items: center; justify-items: center;
+  gap: .6rem; padding: .55rem .4rem max(.5rem, env(safe-area-inset-bottom)); margin: 0 -.2rem; border-radius: 1.4rem 1.4rem 0 0;
+  background: #f6e7cfee; box-shadow: 0 -8px 18px -12px #602b4140; backdrop-filter: blur(4px)}
+.cafe-dock[hidden] {display: none}
+body[data-game=cafe] .cafe-dock #movement:not([hidden]) {display: grid; position: static; margin: 0; padding: 0; gap: .2rem; grid-area: auto; width: auto}
+body[data-game=cafe] .cafe-dock .stick {width: clamp(118px, 36vw, 150px); min-width: 0; border: 3px solid #27534a;
+  background: radial-gradient(circle, #2b6358 30%, #3f8676 31% 67%, #2b6358 68%)}
+body[data-game=cafe] .cafe-dock .stick .knob {background: #ffe9bd; border: 3px solid #61464b; box-shadow: 0 4px 10px #0005}
+body[data-game=cafe] .cafe-dock .stick.active {border-color: #ffd77a}
+body[data-game=cafe] .cafe-dock .stick[aria-disabled=true] {opacity: .55}
+body[data-game=cafe] .cafe-dock #move-label {font-size: .8rem; color: #6c4a58}
+.cafe-quick {appearance: none; display: grid; place-items: center; align-content: center; gap: .1rem; width: clamp(118px, 36vw, 150px); aspect-ratio: 1;
+  border-radius: 50%; border: 3px solid #6d2238; background: radial-gradient(circle at 40% 30%, #c45574, #a8405a 60%, #8b2f4a); color: #fff7ea;
+  box-shadow: 0 6px 0 #5b1d31, 0 10px 22px #5b1d3144; cursor: pointer; padding: .8rem; text-align: center; touch-action: manipulation;
+  transition: transform .08s ease, box-shadow .08s ease}
+.cafe-quick .face-letter {font: 900 1.9rem/1 system-ui, sans-serif}
+.cafe-quick .quick-label {font: 800 .82rem/1.15 system-ui, sans-serif; max-width: 100%; overflow-wrap: anywhere; text-wrap: balance}
+.cafe-quick.walk {background: radial-gradient(circle at 40% 30%, #3f9282, #2a7466 60%, #1f5a50); border-color: #173f3c; box-shadow: 0 6px 0 #173f3c, 0 10px 22px #173f3c44}
+.cafe-quick:enabled:active, .cafe-quick.pressed {transform: translateY(5px) scale(.97); box-shadow: 0 1px 0 #5b1d31}
+.cafe-quick:disabled {background: #e8d4c0; border-color: #c9ab95; color: #8a6d70; box-shadow: 0 4px 0 #c9ab95; cursor: default}
+
+/* Landscape phones: dock beside the panel */
+@media (orientation: landscape) and (max-height: 560px) {
+  body[data-game=cafe] main {max-width: none}
+  body[data-game=cafe] #controls:not([hidden]) {display: grid; grid-template-columns: minmax(0, 1fr) 15.5rem; grid-template-rows: auto minmax(0, 1fr); align-items: start}
+  body[data-game=cafe] .cafe-hud {grid-column: 1 / -1}
+  body[data-game=cafe] .cafe-pad {grid-column: 1; grid-row: 2}
+  .cafe-dock {grid-column: 2; grid-row: 2; position: sticky; top: 4.2rem; border-radius: 1.4rem; grid-template-columns: 1fr 1fr; padding: .5rem}
+  body[data-game=cafe] .cafe-dock .stick, .cafe-quick {width: 6.8rem}
+  body.cafe-busy #controls:not([hidden]) {grid-template-columns: minmax(0, 1fr)}
+  .ingredient-grid {grid-template-columns: repeat(4, minmax(0, 1fr))}
+  .pour-cup, .fizz-glass {height: 5.5rem}
 }
 
-/* Shared visual language for the gamepad panels and the portrait phone app. */
-.recipe-art {display:inline-block;width:1.32em;height:1.32em;flex:none;vertical-align:middle}
-.cafe-pad {color:#392a3d}
-.cafe-pad h2,.cafe-pad h3 {color:#573149}
-.cafe-pad h3.recipe-heading {display:flex;align-items:center;gap:.45rem}
-.cafe-pad .recipe-heading .recipe-art {width:1.8rem;height:1.8rem}
-.cafe-button {color:#503648;background:#f7e6cb;border-color:#c99d84;box-shadow:0 2px #7d566029}
-.cafe-button:hover {background:#ffeccf}
-.cafe-button:active {box-shadow:none;transform:translateY(1px)}
-.cafe-button.primary {color:#fff2dc;background:#246f63;border-color:#205d53;box-shadow:0 2px #173f3c}
-.cafe-button.primary:hover {background:#2d7b6f}
-.cafe-actions .ticket-button {display:inline-flex;align-items:center;gap:.42rem;background:#fff2d8;border-color:#be8b72;border-left-color:#b45369}
-.cafe-actions .ticket-button .recipe-art {width:1.7rem;height:1.7rem}
-.cafe-locations .cafe-button[disabled] {background:#286f64;color:#fff6e4;opacity:1}
-.cafe-locations .cafe-button.next-stop {background:#f1cb7d;color:#4b343d;border-color:#ad814c}
-.cafe-upgrade,.cafe-care,.cafe-shift-brief,.cafe-recipe,.packing-tray li {background:#f6ead6;border-color:#e1bea1;color:#513747}
-.cafe-shop-categories [aria-pressed=true] {background:#246f63;border-color:#20594f;color:#fff3dd}
-body[data-game=cafe] {background:radial-gradient(ellipse at top,#fff1d3,#efd9bc 82%);color:#392a3d}
-body[data-game=cafe] main>header {border-bottom:1px solid #b78774;padding-bottom:.35rem}
-body[data-game=cafe] .cafe-pad {background:#fff8e8;border-color:#dbbca0;box-shadow:0 3px #64405328}
-body[data-game=cafe] #movement .stick {border-color:#27534a;background:radial-gradient(ellipse at 45% 30%,#4a8e7e,#225850)}
-body[data-game=cafe] #movement .stick .knob {background:#ffe9bd;border-color:#61464b}
-body[data-game=cafe] #movement .stick[aria-disabled=true] {opacity:.55;cursor:default}
+/* Shared-screen practice pads (gamepads or mouse) */
+.practice .cafe-pad {font-size: .95rem}
+.practice .cafe-button.big-action {min-height: 56px; font-size: 1.05rem}
+.practice .ingredient-tile {min-height: 64px}
+.practice .ingredient-tile b {font-size: 1.4rem}
+.practice .pour-cup, .practice .fizz-glass {width: 7rem; height: 5.5rem}
+.practice .brew-gauge {width: 7rem}
 
-/* Festival recipes and two-station jobs */
-.cafe-locations .help-stop:not(:disabled) {border-color:#865593;box-shadow:inset 0 0 0 2px #e6caee}
-.crew-request {border:1px solid #c6a8c8;border-left:4px solid #885995;border-radius:.65rem;
-  background:#f5ebf2;color:#452e4c;padding:.65rem .75rem;margin:.5rem 0;display:grid;gap:.45rem}
-.crew-request h3,.crew-request p {margin:0}
-.crew-request .crew-timing {font-weight:800;font-variant-numeric:tabular-nums;color:#62516d}
-.crew-live {font-weight:800;color:#205e52}
-.signal-sequence {display:flex;flex-wrap:wrap;gap:.3rem;margin:0;padding:0;list-style:none}
-.signal-sequence li {background:#fff5e5;border:1px solid #c4a3c5;border-radius:.45em;padding:.32em .55em;font-weight:700}
-.signal-sequence li.current {background:#674076;color:#fff7e8}
-.signal-sequence li.called {color:#3b6658;background:#e3eee0}
-.signal-sequence button::before {display:inline-block;padding-right:.26em;font-weight:800;color:#774785}
-.signal-sequence [data-symbol=moon]::before {content:'☾'}
-.signal-sequence [data-symbol=star]::before {content:'✦'}
-.signal-sequence [data-symbol=fish]::before {content:'◇'}
-.signal-sequence [data-symbol=paw]::before {content:'✿'}
-.comet-track {height:2.45rem;width:100%;display:grid;grid-template-columns:repeat(8,1fr);
-  position:relative;overflow:hidden;background:linear-gradient(90deg,#453454,#2a3451);
-  border:1px solid #4f3a60;border-radius:.55rem;margin:.2rem 0}
-.comet-track span {border-right:1px solid #fff2d335;display:grid;place-items:center}
-.comet-track .comet-target {background:#ffda7b;color:#573951;font-size:1.15rem}
-.comet-cursor {position:absolute;top:.05rem;bottom:.05rem;left:0;width:.32rem;transform:translateX(-50%);
-  background:#fff9ea;border:1px solid #66395b;border-radius:1rem;box-shadow:0 0 9px #ffb987}
-.trail-board,.balance-weights {display:grid;gap:.33rem;width:min(100%,16rem);margin:.2rem 0}
-.trail-board {grid-template-columns:repeat(4,minmax(0,1fr));padding:.35rem;border-radius:.55rem;background:#dacdcf}
-.trail-board .cafe-button {min-width:0;min-height:2.35rem;padding:0;line-height:1;font-size:1.15rem;
-  background:#fff7e8;border-color:#ab8ba4;color:#5d325e}
-.trail-board .cafe-button:disabled {opacity:1;color:#8e7591}
-.trail-board .trail-wall:disabled {background:#604766;color:#aa89a8;border-color:#604766}
-.trail-board .cafe-button[aria-pressed=true],.balance-weights [aria-pressed=true] {background:#286c60;color:#fffaec;border-color:#1c5c52}
-.balance-weights {grid-template-columns:repeat(5,minmax(0,1fr));padding-top:.8rem;position:relative}
-.balance-weights::before {content:'';position:absolute;top:.25rem;left:20%;width:60%;height:.23rem;border-radius:.3rem;
-  background:#9c647a;transform:rotate(var(--scale-tilt,0deg));transition:transform .22s ease}
-.balance-weights .cafe-button {min-width:0;padding:.35rem .12rem;font-weight:800}
-.puzzle-feedback {font-weight:750;color:#62395d}
-@media(prefers-reduced-motion:reduce) {.balance-weights::before {transition:none}}
-
-.cafe-story {margin:.48rem 0;border:1px solid #d6af93;border-inline-start:3px solid #a74f66;border-radius:.55rem;
-  background:#fff2da;color:#4d3547}
-.cafe-story-title {padding:.52rem .65rem;cursor:pointer}
-.cafe-story-title>small {display:inline-block;margin-inline-end:.45rem;color:#80475a;font-weight:800}
-.cafe-story blockquote {margin:0;padding:.08rem .8rem .65rem}
-.cafe-story blockquote p {margin:.22rem 0 .45rem;line-height:1.44}
-.cafe-story blockquote small {color:#2a6156;font-weight:750}
-
-/* ---- Phone second screen: HUD, menu, tactile buttons ---- */
-.cafe-hud {display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;align-items:center;gap:.55rem;
-  padding:.5rem .7rem;border-radius:1rem;background:#5d2a3e;color:#fff7ea;box-shadow:0 4px 0 #3e1b2a}
-.cafe-hud[hidden] {display:none}
-.hud-badge {position:relative;width:2.9rem;height:2.9rem;border-radius:50%;display:grid;place-items:end center;overflow:hidden;
-  background:radial-gradient(circle at 50% 35%,#fff3df,#f1c9b4);border:3px solid var(--cat-fur,#ffd79d)}
-.hud-badge svg {width:82%;color:var(--cat-fur,#ffd79d);transform:translateY(8%)}
-.hud-seat {position:absolute;top:-2px;left:-2px;display:grid;place-items:center;width:1.15rem;height:1.15rem;border-radius:50%;
-  font-size:.7rem;background:#fff7ea;color:#5d2a3e}
-.hud-who {display:grid;min-width:0;line-height:1.15}
-.hud-who strong {font-size:1rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hud-who small {font-size:.76rem;color:#ffd9c7;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hud-clock {font:800 1.35rem/1 ui-monospace,monospace;font-variant-numeric:tabular-nums}
-.hud-clock.urgent {color:#ffb36b;animation:hud-pulse 1s ease-in-out infinite}
-@keyframes hud-pulse {50% {transform:scale(1.12)}}
-.hud-money {font-weight:850;color:#ffe08a}
-.hud-stars {color:#ffd25e;letter-spacing:.05em;font-size:1.05rem}
-.hud-stars.pop {animation:star-pop .6s cubic-bezier(.3,1.8,.5,1)}
-@keyframes star-pop {40% {transform:scale(1.5)}}
-.hud-pause {appearance:none;border:1px solid #ffd9c7;border-radius:.6rem;background:transparent;color:#fff7ea;
-  font:700 .8rem system-ui,sans-serif;padding:.35rem .5rem;min-height:36px;cursor:pointer}
-.hud-pause[hidden] {display:none}
-@media (max-width:380px) {.cafe-hud {grid-template-columns:auto minmax(0,1fr) auto auto;}.hud-stars {display:none}}
-
-.cafe-menu {display:grid;gap:.55rem;margin:.4rem 0 .8rem}
-.cafe-menu-option {appearance:none;display:grid;justify-items:start;gap:.1rem;width:100%;padding:.85rem 1rem;text-align:left;cursor:pointer;
-  border:2px solid #c98f84;border-radius:1rem;background:#fffaf1;color:#5d2a3e;box-shadow:0 4px 0 #d9a08e;font:inherit;
-  transition:transform .1s ease,box-shadow .1s ease}
-.cafe-menu-option strong {font-size:1.15rem}
-.cafe-menu-option small {font-size:.85rem;color:#83566a;font-weight:650}
-.cafe-menu-option.primary {background:linear-gradient(#a8405a,#8b2f4a);border-color:#6d2238;color:#fff7ea;box-shadow:0 5px 0 #5b1d31}
-.cafe-menu-option.primary small {color:#ffe1cf}
-.cafe-menu-option:enabled:active {transform:translateY(4px);box-shadow:0 1px 0 #d9a08e}
-.cafe-menu-option:disabled {opacity:.55;box-shadow:none;cursor:default}
-.cafe-note {padding:.7rem .8rem;border-radius:.8rem;background:#fff0db;font-weight:700}
-.cafe-coat {display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin:.2rem 0 .7rem}
-.cafe-coat small {flex-basis:100%;font-weight:800;color:#7d4a5b}
-.coat-swatch {appearance:none;width:2.6rem;height:2.6rem;border-radius:50%;border:3px solid #fff;cursor:pointer;
-  background:var(--swatch);box-shadow:0 0 0 2px #d6aaa0}
-.coat-swatch[aria-pressed=true] {box-shadow:0 0 0 3px #5d2a3e;transform:scale(1.08)}
-
-/* Bigger, springier buttons everywhere on the phone. */
-body[data-game=cafe] .cafe-button {min-height:52px;border-radius:.9rem;border-width:2px;box-shadow:0 3px 0 #d39aa9;
-  transition:transform .08s ease,box-shadow .08s ease}
-body[data-game=cafe] .cafe-button:enabled:active {transform:translateY(3px);box-shadow:none}
-body[data-game=cafe] .cafe-button.primary {min-height:58px;font-size:1.08rem;box-shadow:0 4px 0 #4d2336}
-body[data-game=cafe] .cafe-pad > h2:first-child {display:none}
-body[data-game=cafe] .cafe-locations .cafe-button {display:grid;justify-items:center;gap:.1rem;min-height:64px;box-shadow:0 2px 0 #d39aa9}
-.cafe-locations .recipe-art {width:1.6rem;height:1.6rem;font-size:1.2rem;line-height:1}
-.cafe-actions .ticket-button {display:flex;align-items:center;gap:.5rem;font-size:1.05rem;min-width:46%}
-.ticket-button .recipe-art {width:2.3rem;height:2.3rem;flex:none}
-.recipe-heading .recipe-art {width:2.2rem;height:2.2rem;vertical-align:middle;margin-right:.35rem}
-body.cafe-busy .cafe-pad {min-height:calc(100dvh - 9rem)}
-body.cafe-busy .cafe-minigame .cafe-button.primary {width:100%;min-height:72px;font-size:1.25rem}
-body.cafe-busy .pour-cup,body.cafe-busy .fizz-glass {width:9rem;height:7rem}
-body.cafe-busy .cafe-pour {height:34px}
-body.cafe-busy .whisk-bowl {width:min(17rem,100%)}
-body.cafe-busy .measure-glass {width:6rem;height:6rem}
-body.cafe-busy #hint,body.cafe-offshift #hint:empty {display:none}
-.cafe-resume {width:100%}
-body[data-game=cafe] #controls:not([hidden]) {grid-template-rows:auto minmax(0,1fr) auto}
-body[data-game=cafe] .cafe-hud {grid-row:1;position:sticky;top:0;z-index:4}
-body[data-game=cafe] .cafe-pad {grid-row:2}
-body[data-game=cafe] #movement {grid-row:3}
-@media (orientation:portrait) {body[data-game=cafe] #movement:not([hidden]) {grid-row:3}}
-.cafe-hud {grid-template-columns:auto minmax(0,1fr) auto auto auto auto;gap:.45rem}
-.hud-clock {font-size:1.2rem}
-.hud-stars {font-size:.95rem}
-.hud-pause {width:36px;padding:0;font-size:.95rem}
-body.cafe-busy .cafe-pad h3:has(+ .cafe-locations),body.cafe-busy .cafe-location-status {display:none}
-body.cafe-busy .cafe-locations {grid-template-columns:repeat(6,minmax(0,1fr));padding:.25rem;gap:.25rem}
-body.cafe-busy .cafe-locations .cafe-button,body.cafe-busy .cafe-locations .cafe-button:last-child {grid-column:span 1;min-height:48px;
-  font-size:.62rem;padding:.2rem .1rem;line-height:1.05;box-shadow:none}
-body.cafe-busy .cafe-locations .recipe-art {width:1.25rem;height:1.25rem}
+@media (prefers-reduced-motion: reduce) {
+  .cafe-pad *, .cafe-quick, .cafe-toast.show {animation: none !important; transition: none !important}
+  .cafe-toast.show {opacity: 1; transform: translate(-50%, -50%)}
+}

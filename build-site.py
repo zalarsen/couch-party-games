@@ -65,11 +65,8 @@ def build(output, relay):
         (destination / "index.html").write_text(html)
         for asset in assets.split():
             if folder == "Oscar Cafe" and asset == "game.js":
-                js = (ROOT / folder / asset).read_text().replace("./controller.js", f"./controller.js?v={revision}")
-                js = js.replace("./checkpoint.js", f"./checkpoint.js?v={revision}")
-                js = js.replace("./story.js", f"./story.js?v={revision}")
-                js = js.replace("./audio.js", f"./audio.js?v={revision}")
-                js = js.replace("./fx.js", f"./fx.js?v={revision}")
+                # Version every module game.js imports so a new release never mixes cached files.
+                js = re.sub(r"from '\./([\w-]+\.js)'", rf"from './\1?v={revision}'", (ROOT / folder / asset).read_text())
                 js = js.replace("staff.svg#staff", f"staff.svg?v={revision}#staff")
                 (destination / asset).write_text(js)
             elif folder == "Oscar Cafe" and asset == "style.css":

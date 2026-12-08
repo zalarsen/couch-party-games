@@ -3,6 +3,7 @@ import {createCheckpointStore} from './checkpoint.js';
 import {storyChapters, epilogue} from './story.js';
 import {createCafeAudio} from './audio.js';
 import {floatText, burst, banner, countdown} from './fx.js';
+import {createFloor} from './floor.js';
 
 const {createCafe, readCheckpoint, menu, shifts, shiftFor, chapterFor, shopItems, recipeIds, goal, stations, workFor, medals, partyGoals, tableLimit, adoptionReward, coatFor, baseCampaignSeconds, orbitPeriod, balanceWeights, signalNames, trailMaps} = globalThis.oscarCafe;
 const $ = id => document.getElementById(id);
@@ -156,8 +157,15 @@ function handle(player, command) {
     return;
   }
   if (isPaused() || !command) return;
+  if (command.action === 'peek') {
+    showPeek(player, command);
+    return;
+  }
   const held = cafe.state.hands[player];
   const before = held && {id: held.id, step: held.step, stage: held.stage, status: held.status, errors: held.errors};
+  const servedId = command.action === 'serve' ? held?.id : undefined;
+  const work = held && workFor(held);
+  const brewCenter = work?.kind === 'brew' ? held.pattern?.[held.step] : undefined;
   if (!cafe.task(player, command)) return;
   if (['buy', 'next', 'adopt', 'serve', 'endless', 'sync', 'signal'].includes(command.action)) save();
   const after = cafe.state.hands[player];
@@ -165,13 +173,18 @@ function handle(player, command) {
     if (after.errors > before.errors || (after.lastMiss && ['orbit', 'signal', 'brew', 'fizz', 'measure', 'balance', 'trail', 'decorate', 'ingredient', 'pack', 'pour'].includes(command.action))) {
       audio.play('miss');
       buzz(player, [55, 45, 55]);
-      const worker = cafe.state.crew[player];
-      floatText(floor, '✗ Try again', worker.x, worker.y - 9, 'miss');
+      floorView.emote(player, missWords[work?.kind] ?? 'Oops!', 'miss');
     } else if (after.step !== before.step || after.stage !== before.stage || after.status !== before.status) {
-      audio.play(after.status === 'ready' ? 'star' : 'step', after.status === 'ready' ? .7 : 1);
-      buzz(player, after.status === 'ready' ? [25, 40, 25] : 18);
+      const done = after.status === 'ready' || after.stage !== before.stage;
+      audio.play(done ? 'star' : 'step', done ? .7 : 1);
+      buzz(player, done ? [25, 40, 25] : 18);
+      const rating = timingRating(work, before.step, command, brewCenter);
+      floorView.emote(player, done ? (after.status === 'ready' ? 'Order up!' : 'Next step!') : rating.text, rating.kind);
+      if (done) burst(floor, cafe.state.crew[player].x, cafe.state.crew[player].y - 12, '✦', 6);
     }
   }
+  if (servedId !== undefined) floorView.guestServed(servedId);
+  if (['feed', 'play', 'adopt'].includes(command.action)) floorView.fosterCared(command.target, command.action);
   if (command.action === 'claim') {
     audio.play('ticket');
     buzz(player, 14);
@@ -199,6 +212,42 @@ function handle(player, command) {
     receiptTimer = setTimeout(() => flash.classList.remove('show'), 1800);
   }
   render();
+}
+
+// Live minigame progress from a phone, drawn over that barista on the floor. Never touches the simulation.
+function showPeek(player, {target, value}) {
+  const held = cafe.state.hands[player];
+  if (!held || held.id !== target || !value || typeof value.kind !== 'string' || value.kind.length > 12) return;
+  const unit = number => Number.isFinite(number) && number >= -.05 && number <= 1.05;
+  const tiles = (list, size) => Array.isArray(list) && list.length <= size && list.every(cell => Number.isInteger(cell) && cell >= 0 && cell < size);
+  const clean = {kind: value.kind};
+  if (Array.isArray(value.zone) && value.zone.length === 2 && value.zone.every(unit)) clean.zone = value.zone;
+  if (unit(value.fill)) clean.fill = value.fill;
+  if (Number.isFinite(value.run) && value.run > 100 && value.run < 10000) {
+    clean.run = value.run;
+    clean.loop = value.loop === true;
+    clean.offset = Number.isFinite(value.offset) ? Math.max(0, Math.min(value.run, value.offset)) : 0;
+  }
+  if (tiles(value.cells, 9)) clean.cells = value.cells;
+  if (tiles(value.path, 16) && tiles(value.walls, 16) && Number.isInteger(value.end)) {
+    Object.assign(clean, {path: value.path, walls: value.walls, end: value.end, icon: typeof value.icon === 'string' ? value.icon.slice(0, 4) : ''});
+  }
+  if (typeof value.marks === 'string') clean.marks = value.marks.slice(0, 24);
+  floorView.peek(player, clean);
+}
+
+const missWords = {pour: 'Spilled!', fizz: 'Fizzled!', brew: 'Too bitter!', measure: 'Not quite!', decorate: 'Smudged!',
+  orbit: 'Missed it!', balance: 'Tipped!', trail: 'Lost the trail!', signal: 'Wrong signal!', pack: 'Wrong slot!'};
+const timingCenters = {pour: () => 945, fizz: step => [530, 930, 1240][step]};
+// How close a timing minigame landed: "Perfect!" for the middle of the window.
+function timingRating(work, step, command, brewCenter) {
+  const elapsed = command.value?.elapsed;
+  if (work && Number.isFinite(elapsed) && ['pour', 'fizz', 'brew'].includes(work.kind)) {
+    const center = work.kind === 'brew' ? brewCenter : timingCenters[work.kind](step);
+    if (Number.isFinite(center) && Math.abs(elapsed - center) <= 70) return {text: 'Perfect!', kind: 'great'};
+    return {text: work.kind === 'pour' ? 'Nice pour!' : 'Nice!', kind: 'good'};
+  }
+  return {text: ['Nice!', 'Got it!', 'Yes!'][(step ?? 0) % 3], kind: 'good'};
 }
 
 function setPause(value) {
@@ -338,6 +387,7 @@ function describe(ids = activeSeats()) {
         pattern: work.kind === 'signal' ? undefined : sharedReference ? Array(order.pattern.length).fill(null) : order.pattern,
         step: order.step, errors: order.errors, steps: order.pattern.length,
         attempt: order.attempt, lastMiss: order.lastMiss,
+        patience: training ? 1 : Math.max(0, Math.min(1, (order.expires - cafe.state.time) / order.patience)),
         partner: work.partner, seconds: request?.seconds,
         signals: work.kind === 'signal' ? signalNames : undefined,
         orbitPeriod: work.kind === 'orbit' ? orbitPeriod : undefined,
@@ -354,10 +404,16 @@ function describe(ids = activeSeats()) {
       },
       orders: hands[player] || crew[player].station !== 'tickets' ? [] : orders.filter(order => order.status === 'new').map(order => ({
         id: order.id, icon: menu[order.recipe].icon, name: menu[order.recipe].name,
+        steps: menu[order.recipe].stages?.length ?? 1, value: menu[order.recipe].value,
+        patience: training ? 1 : Math.max(0, Math.min(1, (order.expires - cafe.state.time) / order.patience)),
+        seconds: training ? null : Math.max(0, Math.ceil(order.expires - cafe.state.time)),
       })),
+      guide: nextStop(player)?.station ?? null,
+      coach: coachFor(player),
       noFostersNote: day >= shifts.length ? 'Check back next shift for more fosters.' : undefined,
       cats: hands[player] || crew[player].station !== 'fosters' ? [] : cats.map(cat => ({
         id: cat.id, name: cat.name, coat: cat.coat, trust: cat.trust, adopt: cafe.canAdopt(cat),
+        food: Math.round(cat.food), joy: Math.round(cat.joy),
         adoptionFee: adoptionReward(day, owned),
         hungry: cat.food < 48, bored: cat.joy < 48,
         feed: cafe.canCare(cat, 'feed', cafe.state.time), play: cafe.canCare(cat, 'play', cafe.state.time),
@@ -478,22 +534,8 @@ function paintNotice() {
     party.title = 'One 3-minute rush for 2 to 4 phones. It does not touch your campaign save.';
     row.append(party, actionButton(relay && !ready ? 'Learn on this screen' : 'Learn the café', () => start(localMode(), true)));
   } else if (isPaused() && !countingDown()) {
-    text.append(element('strong', waiting ? 'Waiting for a player' : 'Shift paused'),
-      element('p', waiting ? 'Reconnect a phone to continue, or switch both controls to this screen.'
-        : 'The clock and orders are on hold.'));
-    if (waiting && cafe.state.party) row.append(actionButton('End party shift', leaveParty));
-    else if (waiting) row.append(actionButton('Use shared-screen controls', () => {
-      mode = 'practice';
-      waiting = false;
-      setPause(false);
-    }));
-    else {
-      row.append(actionButton('Resume shift', () => setPause(false), true));
-      if (mode === 'practice' && paired === 2) row.append(actionButton('Use phone controllers', () => {
-        mode = 'phones';
-        setPause(false);
-      }));
-    }
+    $('notice').hidden = true;
+    return;
   } else if (phase === 'active' && training) {
     const cue = !stats.served ? 'Claim an espresso, make it at the bar, then serve it.'
       : 'Feed and play with a foster until it’s ready to adopt.';
@@ -510,6 +552,83 @@ function paintNotice() {
   }
   $('notice').hidden = false;
   $('notice').replaceChildren(text, row);
+}
+
+// The pause card over the floor. Waiting for a phone uses the same card.
+let pauseKey;
+function paintPause() {
+  const screen = $('pause-screen');
+  const {phase, party, training} = cafe.state;
+  const show = phase === 'active' && isPaused() && !countingDown() && !resetDialog.open;
+  screen.hidden = !show;
+  if (!show) {
+    pauseKey = undefined;
+    return;
+  }
+  const paired = seats.slice(0, 2).filter(id => connected.has(id)).length;
+  const key = JSON.stringify([waiting, manualPause, mode, paired, party, training, $('sound').getAttribute('aria-pressed')]);
+  if (key === pauseKey) return;
+  const hadFocus = screen.contains(document.activeElement);
+  pauseKey = key;
+  const card = element('div', '', 'pause-card');
+  const title = element('h2', waiting ? 'Waiting for a barista' : 'Paused');
+  title.id = 'pause-title';
+  card.append(element('p', party ? 'Party shift' : training ? 'Training' : shiftFor(cafe.state.day)[0], 'pause-kicker'), title,
+    element('p', waiting ? 'A phone lost its connection. Rejoin with the same code and the shift picks up where it stopped.'
+      : 'The clock and every guest are on hold.', 'pause-detail'));
+  const menuList = element('div', '', 'pause-menu');
+  const option = (label, detail, fn, primary = false) => {
+    const button = element('button', '', 'title-option' + (primary ? ' primary' : ''));
+    button.type = 'button';
+    button.append(element('strong', label), element('small', detail));
+    button.onclick = () => {
+      audio.play('tap');
+      fn();
+    };
+    menuList.append(button);
+    return button;
+  };
+  if (waiting) {
+    if (!party) option('Use shared-screen controls', 'Keep playing here with gamepads or on-screen pads', () => {
+      mode = 'practice';
+      waiting = false;
+      setPause(false);
+    }, true);
+  } else {
+    option('Resume shift', 'Back to work', () => setPause(false), true);
+    if (mode === 'practice' && paired === 2) option('Use phone controllers', 'Both phones are connected', () => {
+      mode = 'phones';
+      setPause(false);
+    });
+  }
+  option('How to play', 'Stations, orders and fosters', () => $('help').click());
+  if (!party && !training) option('Café journal', 'Story, recipes and forever homes', () => $('journal-open').click());
+  option('Sound · ' + ($('sound').getAttribute('aria-pressed') === 'true' ? 'On' : 'Off'), 'Music and effects', () => {
+    $('sound').click();
+    pauseKey = undefined;
+    paintPause();
+  });
+  option(party ? 'End party shift' : training ? 'End training' : 'Save and leave shift',
+    party ? 'Back to the café menu' : training ? 'Back to the café menu' : 'Resume this shift from the title screen', leaveShift);
+  card.append(menuList);
+  screen.replaceChildren(card);
+  if (hadFocus || gamepads.length || document.activeElement === document.body) {
+    menuList.querySelector('.primary, button')?.focus({preventScroll: true});
+  }
+}
+
+function leaveShift() {
+  const {party, training} = cafe.state;
+  stopCountdown();
+  if (party) return leaveParty();
+  if (training) return returnFromTraining();
+  save();
+  const restored = readCheckpoint(cafe.snapshot());
+  cafe = createCafe(Number.isInteger(restored.day) ? restored : {pace: cafe.state.pace});
+  mode = null;
+  waiting = manualPause = false;
+  floorView.clear();
+  render();
 }
 
 // The title screen: the menu, the crew joining on their phones, and the next shift.
@@ -880,6 +999,53 @@ function paintPartyResults(report, stats) {
   again.focus({preventScroll: true});
 }
 
+// The TV mirrors the phones' upgrade shop so the whole couch can plan purchases together.
+let boardOwned = null;
+function upgradeBoard(day, owned, cash) {
+  const board = element('section', '', 'upgrade-board');
+  board.setAttribute('aria-label', 'Café upgrades');
+  const head = element('header');
+  const funds = element('strong', '$' + cash, 'board-funds');
+  head.append(element('h3', 'Café upgrades'), funds);
+  const fresh = boardOwned?.day === day && owned.length > boardOwned.count ? owned.at(-1) : null;
+  boardOwned = {day, count: owned.length};
+  const grid = element('div', '', 'board-grid');
+  const items = shopItems(day, owned);
+  const visible = items.filter(item => item.level || !item.locked || item.id < 10);
+  for (const item of visible) {
+    const maxed = item.level >= item.max;
+    const state = maxed ? 'maxed' : item.locked ? 'locked' : cash >= item.cost ? 'affordable' : 'pricey';
+    const card = element('article', '', 'board-card ' + state + (item.id === fresh ? ' bought' : ''));
+    const pips = element('span', '', 'board-pips');
+    pips.setAttribute('aria-label', 'Tier ' + item.level + ' of ' + item.max);
+    for (let i = 0; i < item.max; i++) pips.append(element('i', '', i < item.level ? 'on' : ''));
+    const top = element('div', '', 'board-top');
+    top.append(element('b', item.name), pips);
+    const price = maxed ? 'Maxed' : item.locked ? item.requirement.replace(/\.$/, '') : '$' + item.cost;
+    card.append(element('small', item.category, 'board-category'), top,
+      element('p', maxed ? item.installed : item.description), element('span', price, 'board-price'));
+    grid.append(card);
+  }
+  board.append(head, grid);
+  if (fresh !== null) funds.classList.add('spent');
+  return board;
+}
+
+function nextShiftCard(next) {
+  const card = element('section', '', 'next-shift');
+  card.append(element('small', next.endless ? 'Open café · Shift ' + next.number : next.chapter + ' · Shift ' + next.number, 'board-category'),
+    element('h3', next.headline));
+  if (next.brief) card.append(element('p', next.brief));
+  const chips = element('div', '', 'menu-chips');
+  for (const item of next.nextMenu) {
+    const chip = element('span', item.name, 'menu-chip');
+    chip.prepend(recipeArt(item.icon));
+    chips.append(chip);
+  }
+  card.append(chips);
+  return card;
+}
+
 let reportKey;
 function paintReport() {
   const {phase, day, stats, adopted, served, history, cash, training, upgrades: owned} = cafe.state;
@@ -890,6 +1056,8 @@ function paintReport() {
   const key = JSON.stringify([phase, day, cash, training, stats, adopted, history, owned, phonesReady, pairedPhones()]);
   if (key === reportKey) return;
   reportKey = key;
+  // Repaints of the same screen (a purchase, a phone joining) must not replay the entrance animations.
+  report.classList.toggle('settled', starredReport === [phase, day, cafe.state.party].join('/'));
   if (phase === 'results') {
     paintPartyResults(report, stats);
     return;
@@ -938,20 +1106,22 @@ function paintReport() {
         body.append(preview);
       }
     }
-    const installed = shopItems(day, owned).filter(item => item.level)
-      .map(item => item.name + ' ' + item.level + '/' + item.max).join(' · ');
     const earnedStars = medals(day, stats, cafe.state.pace).filter(item => item.done).length;
-    body.prepend(starRow(earnedStars));
-    body.append(summary, objectives,
-      element('p', 'Next shift · ' + next.headline + (next.brief ? ' · ' + next.brief : '')),
-      element('p', 'Menu · ' + next.nextMenu.map(item => item.icon + ' ' + item.name).join(' · '), 'report-menu'));
-    if (installed) body.append(element('p', 'Installed · ' + installed, 'report-menu'));
-    body.append(element('p', (stats.bonus ? '$' + stats.bonus + ' shift bonus. ' : '') +
-      'Buy upgrades or open the next shift from either controller.'));
-    if (phonesReady) body.append(actionButton('Use phone controllers', () => {
+    const recap = element('div', '', 'report-recap');
+    recap.append(starRow(earnedStars), summary, objectives);
+    if (stats.bonus) recap.append(element('p', '$' + stats.bonus + ' shift bonus for a great shift.', 'report-bonus'));
+    recap.append(nextShiftCard(next), ...body.childNodes);
+    const side = element('div', '', 'report-side');
+    side.append(upgradeBoard(day, owned, cash));
+    const hint = element('p', mode === 'phones' || localMode() === 'phones'
+      ? 'Buy upgrades on any phone, then tap Open next shift.' : 'Buy upgrades and open the next shift from either controller.', 'report-hint');
+    side.append(hint);
+    if (phonesReady) side.append(actionButton('Use phone controllers', () => {
       mode = 'phones';
       render();
     }, true));
+    body.classList.add('report-split');
+    body.replaceChildren(recap, side);
   } else {
     const stars = history.filter(item => item.day < shifts.length).reduce((total, item) => total + item.stars, 0);
     summary.append(tile(String(served), 'Orders served'), tile(adopted.length + ' / ' + goal, 'Forever homes'),
@@ -977,22 +1147,78 @@ const floorStations = Object.entries(stations).map(([id, station]) => {
   $('floor-stations').append(marker);
   return [id, marker];
 });
-const actors = [0, 1, 2, 3].map(player => {
-  const pawn = element('div', '', 'floor-worker worker-' + player);
-  const badge = element('span', String(player + 1), 'worker-number');
-  const ns = 'http://www.w3.org/2000/svg';
-  const sprite = document.createElementNS(ns, 'svg');
-  sprite.setAttribute('viewBox', '0 0 80 104');
-  sprite.setAttribute('aria-hidden', 'true');
-  const art = document.createElementNS(ns, 'use');
-  art.setAttribute('href', 'staff.svg#staff');
-  sprite.append(art);
-  const carried = element('span', '', 'carried');
-  pawn.append(badge, sprite, carried);
-  $('floor-crew').append(pawn);
-  return {pawn, carried};
+const markerTop = id => id === 'fosters' ? 63 : id === 'dining' ? 79 : 23;
+const floorView = createFloor({
+  floor, stations, markerTop, recipeArt, catArt,
+  crewLayer: $('floor-crew'), guestLayer: $('floor-guests'), fosterLayer: $('floor-fosters'), guideLayer: $('floor-guides'),
+  staffHref: 'staff.svg#staff',
 });
-let floorRoster = '';
+
+// Where a barista should head next. Drives the guide arrows on the floor and the glowing
+// station button on the phone.
+function nextStop(player) {
+  const {phase, hands, crew, orders, cats, day, dishes, training} = cafe.state;
+  if (phase !== 'active') return null;
+  const held = hands[player];
+  const teaching = training || day < 4;
+  if (held) {
+    if (held.status === 'ready') return {station: 'service', held: true};
+    const work = workFor(held);
+    return {station: work.station, held: true};
+  }
+  const assist = crew.map((_, owner) => owner !== player && teamRequest(owner)).find(request =>
+    request && crew[request.order.player].station === request.work.station && !request.seconds);
+  if (assist) return {station: assist.work.partner, team: true};
+  if (!teaching) return null;
+  const here = crew[player].station;
+  const caring = cats.some(cat => cafe.canAdopt(cat) || cafe.canCare(cat, 'feed', cafe.state.time) || cafe.canCare(cat, 'play', cafe.state.time));
+  if (here === 'fosters' && caring) return {station: 'fosters'};
+  if (here === 'tickets' && orders.some(order => order.status === 'new')) return {station: 'tickets'};
+  const ovenReady = orders.find(order => order.status === 'oven' && order.bakeAt <= cafe.state.time);
+  if (ovenReady) return {station: 'kitchen'};
+  const open = orders.filter(order => order.status === 'new').length;
+  const busyHands = hands.filter(Boolean).length;
+  const needy = cats.some(cat => cafe.canAdopt(cat) || cafe.canCare(cat, 'feed', cafe.state.time) || cafe.canCare(cat, 'play', cafe.state.time));
+  const otherFree = crew.findIndex((_, index) => index !== player && !hands[index]);
+  // With two free baristas, the second one looks after the fosters.
+  if (open && !(needy && otherFree >= 0 && otherFree < player && open <= 1)) return {station: 'tickets'};
+  if (dishes && day >= 2) return {station: 'dining'};
+  if (needy) return {station: 'fosters'};
+  return null;
+}
+
+// One short line per barista for the first shifts: what to do right now.
+const coachKinds = {
+  pour: 'Tap Start, then tap Stop when the needle is in the green.',
+  fizz: 'Pop each bubble when the rings line up.', brew: 'Vent each pulse when the needle hits the green.',
+  measure: 'Slide to the target amount, then add it.', whisk: 'Swipe around the bowl from the glowing mark.',
+  recipe: 'Tap the ingredients in order.', memory: 'Peek at the toppings, then tap them from memory.',
+  pack: 'Pack the box in the order shown.', decorate: 'Copy the stencil dots, then plate it.',
+  bake: 'Load the oven. Anyone can collect it when it rings.',
+};
+function coachFor(player) {
+  const {phase, hands, crew, day, training, orders, stats} = cafe.state;
+  if (phase !== 'active' || !(training || day < 2)) return null;
+  const worker = crew[player];
+  const held = hands[player];
+  const where = id => stations[id].name;
+  if (held) {
+    if (held.status === 'ready') return worker.station === 'service' ? 'Tap Serve to hand it over!' : 'Carry it to the ' + where('service') + '.';
+    const work = workFor(held);
+    if (worker.station !== work.station) return 'Walk to the ' + where(work.station) + '.';
+    return coachKinds[work.kind] ?? work.label + '.';
+  }
+  const stop = nextStop(player)?.station;
+  if (worker.station === 'tickets' && orders.some(order => order.status === 'new')) return 'Tap a ticket to take the order.';
+  if (worker.station === 'fosters') return 'Feed and play until a cat has 3 hearts, then Adopt.';
+  if (stop === 'tickets') return 'A guest is waiting. Walk to Tickets.';
+  if (stop === 'fosters') return 'The fosters need you. Walk to the Foster room.';
+  if (stop === 'kitchen') return 'The oven rang. Collect it in the Kitchen.';
+  if (stop === 'dining') return 'Clear a table in the Dining room.';
+  return stats?.served ? 'Nice! Keep an eye out for new guests.' : null;
+}
+
+const fosterNeeds = cat => ({hungry: cat.food < 48, bored: cat.joy < 48});
 function paintFloor(state) {
   for (const [id, marker] of floorStations) {
     marker.hidden = id === 'dining' && state.day < 2;
@@ -1002,41 +1228,36 @@ function paintFloor(state) {
     }));
     marker.classList.toggle('occupied', state.crew.some(worker => worker.station === id) && state.phase === 'active');
   }
-  actors.forEach(({pawn}, player) => { pawn.hidden = player >= state.crew.length; });
-  state.crew.forEach((worker, player) => {
-    const {pawn, carried} = actors[player];
-    pawn.style.left = (worker.x + [-2.5, 2.5, -5, 5][player]) + '%';
-    pawn.style.top = worker.y + [0, 4, 6, -2][player] + '%';
-    pawn.style.setProperty('--face', worker.facing ?? 1);
-    pawn.classList.toggle('walking', state.phase === 'active' && !isPaused() && !!worker.moving);
-    const selected = coat(player);
-    pawn.style.setProperty('--cat-fur', colors[selected.choice || selected.automatic][1]);
-    pawn.setAttribute('aria-label', label(player) + ' · ' + (worker.station ? stations[worker.station].name
-      : worker.destination ? 'Walking to ' + stations[worker.destination].name : 'On the floor'));
-    const held = state.hands[player];
-    const carriedIcon = held ? (held.status === 'ready' ? menu[held.recipe].icon : '🧾') : '';
-    if (carried.dataset.icon !== carriedIcon) {
-      carried.dataset.icon = carriedIcon;
-      carried.replaceChildren(...(carriedIcon ? [recipeArt(carriedIcon)] : []));
-    }
-  });
-  const key = JSON.stringify([state.orders.map(order => [order.id, order.recipe]), state.cats.map(cat => [cat.id, cafe.canAdopt(cat)])]);
-  if (key === floorRoster) return;
-  floorRoster = key;
-  const animal = (className, coat, caption, icon) => {
-    const token = element('div', '', className + ' ' + coat);
-    const sprite = document.createElement('img');
-    sprite.src = catArt(coat);
-    sprite.alt = '';
-    const label = element('span', caption);
-    if (icon) label.append(recipeArt(icon));
-    token.append(sprite, label);
-    return token;
+  const active = state.phase === 'active';
+  const view = {
+    active, paused: isPaused(),
+    crew: state.crew.map((worker, player) => {
+      const held = state.hands[player];
+      const work = held && workFor(held);
+      const selected = coat(player);
+      const fur = colors[selected.choice || selected.automatic][1];
+      const stop = nextStop(player);
+      const working = held?.status === 'prep' && worker.station === work.station;
+      return {
+        label: label(player) + ' · ' + (worker.station ? stations[worker.station].name
+          : worker.destination ? 'Walking to ' + stations[worker.destination].name : 'On the floor'),
+        fur, moving: !!worker.moving, facing: worker.facing ?? 1,
+        carried: held ? (held.status === 'ready' ? menu[held.recipe].icon : '🧾') : '',
+        ready: held?.status === 'ready',
+        working, step: working ? held.step : 0, steps: working ? held.pattern?.length ?? 0 : 0,
+        needsHelp: !!(teamRequest(player) && worker.station === work.station && !teamRequest(player).seconds),
+        guide: stop && stop.station !== worker.station ? stop.station : null, guideTeam: !!stop?.team,
+      };
+    }),
+    guests: state.orders.map(order => {
+      const left = state.training ? 1 : Math.max(0, (order.expires - state.time) / order.patience);
+      return {id: order.id, coat: ['ginger', 'plum', 'cream'][order.id % 3], icon: menu[order.recipe].icon,
+        patience: left, urgent: !state.training && order.expires - state.time <= 8, claimed: order.status !== 'new'};
+    }),
+    fosters: state.cats.map(cat => ({id: cat.id, name: cat.name, coat: cat.coat, trust: cat.trust,
+      ready: cafe.canAdopt(cat), ...fosterNeeds(cat)})),
   };
-  $('floor-guests').replaceChildren(...state.orders.map(order => animal('floor-guest', ['ginger','plum','cream'][order.id % 3],
-    '', menu[order.recipe].icon)));
-  $('floor-fosters').replaceChildren(...state.cats.map(cat => animal('floor-foster', cat.coat,
-    cat.name + (cafe.canAdopt(cat) ? ' ♥' : ''))));
+  floorView.sync(view);
 }
 
 let shiftBriefKey;
@@ -1183,7 +1404,8 @@ function render() {
   setText($('clock-label'), training ? 'Training' : phase === 'shop' || phase === 'final' ? 'Closed' : name);
   $('cash').textContent = '$' + cash;
   $('homes').textContent = adopted.length + ' / ' + goal;
-  const earningsGoal = cafe.state.party ? partyGoals(cafe.state.crewSize, stats ?? {earned: 0, served: 0, cleaned: 0})[0].label.replace('Earn ', '') : '$' + target;
+  const earningsGoal = (cafe.state.party ? partyGoals(cafe.state.crewSize, stats ?? {earned: 0, served: 0, cleaned: 0})
+    : medals(day, stats ?? {earned: 0, served: 0}, cafe.state.pace))[0].label.replace('Earn ', '');
   setText($('sales'), training ? 'Training orders' : 'Earnings · $' + (stats?.earned ?? 0) + ' / ' + earningsGoal);
   const emptyGoals = {earned: 0, served: 0, adoptions: 0, flawless: 0, specials: 0, handoffs: 0, cleaned: 0};
   const goals = !training && ['lobby', 'active'].includes(phase)
@@ -1197,6 +1419,7 @@ function render() {
       'span', (item.done ? '★ ' : '☆ ') + item.label, item.done ? 'earned' : '')));
   }
   paintNotice();
+  paintPause();
   paintTitle();
   paintChapterScene(day, phase, training);
   paintReport();
@@ -1291,7 +1514,7 @@ function paintDispatch() {
     const reference = mode === 'phones' && !isPaused() && held?.status === 'prep' &&
       worker.station === work.station && sharedReferences.has(work.kind)
       ? {kind: work.kind, pattern: held.pattern, step: held.step, ingredients: work.ingredients} : null;
-    return [label(player), location, job, reference];
+    return [label(player), location, coachFor(player) ?? job, reference];
   });
   const ovenTime = oven ? Math.ceil(oven.bakeAt - cafe.state.time) : null;
   const urgent = orders.filter(order => order.expires - cafe.state.time <= 8).length;
@@ -1383,10 +1606,15 @@ function readGamepad(pad, player) {
   return [dpadX || pad.axes[0], dpadY || pad.axes[1]];
 }
 
-function step() {
-  const now = performance.now();
-  const elapsed = Math.min(.25, (now - lastTime) / 1000);
-  lastTime = now;
+// The simulation advances in fixed steps; the floor is drawn every animation frame and
+// interpolates between the last two steps, so walking stays smooth at any refresh rate.
+const simStep = 1 / 30;
+let accumulator = 0;
+let lastRender = 0;
+let lastFrameAt = 0;
+let axes = [];
+
+function sampleInput() {
   // The relay still publishes the spectator state while both controls share the screen.
   const pads = relay?.sample() ?? [];
   connected = new Set(pads.map(pad => pad.index));
@@ -1398,19 +1626,114 @@ function step() {
   waiting = mode === 'phones' && ['active', 'shop'].includes(cafe.state.phase) &&
     activeSeats().some(id => !connected.has(id));
   gamepads = sampleGamepads();
-  const before = cafe.state.phase;
-  const axes = mode === 'practice' ? assignGamepads().map(readGamepad)
+  axes = mode === 'practice' ? assignGamepads().map(readGamepad)
     : activeSeats().map(id => pads.find(pad => pad.index === id)?.axes);
-  if (!isPaused()) cafe.tick(elapsed, axes);
-  watchEvents();
-  const {phase, orders, time} = cafe.state;
-  const oven = phase === 'active' && orders.find(order => order.status === 'oven' && order.bakeAt <= time);
-  if (oven && oven !== readyOven && !isPaused()) audio.play('oven');
-  readyOven = oven;
-  audio.setQuiet(phase !== 'active' || isPaused() || journal.open || instructions.open);
-  if (before !== cafe.state.phase || (cafe.state.phase === 'active' && now - lastSave >= 5000)) save();
-  render();
+  navigateMenus();
+}
+
+// Gamepads (and the keyboard) can drive every menu on the shared screen: the title,
+// pause, results and dialogs. Up/down moves, A picks, B closes a dialog.
+const menuPads = new Map();
+function menuSurface() {
+  const dialog = shell.querySelector('dialog[open]');
+  if (dialog) return dialog;
+  const panelsLive = mode === 'practice' && ['active', 'shop'].includes(cafe.state.phase) && !manualPause;
+  if (panelsLive) return null;
+  for (const id of ['pause-screen', 'title-screen', 'report']) {
+    const el = $(id);
+    if (el && !el.hidden) return el;
+  }
+  return null;
+}
+function moveFocus(surface, direction) {
+  const items = [...surface.querySelectorAll('button:enabled, a[href], summary')].filter(el => el.offsetParent !== null);
+  if (!items.length) return;
+  const index = items.indexOf(document.activeElement);
+  const next = index < 0 ? items.find(el => el.classList.contains('primary')) ?? items[0]
+    : items[(index + direction + items.length) % items.length];
+  next.focus({preventScroll: false});
+  next.scrollIntoView?.({block: 'nearest', behavior: 'smooth'});
+  audio.play('tap', .5);
+}
+function navigateMenus() {
+  const surface = menuSurface();
+  for (const pad of gamepads) {
+    const was = menuPads.get(pad.index) ?? {buttons: [], dir: 0, repeatAt: 0};
+    const pressed = [0, 1, 9].map(button => !!pad.buttons[button]?.pressed);
+    const vertical = Number(!!pad.buttons[13]?.pressed) - Number(!!pad.buttons[12]?.pressed) ||
+      (Math.abs(pad.axes[1] ?? 0) > .6 ? Math.sign(pad.axes[1]) : 0);
+    const horizontal = Number(!!pad.buttons[15]?.pressed) - Number(!!pad.buttons[14]?.pressed) ||
+      (Math.abs(pad.axes[0] ?? 0) > .6 ? Math.sign(pad.axes[0]) : 0);
+    const dir = vertical || horizontal;
+    const now = performance.now();
+    if (surface) {
+      if (dir && (dir !== was.dir || now >= was.repeatAt)) {
+        moveFocus(surface, dir);
+        was.repeatAt = now + (dir === was.dir ? 140 : 380);
+      }
+      if (pressed[0] && !was.buttons[0]) {
+        if (!surface.contains(document.activeElement)) moveFocus(surface, 0);
+        else document.activeElement.click();
+      }
+      if (pressed[1] && !was.buttons[1] && surface.tagName === 'DIALOG') surface.close();
+    }
+    if (pressed[2] && !was.buttons[2] && cafe.state.phase === 'active' && !waiting && !countingDown()) setPause(!manualPause);
+    was.dir = dir;
+    was.buttons = pressed;
+    menuPads.set(pad.index, was);
+  }
+}
+document.addEventListener('keydown', event => {
+  if (!['ArrowUp', 'ArrowDown'].includes(event.key) || event.target.matches?.('input, textarea, select')) return;
+  const surface = menuSurface();
+  if (!surface) return;
+  event.preventDefault();
+  moveFocus(surface, event.key === 'ArrowDown' ? 1 : -1);
+});
+
+function step(now = performance.now()) {
+  lastFrameAt = now;
+  const elapsed = Math.min(.25, Math.max(0, (now - lastTime) / 1000));
+  lastTime = now;
+  sampleInput();
+  const before = cafe.state.phase;
+  let ticked = false;
+  if (!isPaused() && cafe.state.phase === 'active') {
+    accumulator += elapsed;
+    while (accumulator >= simStep && cafe.state.phase === 'active') {
+      floorView.capture(cafe.state.crew);
+      cafe.tick(simStep, axes);
+      accumulator -= simStep;
+      ticked = true;
+    }
+  } else {
+    accumulator = 0;
+    floorView.capture(cafe.state.crew);
+  }
+  if (ticked || now - lastRender > 100) {
+    watchEvents();
+    const {phase, orders, time} = cafe.state;
+    const oven = phase === 'active' && orders.find(order => order.status === 'oven' && order.bakeAt <= time);
+    if (oven && oven !== readyOven && !isPaused()) audio.play('oven');
+    readyOven = oven;
+    audio.setQuiet(phase !== 'active' || isPaused() || journal.open || instructions.open);
+    if (before !== cafe.state.phase || (cafe.state.phase === 'active' && now - lastSave >= 5000)) save();
+    if (now - lastRender > 45 || before !== cafe.state.phase) {
+      lastRender = now;
+      render();
+    }
+  }
+  floorView.frame(cafe.state.crew, cafe.state.phase === 'active' && !isPaused() ? accumulator / simStep : 1);
+}
+
+function loop(now) {
+  step(now);
+  requestAnimationFrame(loop);
 }
 
 render();
-setInterval(step, 50);
+requestAnimationFrame(loop);
+// Animation frames stop in a background tab; keep the café ticking slowly so phones stay in sync.
+setInterval(() => {
+  if (performance.now() - lastFrameAt > 400) step(performance.now());
+}, 250);

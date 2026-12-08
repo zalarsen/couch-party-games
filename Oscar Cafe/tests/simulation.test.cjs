@@ -211,21 +211,40 @@ test('tier purchases charge once, unlock recipes in order, and affect the next s
   cafe.tick(6);
   assert.equal(cafe.state.orders[1].recipe, 3);
   const worker = cafe.state.crew[0];
-  cafe.tick(.2, [[1, 0]]);
-  assert.ok(worker.x > 22);
+  const plain = createCafe({}, () => 0);
+  plain.start();
+  cafe.tick(.3, [[1, 0]]);
+  plain.tick(.3, [[1, 0]]);
+  assert.ok(worker.x > plain.state.crew[0].x + 2.5);
 });
 
-test('stick motion arrives near a station and releases without auto-walking', () => {
+test('stick motion eases in, docks at a nearby station on release, and never wanders off', () => {
+  const {stations} = globalThis.oscarCafe;
   const cafe = createCafe();
   cafe.start();
-  cafe.tick(.8, [[1, 0]]);
   const worker = cafe.state.crew[0];
+  cafe.tick(1 / 30, [[1, 0]]);
+  const firstStep = worker.x - stations.tickets.x;
+  assert.ok(firstStep > 0 && firstStep < 29 / 30, 'the cat accelerates instead of jumping to full speed');
+  cafe.tick(.8, [[1, 0]]);
   assert.equal(worker.station, 'espresso');
   assert.equal(worker.destination, null);
-  const x = worker.x;
   cafe.tick(1, [[.03, 0]]);
-  assert.equal(worker.x, x);
+  assert.equal(worker.x, stations.espresso.x);
+  assert.equal(worker.y, stations.espresso.y);
+  assert.equal(worker.station, 'espresso');
+  assert.equal(worker.moving, false);
+  cafe.tick(2);
+  assert.equal(worker.x, stations.espresso.x);
   assert.equal(play(cafe, 0, 'claim', cafe.state.orders[0].id), false);
+  // Ticks of different sizes land on the same spot.
+  const a = createCafe();
+  const b = createCafe();
+  a.start();
+  b.start();
+  a.tick(.5, [[.7, .4]]);
+  for (let i = 0; i < 10; i++) b.tick(.05, [[.7, .4]]);
+  assert.ok(Math.abs(a.state.crew[0].x - b.state.crew[0].x) < 1e-9);
 });
 
 test('the croissant oven frees the first barista and lets the other finish it', () => {
