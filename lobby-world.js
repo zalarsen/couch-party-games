@@ -14,7 +14,7 @@
     blitz: {players: '1–14 players', color: '#caff78'},
     hoops: {players: '1–6 players', color: '#ffc267'},
     track: {players: '1–16 players', color: '#d4fa87'},
-    ringout: {players: '2–6 players', color: '#ffba8e'},
+    ringout: {players: '1–6 players', color: '#ffba8e'},
     bedrock: {players: '1–8 · Teams of two', color: '#67f2d3'},
     cafe: {players: '2–4 · Co-op', color: '#ff9cb9'},
     control: {players: 'Best with 3–8', color: '#f3ba8e'},
