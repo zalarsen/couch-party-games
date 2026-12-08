@@ -923,3 +923,16 @@ meter::-moz-meter-bar {background:#318273}
   .title-option.slot-option {grid-template-columns:minmax(0,1fr)}
   .slot-thumb {width:100%}
 }
+/* Renaming a save, and the god mode sandbox. */
+.title-rename {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.6rem;align-items:stretch}
+.title-rename-field {min-width:0;padding:.75rem 1rem;border:2px solid #c98f84;border-radius:1.1rem;background:#fff;color:#5d2a3e;
+  font:800 clamp(1.1rem,1.6vw,1.45rem)/1.2 Georgia,serif;box-shadow:inset 0 2px 0 #f1dccf}
+.title-rename-field:focus-visible {outline:3px solid #e9a45c;outline-offset:2px}
+.title-rename-save {width:auto;justify-items:center;font-weight:800}
+.title-option.difficulty-god {border-color:#c79a2b;background:linear-gradient(#fff7dc,#fbe9b5)}
+.title-option.difficulty-god .difficulty-icon {background:#ffe7a1}
+.title-option.difficulty-god.primary {background:linear-gradient(#b8871f,#8f6512);color:#fffaf0}
+.title-menu-jump {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+.title-menu-jump .title-option {padding:.55rem .9rem}
+.title-menu-jump .title-option strong {font-size:clamp(1rem,1.25vw,1.2rem)}
+.title-menu-jump .title-option:last-child {grid-column:1 / -1}

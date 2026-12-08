@@ -109,7 +109,7 @@
     {id: 10, name: 'Seashell Mobile', icon: '🐚', cost: 1550, chapter: 10},
     {id: 11, name: 'Balloon Model', icon: '🎈', cost: 1700, chapter: 11},
   ];
-  const decorOpen = (piece, day) => piece.chapter * 4 <= day + 1;
+  const decorOpen = (piece, day, free = false) => free || piece.chapter * 4 <= day + 1;
   // Achievements are checked by the simulation so they work the same on every screen.
   const achievements = [
     {id: 'first-order', name: 'Open for Business', blurb: 'Serve your first order.', test: s => s.served >= 1},
@@ -332,13 +332,13 @@
   const tierDay = (id, level) => (upgrades[id].tiers[level]?.[2] ?? 0) * 4;
   const tableLimit = (day, owned) => Math.min(5, shiftFor(day)[4].tableBase + rank(owned, 6));
   const adoptionReward = (day, owned) => shiftFor(day)[4].adoptionFee + [0, 4, 9, 14][rank(owned, 9)];
-  function shopItems(day, owned) {
+  function shopItems(day, owned, free = false) {
     return upgrades.map(({name, tiers}, id) => {
       const level = rank(owned, id);
       const tier = tiers[level];
       const minDay = tier ? tierDay(id, level) : 0;
-      const prerequisite = id === 5 && rank(owned, 4) < 2;
-      const requirement = minDay > day + 1 ? 'Opens in chapter ' + (chapterFor(minDay).index + 1) + ' · ' + chapterFor(minDay).name + '.'
+      const prerequisite = !free && id === 5 && rank(owned, 4) < 2;
+      const requirement = free ? '' : minDay > day + 1 ? 'Opens in chapter ' + (chapterFor(minDay).index + 1) + ' · ' + chapterFor(minDay).name + '.'
         : prerequisite ? 'Requires Recipe Book tier 2.' : '';
       return {id, name, level, max: tiers.length, cost: tier?.[0], description: tier?.[1] ?? tiers.at(-1)[1],
         installed: level ? tiers[level - 1][1] : '',
@@ -394,7 +394,12 @@
       blurb: 'The intended café. Patient guests, fair goals, a real rush late on.'},
     expert: {id: 'expert', name: 'Expert', revenue: 1.05, orders: 1.05, patience: -4, mistake: 4, third: 1,
       blurb: 'Full goals and impatient guests. For crews who want every star to sting.'},
+    // God mode is a sandbox save: kept apart from the three real difficulties so it never spoils them.
+    god: {id: 'god', name: 'God mode', revenue: 1, orders: 1, patience: 9999, mistake: 0, third: 1, sandbox: true,
+      blurb: 'A sandbox café. Every upgrade and decor unlocked, endless money, guests who never leave, every star, any chapter.'},
   };
+  const godCash = 999999;
+  const sandbox = pace => !!paceOf(pace).sandbox;
   const difficultyOrder = ['relaxed', 'standard', 'expert'];
   const legacyPace = {cozy: 'standard', classic: 'expert'};
   const difficultyId = pace => difficulties[pace] ? pace : legacyPace[pace] ?? 'expert';
@@ -411,6 +416,10 @@
       cleaned: ['Clear', 'table', 'cleaned'], specials: ['Serve', 'specialty', 'specials'], duets: ['Complete', 'team task', 'duets'],
     }[type];
     const noun = count === 1 ? item : type === 'specials' ? 'specialties' : item + 's';
+    if (tuning.sandbox) {
+      return [{label: 'Earn $' + revenue, done: true}, {label: 'Serve ' + orders + ' orders', done: true},
+        {label: verb + ' ' + count + ' ' + noun, done: true}];
+    }
     return [
       {label: 'Earn $' + revenue, done: stats.earned >= revenue},
       {label: 'Serve ' + orders + ' orders', done: stats.served >= orders},
@@ -422,7 +431,7 @@
     if (!raw || !Number.isInteger(raw.day) || raw.day < 0 || raw.day > 10000 ||
         !Number.isFinite(raw.cash) || raw.cash < 0 || !Array.isArray(raw.cats) ||
         !Array.isArray(raw.adopted) || !raw.adopted.every(name => typeof name === 'string') ||
-        !Number.isInteger(raw.catIndex) || raw.catIndex < 0 || raw.catIndex > 30 + raw.day * 4 ||
+        !Number.isInteger(raw.catIndex) || raw.catIndex < 0 || raw.catIndex > (raw.pace === 'god' ? 30 + 10000 * 4 : 30 + raw.day * 4) ||
         !Number.isInteger(raw.served) || raw.served < 0 ||
         !raw.cats.every(cat => cat && Number.isInteger(cat.id) && cat.id >= 0 && cat.id < raw.catIndex &&
           Number.isFinite(cat.food) && Number.isFinite(cat.joy) && Number.isInteger(cat.trust))) return {};
@@ -540,6 +549,7 @@
       day: 0, cash: 0, adopted: [], served: 0, catIndex: 0, cats: [], upgrades: [], history: [], endlessRecords: {}, pace: 'expert', playSeconds: 0, name: '',
       achievements: [], decor: [], ...saved, fresh: [],
       ...(saved.pace ? {pace: difficultyId(saved.pace)} : {}),
+      ...(sandbox(saved.pace) && !party && !training ? {cash: Math.max(godCash, saved.cash ?? 0)} : {}),
       ...(party ? {day: partyDay} : {}),
       training, dishes: 0, party, crewSize, partyMenu: party ? partyMenu : undefined,
       phase: 'lobby', time: 0, orders: [], hands: Array(crewSize).fill(null), stats: null,
@@ -859,18 +869,19 @@
       }
       if (state.phase === 'shop' && target === state.day) {
         const shopId = value?.id ?? value;
-        const upgrade = Number.isInteger(shopId) ? shopItems(state.day, state.upgrades)[shopId] : undefined;
+        const god = sandbox(state.pace);
+        const upgrade = Number.isInteger(shopId) ? shopItems(state.day, state.upgrades, god)[shopId] : undefined;
         if (action === 'buy' && upgrade && (value?.level ?? 0) === upgrade.level &&
             !upgrade.locked && upgrade.cost !== undefined && state.cash >= upgrade.cost) {
-          state.cash -= upgrade.cost;
+          if (!god) state.cash -= upgrade.cost;
           state.upgrades.push(upgrade.id);
           state.note = upgrade.name + ' · Tier ' + (upgrade.level + 1) + ' installed.';
           unlockAchievements();
           return true;
         }
         const piece = action === 'decor' && Number.isInteger(shopId) ? decor[shopId] : undefined;
-        if (piece && !state.decor.includes(piece.id) && decorOpen(piece, state.day) && state.cash >= piece.cost) {
-          state.cash -= piece.cost;
+        if (piece && !state.decor.includes(piece.id) && decorOpen(piece, state.day, god) && state.cash >= piece.cost) {
+          if (!god) state.cash -= piece.cost;
           state.decor.push(piece.id);
           state.note = piece.name + ' placed in the café.';
           unlockAchievements();
@@ -1148,10 +1159,23 @@
         achievements: [...earned], decor: [...placed]};
     }
 
-    return {state, start, tick, task, canAdopt, canCare, chargeRemaining, snapshot};
+    // God mode only: move the save to the start of any shift, from the title screen.
+    function jump(day) {
+      if (!sandbox(state.pace) || party || training || state.phase !== 'lobby' || !Number.isInteger(day) ||
+          day < 0 || day >= totalShifts + afterHours.length) return false;
+      state.day = day;
+      state.resume = null;
+      state.completed = false;
+      state.cash = Math.max(godCash, state.cash);
+      state.history = state.history.filter(item => item.day < day);
+      state.note = 'Jumped to shift ' + (day + 1) + ' · ' + shiftFor(day)[0] + '.';
+      return true;
+    }
+
+    return {state, start, tick, task, canAdopt, canCare, chargeRemaining, snapshot, jump};
   }
 
-  globalThis.oscarCafe = {difficulties, difficultyOrder, difficultyId, renovations, renovationsAt, unlocksAt, availability, upgrades, stationOpen, tierDay, decorOpen,
+  globalThis.oscarCafe = {difficulties, difficultyOrder, difficultyId, sandbox, godCash, totalShifts, renovations, renovationsAt, unlocksAt, availability, upgrades, stationOpen, tierDay, decorOpen,
     createCafe, readCheckpoint, menu, shifts, shiftFor, chapterFor, baseCampaignSeconds, chapters,
     expansionRecipe, partyMenus, fosterTraits, fosterTrait, kneadWindow, stackPeriod, stackTolerance, stackPosition, decor, achievements,
     shopItems, recipeIds, goal, stations, partyGoals, partyDay, prepStation, workFor, medals, tableLimit, coatFor, adoptionReward, orbitPeriod, balanceWeights, signalNames, trailMaps};

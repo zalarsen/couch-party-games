@@ -860,3 +860,52 @@ test('chapter finales bring a guest of honor, and homed cats come back to visit'
   lonely.tick(6);
   assert.equal(lonely.state.orders[1].visitor, undefined);
 });
+
+test('god mode is a sandbox: everything open, free purchases, endless patience, all stars and chapter jumps', () => {
+  const {shopItems, decor, sandbox, godCash, difficultyOrder} = globalThis.oscarCafe;
+  assert.equal(difficultyOrder.includes('god'), false);
+  assert.equal(sandbox('god'), true);
+  assert.equal(sandbox('expert'), false);
+  assert.equal(medals(30, {earned: 0, served: 0}, 'god').every(goal => goal.done), true);
+  assert.equal(shopItems(0, [], true).some(item => item.locked), false);
+  const god = createCafe({pace: 'god'}, () => 0);
+  assert.equal(god.state.cash, godCash);
+  god.state.phase = 'shop';
+  const late = shopItems(0, []).find(item => item.locked);
+  assert.equal(play(god, 0, 'buy', 0, {id: late.id, level: 0}), true);
+  const lateDecor = decor.find(piece => piece.chapter > 3);
+  assert.equal(play(god, 0, 'decor', 0, lateDecor.id), true);
+  assert.equal(god.state.cash, godCash);
+  // A normal save still can't buy what its chapter hasn't opened.
+  const normal = createCafe({pace: 'standard', cash: 5000});
+  normal.state.phase = 'shop';
+  assert.equal(play(normal, 0, 'buy', 0, {id: late.id, level: 0}), false);
+  assert.equal(normal.jump(20), false);
+  // Guests wait forever and the run can't be failed.
+  god.state.phase = 'lobby';
+  assert.equal(god.jump(40), true);
+  assert.equal(god.state.day, 40);
+  god.start();
+  assert.ok(god.state.orders[0].patience > 9000);
+  god.tick(shifts[40][1] + 5);
+  assert.equal(god.state.history.at(-1).stars, 3);
+  // The jump and the sandbox survive a save, even after jumping back to the first shift.
+  const back = createCafe(readCheckpoint(god.snapshot()));
+  assert.equal(back.state.pace, 'god');
+  back.state.phase = 'lobby';
+  back.state.catIndex = 200;
+  assert.equal(back.jump(0), true);
+  const reloaded = readCheckpoint(back.snapshot());
+  assert.equal(reloaded.day, 0);
+  assert.equal(reloaded.catIndex, 200);
+});
+
+test('save names and difficulty are kept per save', () => {
+  const cafe = createCafe({pace: 'relaxed'});
+  cafe.state.name = 'The Purring Bean';
+  const saved = readCheckpoint(JSON.parse(JSON.stringify(cafe.snapshot())));
+  assert.equal(saved.name, 'The Purring Bean');
+  assert.equal(saved.pace, 'relaxed');
+  assert.equal(readCheckpoint({...cafe.snapshot(), name: 'x'.repeat(40) + '\u0007'}).name.length, 24);
+  assert.equal(readCheckpoint({...cafe.snapshot(), name: 7}).name, '');
+});

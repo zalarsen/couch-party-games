@@ -62,6 +62,7 @@ export function createCafeController(root, send, {haptics = true} = {}) {
   let info = null;
   let gamepadChoice;
   let shopCategory;
+  let nameDraft = null;
   const drafts = new Map();
   const toast = make('div', '', 'cafe-toast');
   toast.setAttribute('aria-live', 'polite');
@@ -123,7 +124,7 @@ export function createCafeController(root, send, {haptics = true} = {}) {
       live(fn) { entry.live = fn; },
       restoreFocus() {
         if (!focused) return;
-        const match = [...entry.el.querySelectorAll('button')].find(el => el.dataset.choice === focused && !el.disabled);
+        const match = [...entry.el.querySelectorAll('button, input')].find(el => el.dataset.choice === focused && !el.disabled);
         match?.focus({preventScroll: true});
       },
     };
@@ -268,6 +269,34 @@ export function createCafeController(root, send, {haptics = true} = {}) {
       menu.setAttribute('role', 'group');
       menu.setAttribute('aria-label', 'Café menu');
       for (const option of info.menu) {
+        if (option.input) {
+          // Renaming a save: type on the phone, then send it to the TV.
+          const form = make('form', '', 'cafe-rename');
+          const field = make('input', '', 'cafe-rename-field');
+          field.type = 'text';
+          field.maxLength = 24;
+          field.value = nameDraft ?? option.value ?? '';
+          field.placeholder = 'Café name';
+          field.autocomplete = 'off';
+          field.enterKeyHint = 'done';
+          field.setAttribute('aria-label', 'Save name');
+          field.dataset.choice = 'rename-field';
+          field.oninput = () => {
+            nameDraft = field.value;
+          };
+          const submit = make('button', 'Save name', 'cafe-menu-option primary cafe-rename-save');
+          submit.type = 'submit';
+          form.append(field, submit);
+          form.onsubmit = event => {
+            event.preventDefault();
+            tap(12);
+            nameDraft = null;
+            field.blur();
+            send({action: 'rename', value: field.value});
+          };
+          menu.append(form);
+          continue;
+        }
         const choice = make('button', '', 'cafe-menu-option' + (option.primary ? ' primary' : ''));
         choice.type = 'button';
         choice.disabled = Boolean(option.disabled);

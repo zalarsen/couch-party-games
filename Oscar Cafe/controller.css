@@ -495,3 +495,8 @@ body[data-game=cafe] .cafe-dock #move-label {font-size: .8rem; color: #6c4a58}
 .cafe-unlocks li {display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 .5rem;align-items:center}
 .cafe-unlocks li b {grid-row:span 2;font-size:1.3rem}
 .cafe-unlocks li small {color:#6b5060}
+/* Renaming a save from a phone. */
+.cafe-rename {display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem}
+.cafe-rename-field {min-width: 0; padding: .8rem 1rem; border: 2px solid #c98f84; border-radius: 1.1rem; background: #fff; color: #5d2a3e;
+  font: 800 1.1rem/1.2 Georgia, serif}
+.cafe-rename-save {width: auto; justify-items: center; font-weight: 800}
