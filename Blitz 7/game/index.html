@@ -14,6 +14,8 @@
 <body>
 <main>
   <header class="mast"><div class="brand"><span class="bolt">ϟ</span><h1>BLITZ <em>7</em></h1></div><a href="../../">← All games</a></header>
+  <div class="stage">
+  <div class="play">
   <section class="scoreboard" aria-label="Scoreboard">
     <div class="team coral"><span>◆ HOT DOGS<small id="red">7 CPU</small></span><strong id="s0">00</strong></div>
     <div class="clock"><small id="quarter">Q1</small><strong id="clock">0:35</strong><small id="down">1ST &amp; 10</small></div>
@@ -29,11 +31,12 @@
       </div>
     </div>
     <div id="call" class="call" hidden></div>
-    <section id="postgame" class="postgame" aria-labelledby="stats-heading" hidden>
+    <section id="postgame" class="postgame" aria-labelledby="final-result" hidden>
       <header class="postgame-head">
-        <div><h2 id="stats-heading">Postgame stats</h2><p id="final-result"></p></div>
-        <strong id="final-score"></strong>
+        <div><small>FINAL</small><h2 id="final-result"></h2><p id="final-score"></p></div>
+        <div class="postgame-actions"><button id="rematch">REMATCH</button><button id="stats-lobby" class="secondary">TEAM SETUP</button><button id="next-game" class="secondary" hidden>NEXT GAME</button></div>
       </header>
+      <ul class="awards" id="awards" aria-label="Player of the game and top stats"></ul>
       <div class="stats-scroll" role="region" aria-label="Player statistics" tabindex="0">
         <table>
           <thead><tr><th scope="col">Player / team</th><th scope="col">Rush yds</th><th scope="col">Pass C/A</th>
@@ -42,47 +45,64 @@
           <tbody id="stats-body"></tbody>
         </table>
       </div>
-      <footer class="postgame-footer"><small>Passing shows completions / attempts. Sacks also count as tackles. CPU players are grouped by team.</small>
-      <button id="stats-lobby">BACK TO LOBBY</button></footer>
+      <footer class="postgame-footer"><small id="postgame-hint">Rematch keeps the same teams. Team setup goes back to the kickoff lobby. Passing shows completions / attempts.</small></footer>
     </section>
   </div>
-  <div class="ribbon"><span id="status" role="status">● PRESS BOTTOM FACE BUTTON TO JOIN</span><button id="pause" disabled>PAUSE</button></div>
-  <section class="lobby-panel" id="lobby" aria-label="Player lobby">
-    <div class="lobby-instructions">
-      <div><b>Move</b><small>Left stick / D-pad</small></div>
-      <div><b>Join / Boots</b><small>Bottom · press again for boots</small></div>
-      <div><b>Helmet</b><small>Left face button</small></div>
-      <div><b>Leave</b><small>Right face button</small></div>
-      <div><b>Choose team</b><small>Tap R1 / right bumper</small></div>
-      <div><b>Start (P1)</b><small>Top face button / Start</small></div>
-    </div>
-    <div class="lobby-actions">
-      <button id="keyboard" class="secondary" aria-pressed="false">KEYBOARD · OFF</button>
-      <div><button id="lobby-start">START CPU MATCH</button><small id="lobby-host">Click the field if your controller does not respond</small></div>
-    </div>
-  </section>
-  <div class="cpu-setting" id="cpu-setting">
-    <div><b>CPU difficulty <output id="cpu-difficulty" aria-live="polite">3</output>/10</b>
-    <meter id="cpu-level" aria-label="CPU difficulty" min="1" max="10" value="3"></meter></div>
-    <small>P1 · Hold R1 + stick up/down<br>Keyboard · Hold R + W/S</small>
+  <div class="ribbon"><span id="status" role="status">● TAP JOIN ON YOUR PHONE</span><button id="pause" disabled>PAUSE</button></div>
   </div>
-  <div class="lobby-roster" id="lobby-roster" aria-label="Remove controller players" hidden></div>
-  <details class="qr-controller" id="qr-controller">
-    <summary>Use a phone as a controller</summary>
-    <div class="qr-content">
-      <img id="phone-qr" width="144" height="144" alt="QR code for the Blitz 7 phone controller" hidden>
-      <div><p id="qr-hint">The phone controller needs the Couch Party Games launcher and a local Wi‑Fi connection.</p>
-      <a id="phone-link" target="_blank" rel="noopener noreferrer" hidden>Open phone link</a></div>
+  <aside class="side" id="side" aria-label="Join and match setup">
+    <section class="side-block" id="lobby" aria-label="Player lobby">
+      <h2 class="side-title">Kickoff lobby</h2>
+      <div class="join-card" id="join-card" hidden><img id="join-qr" width="96" height="96" alt="QR code to join from a phone" hidden><div><small>Room code</small><strong id="join-code"></strong><small>Scan, or open the launcher on your phone and enter the code.</small></div></div>
+      <p class="side-lead" id="join-lead">Open the launcher on your phone and tap <b>Join</b>. Empty spots are played by CPUs.</p>
+      <div class="rules" role="group" aria-label="Rules">
+        <button id="rules-party" aria-pressed="true"><strong>Party</strong><span>Auto snap · tap Pass to throw · no penalties</span></button>
+        <button id="rules-classic" aria-pressed="false"><strong>Classic</strong><span>Call plays · perks · kick meters · flags</span></button>
+      </div>
+      <div class="seats" id="seats" aria-label="Teams"></div>
+      <div class="lobby-roster" id="lobby-roster" aria-label="Remove players" hidden></div>
+      <div class="lobby-actions">
+        <button id="lobby-start">START CPU MATCH</button>
+        <small id="lobby-host">Nobody has joined yet, so CPUs will play both sides.</small>
+      </div>
+    </section>
+    <div class="cpu-setting side-block" id="cpu-setting">
+      <div><b>CPU skill <output id="cpu-difficulty" aria-live="polite">3</output>/10</b>
+      <meter id="cpu-level" aria-label="CPU difficulty" min="1" max="10" value="3"></meter></div>
+      <div class="cpu-buttons"><button id="cpu-down" class="secondary" aria-label="Easier CPUs">−</button><button id="cpu-up" class="secondary" aria-label="Harder CPUs">+</button></div>
     </div>
-  </details>
-  <section class="controls" aria-label="Controls">
-    <div><kbd>WASD</kbd><b>Move</b><small>Left stick / arrows</small></div>
-    <div><kbd>J</kbd><b>Snap / pass / pick</b><small>Bottom · hold to charge, release to pass</small></div>
-    <div><kbd>K</kbd><b>Sprint / grapple</b><small>Right / Circle · hold to grab</small></div>
-    <div><kbd>L</kbd><b>Dash / juke</b><small>Left · dash on defense</small></div>
-    <div><kbd>I</kbd><b>Handoff / kick</b><small>Top · kick before snap</small></div>
+    <dl class="lobby-instructions side-block" aria-label="Lobby phone buttons">
+      <div><dt>Boots / Helmet</dt><dd>Change your colors</dd></div>
+      <div><dt>Team / CPU</dt><dd>Switch sides. P1 holds it and moves the stick to change CPU skill.</dd></div>
+      <div><dt>Start</dt><dd>P1 starts the match</dd></div>
+    </dl>
+  </aside>
+  </div>
+  <section class="controls" aria-label="Phone buttons during a match">
+    <div><b>Stick</b><small>Run · aim passes</small><kbd>WASD</kbd></div>
+    <div><b>Snap / Pass</b><small>Tap Pass to throw to the open receiver. Hold to aim it yourself.</small><kbd>J</kbd></div>
+    <div><b>Sprint / Grapple</b><small>Sprint on offense · grab the runner on defense</small><kbd>K</kbd></div>
+    <div><b>Dash / Juke</b><small>Burst of speed · shake a tackler</small><kbd>L</kbd></div>
+    <div><b>Handoff / Kick</b><small>Hand off to the running back · kick in Classic</small><kbd>I</kbd></div>
   </section>
-  <details><summary>How to play</summary><p>Hot Dogs attack right. Turbo Toads attack left. Your player has a P-number overhead. Use the lobby to find your player and pick helmet and boot colors. The first player to join becomes P1 and gets the star and start controls. Only P1 can pause or resume with Start on a controller or Escape on the keyboard. Tap R1 / right bumper to switch teams. P1 can hold R1 and tilt the stick up or down to adjust CPU difficulty from 1 to 10. Keyboard players use WASD to move, Q/E to switch teams, J for boots, and L for helmets. On a change of possession, the next human teammate takes over at quarterback. CPU-only teams rotate through their roster. Before the snap, the QB moves the stick up or down to choose an offensive play and see its routes drawn on the field. RB Handoff and both Sweep plays automatically give the ball to the running back at the snap if the back stays close. The defensive captain uses up or down to choose balanced coverage, blitz, deep coverage, or a goal-line wall. The field shows who can make each call. After the snap, hold J or the bottom face button again to charge a pass. Aim with the stick or movement keys and follow the arrow to see where the ball will land. Lead moving receivers and release to throw. The arrow turns green when the aim assist nudges the landing spot toward a nearby receiver. Your quarterback can pass once from behind the line of scrimmage. CPU quarterbacks will look for humans who call for the ball. On defense, move toward the landing spot and tap J or the bottom face button as the pass comes down. The ball flashes gold when it is low enough to intercept. A pick stays live until the returner is down, goes out, or scores. In the open field, defenders gain ground on ball carriers, so use blockers, jukes, and changes of direction to break away. Use L or the left face button to dash after the runner. Stay in contact with the ball carrier briefly to tackle. Hold K or the right face button (Circle) to grapple the opponent you are facing, pull them in, and slow them down. A juke can break the grip. Grabbing someone without the ball can draw a defensive holding or pass interference flag. The whistle is followed by a zoomed replay and the referee’s ruling.</p><p>Get 10 yards in four downs. Touchdowns earn six points. After a touchdown, the scoring quarterback presses I or the top face button to kick for one, or J or the bottom face button to run a two-point play from the two-yard line. On fourth down, choose PUNT with up or down and press J or the bottom face button to kick it away. Press I or the top face button before the snap to attempt a field goal from within 48 yards of kick distance. The QB can dash once the play is two seconds old. Two defenders closing in behind the line shut down passes, handoffs, and dashes. Stay trapped and the QB takes a sack. On the kick meter, press I or the top face button again as the marker hits the gold zone. Kickoffs open each half and follow scoring plays. Aim for the bright center of the kickoff meter to pin the receiver deep. Timing farther from center gives the returner better field position. The CPUs handle any unclaimed kicking and return roles. Quarters last 34.5 seconds of live play. Each drive starts with both captains choosing one of two perks. Use the stick and J or the bottom button to lock it in, or choose on your phone. Choices auto-lock after eight seconds. Field hazards and duck crossing paths are shown before the snap. Halftime shows a replay reel of first-half touchdowns, flags, and other highlights.</p></details>
+  <div class="extras">
+    <button id="keyboard" class="secondary" aria-pressed="false">KEYBOARD · OFF</button>
+    <details class="qr-controller" id="qr-controller">
+      <summary>Local Wi‑Fi phone link</summary>
+      <div class="qr-content">
+        <img id="phone-qr" width="144" height="144" alt="QR code for the Blitz 7 phone controller" hidden>
+        <div><p id="qr-hint">This link only works when the games run from Play.command on your computer. Otherwise join from the Couch Party Games launcher.</p>
+        <a id="phone-link" target="_blank" rel="noopener noreferrer" hidden>Open phone link</a></div>
+      </div>
+    </details>
+  </div>
+  <details><summary>How to play</summary>
+    <p><b>Join.</b> Open the Couch Party Games launcher on your phone and tap Join. You get a player with your name over their head. The first person to join is P1 (★) and starts the match. Tap Team / CPU to switch sides, and Boots or Helmet to change colors. CPUs fill every empty spot, so 1 to 14 people can play.</p>
+    <p><b>Goal.</b> Hot Dogs attack right, Turbo Toads attack left. Get 10 yards in four downs or the ball flips. A touchdown is 6 points. Quarters last about 35 seconds of live play.</p>
+    <p><b>Party rules (default).</b> The CPU calls the play and the ball snaps by itself after a short countdown, or the quarterback can tap Snap early. With the ball, tap Pass to throw to the most open receiver, or hold Pass and aim with the stick to pick your own spot. Receivers tap Call for pass to ask for the ball. Runners use Sprint and Juke. On defense, run at the ball carrier to tackle, tap Intercept as a pass comes down, and hold Grapple to slow the runner. Kicks, extra points and punts are automatic, and there are no penalty flags.</p>
+    <p><b>Classic rules.</b> The quarterback picks a play on their phone and the defensive captain picks a lineup. Captains choose a drive perk before each drive. Tap Kick on the kick meter when it reaches the gold zone. After a touchdown, choose Kick for 1 or Go for 2. Grabbing a receiver without the ball can draw a holding or pass interference flag, shown with a replay and the referee’s call.</p>
+    <p><b>Keyboard.</b> Turn on Keyboard below the field. WASD moves, J is Snap / Pass, K is Sprint / Grapple, L is Dash / Juke, I is Handoff / Kick, Q and E switch teams, and Enter starts. Escape pauses.</p>
+  </details>
 </main>
 </body>
 </html>

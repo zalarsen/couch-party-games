@@ -1,12 +1,12 @@
 :root{color-scheme:dark;--ink:#fff1d6;--muted:#c0b3c5;--orange:#ffc267;--hot:#ff826f;--cool:#72e6de;--line:#574657}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#372639,#15121e 72%);color:var(--ink);font:14px system-ui,sans-serif}
-main{max-width:1150px;margin:auto;padding:20px 24px 30px}
+main{max-width:1920px;margin:auto;padding:12px 20px 30px}
 .mast,.scoreboard,.score,.ribbon,.lobby-buttons{display:flex;align-items:center}
 .mast,.scoreboard,.ribbon{justify-content:space-between}
-.mast{gap:12px;margin-bottom:12px}
+.mast{gap:12px;margin-bottom:8px;height:40px}
 h1,h2,.scoreboard,button,kbd,.ribbon,.call,summary{font-family:Menlo,Consolas,monospace}
-h1{font-size:clamp(22px,4vw,34px);margin:0;letter-spacing:-.075em;font-style:italic}
+h1{font-size:30px;margin:0;letter-spacing:-.075em;font-style:italic}
 h1 span{display:inline-block;background:var(--orange);color:#231327;padding:0 .25em;transform:skew(-8deg)}
 em,a{color:var(--orange)}a{font-size:12px}
 .scoreboard{background:#201927;border:1px solid var(--line);padding:8px clamp(8px,3vw,30px);gap:8px}
@@ -36,7 +36,7 @@ button:hover{filter:brightness(1.2)}button:disabled{opacity:.45;cursor:default}
 .call{position:absolute;z-index:1;pointer-events:none;top:9%;left:50%;transform:translateX(-50%) skew(-7deg);background:#23172e;color:var(--orange);border:2px solid currentColor;box-shadow:4px 4px #150e20;padding:6px 12px;white-space:nowrap;font-size:clamp(12px,2.7vw,26px);font-weight:bold}
 .ribbon{background:#241b2d;border:1px solid var(--line);padding:5px 11px;font-size:11px;color:var(--orange)}
 .controls{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin-top:12px}
-.controls div{background:#231b2b;padding:8px}.controls small{margin-top:4px}
+.controls div{background:#231b2b;padding:8px}.controls small{margin:4px 0 6px}
 kbd{display:inline-block;background:#3a2942;color:var(--orange);padding:2px 5px;margin-right:6px}
 details{margin-top:12px;color:var(--muted);line-height:1.55}summary{cursor:pointer;color:var(--ink)}details p{max-width:80ch}
 @media(max-width:640px){main{padding:10px}.arena:has(.overlay:not([hidden])) canvas{min-height:245px;object-fit:contain}.controls{grid-template-columns:repeat(3,1fr)}}
@@ -69,22 +69,22 @@ details{margin-top:12px;color:var(--muted);line-height:1.55}summary{cursor:point
 .draft-pool .rating-line{color:#e6d7e9;font-size:10px}
 .draft>button{margin-top:8px}
 
-#warmup-panel{background:#23192b;border:1px solid var(--line);border-top:0;padding:14px}
+#warmup-panel{background:#23192b;border:1px solid var(--line);padding:12px;flex:0 0 clamp(270px,25vw,370px);max-height:calc(100vh - 68px);overflow:auto}
 .warmup-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .warmup-heading h2{font-size:26px;letter-spacing:-.06em}
 .warmup-heading .primary{margin:0}
 #warmup-count{margin-top:5px;color:var(--orange)}
 .warmup-help{color:var(--muted);line-height:1.5;margin:10px 0}
-#roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .warmup-team{border:1px solid var(--line);background:#1c1523}
 .warmup-team h3{margin:0;padding:8px 10px;font-size:13px;letter-spacing:.04em}
 .hot-roster h3{color:var(--hot)}.cool-roster h3{color:var(--cool)}
-.warmup-seat{padding:8px 10px;border-top:1px solid var(--line);min-height:53px}
+.warmup-seat{padding:5px 7px;border-top:1px solid var(--line);min-height:40px}
 .warmup-seat b{font-size:12px}.warmup-seat small{margin-top:3px}
 @media(max-width:560px){#roster{grid-template-columns:1fr}.warmup-heading .lobby-buttons{gap:6px}}
 
-.mode-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
-.mode-picker button{text-align:left;border-radius:7px;padding:12px 14px;background:#1c1523;border:1px solid var(--line)}
+.mode-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px}
+.mode-picker button{text-align:left;border-radius:7px;padding:9px 10px;background:#1c1523;border:1px solid var(--line)}
 .mode-picker strong{display:block;font-size:20px;letter-spacing:-.04em}
 .mode-picker span{display:block;color:var(--muted);font:12px system-ui,sans-serif;margin-top:4px}
 .mode-picker button[aria-pressed="true"]{border-color:var(--orange);background:#49303e;box-shadow:inset 0 0 0 1px var(--orange)}
@@ -92,3 +92,24 @@ details{margin-top:12px;color:var(--muted);line-height:1.55}summary{cursor:point
 .mode-description{color:#e4d3db;font-size:12px;min-height:1.5em;margin:8px 0}
 .draft-ability{color:#ffe096;line-height:1.4;padding-top:7px;border-top:1px solid #655066;margin-top:7px!important}
 @media(max-width:500px){.mode-picker button{padding:9px}.mode-picker span{font-size:11px}}
+
+/* TV layout: the court, scoreboard and ribbon always fit one 16:9 screen. */
+.stage{display:flex;gap:14px;align-items:flex-start;justify-content:center}
+.play{flex:1 1 auto;min-width:0;max-width:calc((100vh - 206px) * 1.92)}
+.warmup-heading{gap:8px}
+.warmup-heading .lobby-buttons{width:100%;justify-content:stretch}.warmup-heading .lobby-buttons button{flex:1}
+.warmup-heading .primary{font-size:15px;padding:10px}
+.warmup-help b{color:var(--orange)}
+.mode-picker button:disabled{opacity:.55;cursor:not-allowed}
+.mode-picker button:disabled strong::after{content:' 🔒';font-size:13px}
+.join-card{display:flex;gap:10px;align-items:center;background:var(--orange);color:#231327;padding:8px;margin-bottom:10px}
+.join-card[hidden]{display:none}.join-card img{background:#fff;padding:4px;image-rendering:pixelated;flex:none}
+.join-card small{color:#4a2f3a;font-size:11px}.join-card strong{display:block;font:bold clamp(26px,3vw,40px)/1 Menlo,monospace;letter-spacing:.12em}
+.controls kbd{margin:0}
+.keyboard-note{color:var(--muted);font-size:12px;margin:8px 0 0}.keyboard-note kbd{margin:0 2px}
+.awards{list-style:none;padding:0;margin:10px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;text-align:left}
+.awards li{background:#1c1523;border:1px solid var(--line);padding:6px 9px}
+.awards b{display:block;color:var(--orange);font:bold 10px Menlo,monospace;letter-spacing:.08em}
+.awards span{display:block;font-size:15px;margin-top:2px}
+@media(max-width:900px){.stage{flex-direction:column;align-items:stretch}.play{max-width:none}#warmup-panel{flex:none;max-height:none}}
+canvas:focus,canvas:focus-visible{outline:none}

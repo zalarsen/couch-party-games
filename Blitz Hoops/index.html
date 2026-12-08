@@ -17,6 +17,8 @@
     <h1><span aria-hidden="true">ϟ</span> BLITZ <em>HOOPS</em></h1>
     <a href="../">← All games</a>
   </header>
+  <div class="stage">
+  <div class="play">
   <section class="scoreboard" aria-label="Scoreboard">
     <div class="score hot"><span>HOT DOGS <small>ATTACK → · <span id="fouls0">0 FOULS</span></small></span><strong id="score0">00</strong></div>
     <div class="time"><small id="period">Q1</small><strong id="clock">0:28</strong><div class="shot-timer" id="shot-timer"><small>SHOT CLOCK</small><span id="shot-clock">12</span></div></div>
@@ -29,6 +31,7 @@
       <div class="ticket">
         <h2 id="title" tabindex="-1">TIP-OFF</h2>
         <p id="intro">3-on-3 · Four 28-second quarters</p>
+        <ul id="awards" class="awards" aria-label="Player of the game and top stats" hidden></ul>
         <section id="box-score" class="box-score" aria-labelledby="box-score-title" hidden>
           <h3 id="box-score-title">Player stats</h3>
           <div class="stats-scroll" tabindex="0" aria-label="Scrollable player stats">
@@ -65,33 +68,39 @@
           </div>
           <div class="mode-picker" role="group" aria-label="Game mode">
             <button id="mode-basic" aria-pressed="true"><strong>Basic</strong><span>Classic hoops · straight to tip-off</span></button>
-            <button id="mode-chaos" aria-pressed="false"><strong>Chaos</strong><span>Draft your team · unleash unique powers</span></button>
+            <button id="mode-chaos" aria-pressed="false"><strong>Chaos</strong><span id="chaos-note">Draft your team · unleash unique powers</span></button>
           </div>
           <p id="mode-description" class="mode-description">Classic 3-on-3. Jump straight in with CPU teammates.</p>
-          <p class="warmup-help">Scan the launcher’s QR code and tap Join. Move and shoot on your phone while friends join. Switch team to choose a basket.</p>
+          <p class="warmup-help">Tap <b>Join</b> on your phone, then hold <b>Practice shot</b> and let go in the green while friends join. Empty spots are played by CPUs.</p>
           <div id="roster" aria-label="Team rosters and practice results"></div>
         </div>
         <button id="start" class="primary">TIP OFF</button>
         <button id="change-mode" hidden>CHANGE MODE</button>
+        <button id="next-game" hidden>NEXT GAME</button>
       </div>
     </div>
   </section>
   <div class="ribbon"><span id="status" role="status">READY FOR TIP-OFF</span><div><button id="skip-show" hidden>SKIP HALFTIME</button> <button id="pause" disabled>PAUSE</button></div></div>
-  <section id="warmup-panel" aria-label="Join and practice"></section>
-  <section class="controls" aria-label="Controls">
-    <div><b>Move</b><small>Phone stick</small></div>
-    <div><b>Shoot / Block</b><small>Hold Shoot and release in green</small></div>
-    <div><b>Pass / Call for pass</b><small>Aim at a teammate with the stick</small></div>
-    <div><b>Turbo</b><small>Hold to sprint</small></div>
-    <div><b>Steal</b><small>Tap close to the ball</small></div>
+  </div>
+  <aside id="warmup-panel" aria-label="Join and practice">
+    <div class="join-card" id="join-card" hidden><img id="join-qr" width="96" height="96" alt="QR code to join from a phone" hidden><div><small>Room code</small><strong id="join-code"></strong><small>Scan, or open the launcher on your phone and enter the code.</small></div></div>
+  </aside>
+  </div>
+  <section class="controls" aria-label="Phone buttons">
+    <div><b>Stick</b><small>Move · aim passes</small><kbd>WASD</kbd></div>
+    <div><b>Shoot / Block</b><small>Hold Shoot and let go in the green</small><kbd>J</kbd></div>
+    <div><b>Pass / Call for pass</b><small>Aim at a teammate with the stick</small><kbd>I</kbd></div>
+    <div><b>Turbo</b><small>Hold to sprint</small><kbd>K</kbd></div>
+    <div><b>Steal</b><small>Tap close to the ball</small><kbd>L</kbd></div>
   </section>
+  <p class="keyboard-note">No phone? Press <kbd>J</kbd> on a keyboard to join as a player. <kbd>Q</kbd> switches team, <kbd>Enter</kbd> starts and <kbd>Esc</kbd> pauses.</p>
   <details>
     <summary>How to play</summary>
     <p>Hot Dogs shoot right, Turbo Toads shoot left. Green releases have the best odds, followed by amber and red. The shot meter shows your range tier. Longer shots need a later release, have a smaller green window, and are less likely to go in. Nearby defenders lower the odds. Tap Shoot near the rim to dunk. Defenders in your path or at the rim make dunks less reliable. Made dunks get an instant replay. Shoot from outside the arc for three. On defense, jump near the shooter to block or swipe up close to steal. Chase loose balls for rebounds. The shot clock gives you 12 seconds on a new possession. Release the ball before zero or the other team takes over. Tied games go to a full 28-second overtime. Play another overtime if the score is still tied.</p>
     <p>Swiping from behind can draw a reach-in foul. Contact during a shot can send the shooter to the free-throw line. At the line, tap Free throw when the fast-moving marker hits the narrow green zone. Waiting too long counts as a miss. The halftime show replays first-half highlights. Tap Skip halftime on your phone or use the shared screen.</p>
     <p>The gold bar at your feet shows how much stamina you have left. Time on court wears you down, and Turbo tires you out faster. Hard contact can shake up a tired player. The referee stops both clocks for a replay and resumes play with the same possession. An injured phone player can shorten the five-second slowdown. Read the recovery instructions on your phone and tap Ready. Memorize the order on the shared screen, then repeat it with Ice, Tape, and Stretch on your phone. Halftime restores some stamina and clears injuries.</p>
     <p>Everyone gets their own practice ball in the join lobby. Warm-up shots use the match’s timing and open-shot odds.
-    Basic goes straight to tip-off with CPU teammates. In Chaos, the lowest-numbered player on each team drafts CPUs to fill open slots. Each human and CPU gets a different ability. Tap its named button on your phone during play. Powers recharge after 18 seconds of live play. The first joined player can change mode on their phone before starting. Chaos captains can read CPU ratings and abilities on their phone before confirming a draft pick. Shots released before the quarter horn can still score.</p>
+    Basic goes straight to tip-off with CPU teammates. Chaos unlocks after your first full game. In Chaos, the lowest-numbered player on each team drafts CPUs to fill open slots. Each human and CPU gets a different ability. Tap its named button on your phone during play. Powers recharge after 18 seconds of live play. The first joined player can change mode on their phone before starting. Chaos captains can read CPU ratings and abilities on their phone before confirming a draft pick. Shots released before the quarter horn can still score.</p>
     <p>Up to three phone players can join each team. Your saved nickname appears above your player and your accent color marks your jersey stripe. Team jerseys stay coral or teal so you can recognize each side. The CPU fills empty spots. Start without phones to watch a CPU exhibition.</p>
   </details>
 </main>

@@ -20,6 +20,11 @@ const bootColors=['#eee9d6','#ffdb62','#ff775e','#ff8ed1','#b49cff','#6ac4ff','#
 const keyboardProfile={helmet:0,boot:0,position:null,seat:null,order:0,team:0,fieldSlot:0};
 let nextJoinOrder=0;
 let cpuDifficulty=3;
+// Party rules: CPUs call plays and kick, the ball snaps itself, a tap of Pass finds the open receiver, and no flags.
+const PARTY_SNAP_READY=1.2, PARTY_AUTO_SNAP=3.4;
+let rules='party';
+try { if (localStorage.getItem('blitz7-rules')==='classic') rules='classic'; } catch {}
+const party=()=>rules==='party';
 const cpuSkill=()=> (cpuDifficulty-1)/9;
 const inputs = new Map();
 const empty = {x:0, y:0, buttons:[], edge:[]};
@@ -375,6 +380,7 @@ function assignSeats() {
   $('keyboard').setAttribute('aria-pressed',String(keyboard));
   if (state==='playing' || state==='paused') for (const p of players) statsFor(p);
   drawRoster();
+  renderSeats();
   refreshPauseControls();
   for (const [i,id] of ['red','blue'].entries()) {
     const humans = players.filter(p=>p.team===i && p.owner!==null).length;
@@ -391,7 +397,7 @@ function claimPossession(side) {
   qbSlots[side] = (possessions[side] ? eligible.find(p=>p.slot>previous) || eligible[0] : eligible[0]).slot;
   possessions[side]++;
   lastPossession=side;
-  perkPending=true;
+  perkPending=!party();
   drivePerks=[null,null];
 }
 
@@ -426,8 +432,8 @@ function setFormation() {
   rally = null;
   hazard = null;
   forecastField();
-  playIndex = qb().owner===null ? Math.floor(Math.random()*plays.length) : 0;
-  defenseIndex = defenseCaptain().owner===null ? Math.floor(Math.random()*formations.length) : 0;
+  playIndex = qb().owner===null || party() ? Math.floor(Math.random()*plays.length) : 0;
+  defenseIndex = defenseCaptain().owner===null || party() ? Math.floor(Math.random()*formations.length) : 0;
   menuAxes[0] = Math.abs(control(qb()).y)>.35;
   menuAxes[1] = Math.abs(control(defenseCaptain()).y)>.35;
   positionFormation();
@@ -500,6 +506,7 @@ function menuAction(owner) {
     $('menu').hidden=true;
     $('lobby').hidden=false;
     $('cpu-setting').hidden=false;
+    $('side').hidden=false;
     assignSeats();
     $('lobby-start').focus();
     return;
@@ -520,6 +527,7 @@ function start() {
   $('lobby').hidden=true;
   $('cpu-setting').hidden=true;
   $('lobby-roster').hidden=true;
+  $('side').hidden=true;
   $('menu').hidden = true;
   refreshPauseControls();
   openKickoff(0);
@@ -570,8 +578,37 @@ function logPlayStats(reason,at,scored,tackler) {
 }
 
 function showPostgame() {
-  $('final-result').textContent=score[0]===score[1] ? 'Draw' : names[Number(score[1]>score[0])]+' win';
+  const winner=score[0]===score[1] ? null : Number(score[1]>score[0]);
+  $('final-result').textContent=winner===null ? 'TIE GAME' : names[winner]+' WIN';
+  $('final-result').style.color=winner===null ? '' : colors[winner];
   $('final-score').textContent=names[0]+' '+score[0]+'  –  '+score[1]+' '+names[1];
+  const all=[...matchStats.values()];
+  const top=(value,min=1)=>{
+    const people=all.filter(row=>!row.cpu && value(row)>=min);
+    const pool=people.length ? people : all;
+    const best=pool.reduce((a,b)=>value(b)>value(a) ? b : a,pool[0]);
+    return best && value(best)>=min ? best : null;
+  };
+  const who=row=>row.cpu ? names[row.side]+' CPUs' : row.label;
+  const awards=[
+    ['PLAYER OF THE GAME',top(row=>row.points*10+row.rush+row.passing+row.receiving+row.tackles*8+row.picks*25),
+      row=>row.points+' pts · '+(row.rush+row.passing+row.receiving)+' yds'],
+    ['LONGEST LEGS',top(row=>row.rush),row=>row.rush+' rushing yds'],
+    ['ARM',top(row=>row.passing),row=>row.completions+'/'+row.attempts+' · '+row.passing+' yds'],
+    ['BRICK WALL',top(row=>row.tackles+row.picks*3),row=>row.tackles+' tackles'+(row.picks ? ' · '+row.picks+' INT' : '')]
+  ].filter(([, row])=>row);
+  $('awards').replaceChildren(...awards.map(([title,row,detail])=>{
+    const item=document.createElement('li');
+    const heading=document.createElement('b');
+    const name=document.createElement('span');
+    const stat=document.createElement('small');
+    heading.textContent=title;
+    name.textContent=who(row);
+    name.style.color=colors[row.side];
+    stat.textContent=detail(row);
+    item.append(heading,name,stat);
+    return item;
+  }));
   const rows=[...matchStats.values()].sort((a,b)=>a.side-b.side || Number(a.cpu)-Number(b.cpu) ||
     a.label.localeCompare(b.label,undefined,{numeric:true}));
   $('stats-body').replaceChildren(...rows.map(row=>{
@@ -581,20 +618,19 @@ function showPostgame() {
       row.touchdowns,row.points,row.tackles,row.sacks,row.picks],row.side===0 ? 'coral' : 'blue'));
     return tr;
   }));
-  canvas.hidden=true;
+  $('next-game').hidden=typeof window.couchJoinstick?.backToLobby!=='function';
   $('postgame').hidden=false;
-  $('stats-lobby').focus({preventScroll:true});
+  $('rematch').focus({preventScroll:true});
 }
 
 function reset() {
   score = [0,0];
-  perkPending=true;
+  perkPending=!party();
   perkDraft=null;
   drivePerks=[null,null];
   matchStats.clear();
   for (const p of players) statsFor(p);
   $('postgame').hidden=true;
-  canvas.hidden=false;
   lastPossession=null;
   qbSlots.fill(0);
   possessions.fill(0);
@@ -618,10 +654,10 @@ function refreshPauseControls() {
   const active=state==='playing' || state==='paused';
   const keyboardHost=canStartFrom('keyboard');
   $('pause').disabled=!active || !keyboardHost;
-  $('pause').textContent=active && !keyboardHost ? 'P1 · START' : state==='paused' ? 'RESUME' : 'PAUSE';
+  $('pause').textContent=active && !keyboardHost ? 'P1 CAN PAUSE' : state==='paused' ? 'RESUME' : 'PAUSE';
   $('start').disabled=state==='paused' && !keyboardHost;
   if (state==='paused') {
-    $('intro').textContent=keyboardHost ? 'P1 can press Escape to resume.' : 'P1 can press Start or the top face button to resume.';
+    $('intro').textContent=keyboardHost ? 'P1 can press Escape to resume.' : 'P1 can tap Resume on their phone.';
   }
 }
 
@@ -651,6 +687,63 @@ function finalWhistle() {
 $('start').onclick=()=>menuAction('keyboard');
 $('stats-lobby').onclick=()=>menuAction('keyboard');
 $('lobby-start').onclick = start;
+$('rematch').onclick = start;
+$('next-game').onclick = () => window.couchJoinstick?.backToLobby?.();
+$('rules-party').onclick = () => setRules('party');
+$('rules-classic').onclick = () => setRules('classic');
+$('cpu-up').onclick = () => setCpuDifficulty(cpuDifficulty+1);
+$('cpu-down').onclick = () => setCpuDifficulty(cpuDifficulty-1);
+
+function setCpuDifficulty(value) {
+  value=clamp(value,1,10);
+  if (value===cpuDifficulty) return;
+  cpuDifficulty=value;
+  sound(350+cpuDifficulty*45,.08);
+}
+
+function setRules(next) {
+  if (state!=='menu' || !['party','classic'].includes(next)) return;
+  rules=next;
+  try { localStorage.setItem('blitz7-rules',next); } catch {}
+  $('rules-party').setAttribute('aria-pressed',String(next==='party'));
+  $('rules-classic').setAttribute('aria-pressed',String(next==='classic'));
+  reset();
+}
+
+function renderSeats() {
+  const teams=[0,1].map(side=>{
+    const box=document.createElement('div');
+    box.className='seat-team '+(side ? 'blue' : 'coral');
+    const heading=document.createElement('h3');
+    heading.textContent=names[side];
+    const list=document.createElement('ol');
+    const humans=players.filter(p=>p.team===side && p.owner!==null);
+    for (const p of humans) {
+      const item=document.createElement('li');
+      item.className='human';
+      item.textContent=p.label+(canStartFrom(p.owner) ? ' ★' : '');
+      list.append(item);
+    }
+    const cpu=document.createElement('li');
+    cpu.className='cpu';
+    cpu.textContent=(7-humans.length)+' CPU'+(humans.length ? ' teammates' : ' players');
+    list.append(cpu);
+    box.append(heading,list);
+    return box;
+  });
+  $('seats').replaceChildren(...teams);
+}
+
+function renderJoinCard() {
+  const room=window.couchJoinstick;
+  const code=room?.code, qr=room?.qrImage;
+  const card=$('join-card');
+  card.hidden=!code;
+  if (!code) return;
+  if ($('join-code').textContent!==code) $('join-code').textContent=code;
+  if (qr && $('join-qr').getAttribute('src')!==qr) $('join-qr').src=qr;
+  $('join-qr').hidden=!qr;
+}
 $('pause').onclick=()=>pause('keyboard');
 $('keyboard').onclick = () => {
   if (state!=='menu' || controllers.size===14) return;
@@ -734,6 +827,10 @@ function updatePerkDraft(dt) {
   $('call').hidden=true;
 }
 
+function snapReady() {
+  return party() ? PARTY_SNAP_READY : 2;
+}
+
 function snap() {
   phase = 'live';
   pocketPressure=0;
@@ -761,7 +858,7 @@ function openTry(at) {
   tryMode = 'choice';
   phase = 'try';
   between = 0;
-  say('I / TOP: KICK +1   ·   J / BOTTOM: GO FOR 2', 20);
+  say(party() ? 'TOUCHDOWN BONUS · KICK OR GO FOR 2' : 'TAP KICK FOR 1   ·   TAP GO FOR 2', 20);
   updateScore();
 }
 
@@ -807,7 +904,7 @@ function beginKick(kind, distance=0) {
   between = 0;
   const half = kind==='fg' ? clamp(.23-distance*.0034,.065,.17) : kind==='pat' ? .09 : .15;
   kickMeter = {kind,distance,half};
-  say(kickTitle(kind)+(kind==='kickoff' ? ' · AIM FOR THE CENTER' : ' · PRESS I / TOP IN THE GOLD ZONE'),20);
+  say(kickTitle(kind)+(party() ? '' : kind==='kickoff' ? ' · TAP KICK IN THE CENTER' : ' · TAP KICK IN THE GOLD ZONE'),20);
 }
 
 function meterPosition() {
@@ -934,7 +1031,7 @@ function recordReplay() {
 }
 
 function flagDefense(name,at,y=MID) {
-  if (flag || returning) return;
+  if (flag || returning || party()) return;
   flag={name,at,y,when:elapsed,replay:[...replayFrames,replaySnapshot()]};
   say('FLAG ON THE PLAY');
   const player=carrier || qb();
@@ -1118,7 +1215,7 @@ function pass(p) {
   const leadTime=clamp(dist(p,receiver)/395,.20,.75);
   const lead=receiver.owner===null ? direction()*61 : (receiver.vx || 0)*.68;
   const verticalLead=(receiver.vy || 0)*(receiver.owner===null ? .6 : .68);
-  const error=(1-cpuSkill())*49;
+  const error=p.owner===null ? (1-cpuSkill())*49 : 10;
   throwBall(p,receiver.x+lead*leadTime+(Math.random()-.5)*error,
     receiver.y+verticalLead*leadTime+(Math.random()-.5)*error,receiver);
 }
@@ -1155,6 +1252,11 @@ function updateAim(p,input,dt) {
   if (input.edge[0]) p.aim={held:0,x:direction(),y:0};
   if (!p.aim) return;
   if (!input.buttons[0]) {
+    if (party() && p.aim.held<.22) {
+      p.aim=null;
+      pass(p);
+      return;
+    }
     const target=passTarget(p);
     p.aim=null;
     throwBall(p,target.x,target.y);
@@ -1484,7 +1586,7 @@ function tick(dt) {
   }
   if (phase==='try') {
     const captain = qb(), input = control(captain);
-    const auto = captain.owner===null && between>2.25;
+    const auto = (captain.owner===null || party()) && between>(party() ? 1.3 : 2.25);
     const gap = score[1-team]-score[team];
     const goForTwo = auto && (gap===2 || gap===5 || Math.random()<.25);
     if (input.edge[0] || (auto && goForTwo)) {
@@ -1497,8 +1599,8 @@ function tick(dt) {
   }
   if (phase==='kickMeter') {
     const captain=qb();
-    if (control(captain).edge[3] && between>.12) launchKick(meterPosition());
-    else if (captain.owner===null && between>.82) {
+    if (!party() && control(captain).edge[3] && between>.12) launchKick(meterPosition());
+    else if ((captain.owner===null || party()) && between>.82) {
       const span=kickMeter.kind==='fg' ? .39 : kickMeter.kind==='pat' ? .22 : .31;
       launchKick(.5+(Math.random()-.5)*span*(1.55-.55*cpuSkill()));
     }
@@ -1542,13 +1644,13 @@ function tick(dt) {
     if (perkPending && !tryMode) {beginPerkDraft();return;}
     const captain = qb();
     const input = control(captain);
-    const auto = captain.owner===null && between>1.55;
+    const auto = captain.owner===null ? between>1.55 : party() && between>PARTY_AUTO_SNAP;
     const inRange = Math.abs(endzone()-line)/YARD+17<=48;
     const needsTouchdown = quarter===4 && time<30 && score[1-team]-score[team]>3;
     const shouldKick = down===4 && (inRange ? !needsTouchdown && Math.abs(goal-spot)>12
       : !needsTouchdown && Math.abs(goal-spot)>32);
-    selectCalls();
-    if (between<2) return;
+    if (!party()) selectCalls();
+    if (between<snapReady()) return;
     if ((input.edge[0] || input.edge[3]) && puntSelected()) kick(true);
     else if (input.edge[3] || (auto && shouldKick)) kick();
     else if (input.edge[0] || auto) snap();
@@ -1948,8 +2050,9 @@ function updateLobby(dt) {
     Object.assign(p,position,{dive:0,shield:false,boost:0,stun:0,grapple:0,grappleCooldown:0,grip:null,catchWindow:0,slip:0});
   }
   const captain=humans.find(p=>canStartFrom(p.owner));
-  const caption=humans.length ? humans.length+'/14 JOINED · '+captain.label+' STARTS' : 'PRESS BOTTOM FACE BUTTON TO JOIN';
-  const hint=captain?.owner==='keyboard' ? 'Enter or I' : captain ? 'Top face button or Start' : 'Click the field if your controller does not respond';
+  const caption=humans.length ? humans.length+'/14 JOINED · '+captain.label+' STARTS' : 'TAP JOIN ON YOUR PHONE';
+  const hint=captain?.owner==='keyboard' ? 'Press Enter to start.' : captain ? captain.label+' taps Start on their phone, or click the button.' : 'Nobody has joined yet, so CPUs will play both sides.';
+  renderJoinCard();
   if ($('lobby-host').textContent!==hint) $('lobby-host').textContent=hint;
   if (caption!==liveStatus) {
     liveStatus=caption;
@@ -1964,6 +2067,14 @@ function drawLobby() {
   rect(350,169,260,85,'#174b3ce8');
   label('PLAYER LOBBY',480,204,25,'#fff1bb');
   label('FIND YOUR PLAYER · TRY YOUR CONTROLS',480,229,11,'#c6e4c3');
+  ctx.globalAlpha=.38;
+  for (const p of players) {
+    if (p.profile) continue;
+    sprite({x:p.team===0 ? 132 : 828,y:84+p.slot*44,team:p.team,step:0,fx:p.team===0 ? 1 : -1});
+  }
+  ctx.globalAlpha=1;
+  label('CPU',132,TOP+14,10,colors[0]);
+  label('CPU',828,TOP+14,10,colors[1]);
   for (const p of players.filter(p=>p.profile).sort((a,b)=>a.y-b.y)) {
     sprite(p);
     if (canStartFrom(p.owner)) label('★',p.x,p.y-33,13,'#ffd470');
@@ -2256,9 +2367,10 @@ function draw() {
   if (phase==='ready' && state==='playing') {
     rect(145,395,670,24,'#102724');
     const attack=qb(), defender=defenseCaptain();
-    label((attack.label || 'CPU')+' QB ↑↓ '+(puntSelected() ? 'PUNT' : plays[playIndex].name),170,411,12,colors[team],'left');
-    label('J / BOTTOM TO '+(puntSelected() ? 'PUNT' : 'SNAP'),480,411,11,'#ffe08b');
-    label((defender.label || 'CPU')+' DEF ↑↓ '+formations[defenseIndex].name,790,411,12,colors[1-team],'right');
+    const pick=party() ? ' · ' : ' ↑↓ ';
+    label((attack.label || 'CPU')+' QB'+pick+(puntSelected() ? 'PUNT' : plays[playIndex].name),170,411,12,colors[team],'left');
+    label(party() ? 'TAP PASS TO THROW' : 'TAP '+(puntSelected() ? 'PUNT' : 'SNAP'),480,411,11,'#ffe08b');
+    label((defender.label || 'CPU')+' DEF'+pick+formations[defenseIndex].name,790,411,12,colors[1-team],'right');
   }
   if (flagScene && between<REPLAY_TIME) drawFlagReplay();
   else if (refAnnouncing()) drawFlagCall();
@@ -2266,12 +2378,15 @@ function draw() {
   else if (touchdownScene && touchdownAge()>=0) drawTouchdown();
   if (phase==='ready') {
     rect(170,8,620,36,'#152a2cf0');
-    label(forecast+(between<2 ? ' · SNAP IN '+Math.ceil(2-between)+'s' : ' · READY'),480,22,11,'#ffe08c');
-    label(drivePerks.map((perk,i)=>(i===0 ? 'DOGS' : 'TOADS')+' · '+(perk?.name || 'NO PERK')).join('     '),480,37,10,'#e6ead5');
+    const snapCue=party() ? (qb().owner===null ? '' : ' · AUTO SNAP IN '+Math.max(1,Math.ceil(PARTY_AUTO_SNAP-between))+'s')
+      : between<2 ? ' · SNAP IN '+Math.ceil(2-between)+'s' : ' · READY';
+    label(forecast+snapCue,480,22,11,'#ffe08c');
+    if (!party()) label(drivePerks.map((perk,i)=>(i===0 ? 'DOGS' : 'TOADS')+' · '+(perk?.name || 'NO PERK')).join('     '),480,37,10,'#e6ead5');
+    else label('PARTY RULES · TAP PASS FOR THE OPEN RECEIVER',480,37,10,'#e6ead5');
   }
   const kicking = phase==='kickMeter' || phase==='kickFlight';
   const status=state==='paused'?'PAUSED':state==='over'?'FINAL SCORE':refAnnouncing() ? 'FLAG · '+flagScene.title : flagScene && between<REPLAY_TIME ? 'INSTANT REPLAY' : touchdownScene ? (touchdownAge()<0 ? 'TOUCHDOWN REPLAY' : 'TOUCHDOWN · '+names[touchdownScene.team]) : flag ? 'FLAG DOWN · PLAY LIVE' :
-    names[team]+(kicking ? ' KICKING  ·  ' : ' BALL  ·  ')+(phase==='try' ? 'CHOOSE KICK OR GO FOR TWO' : phase==='kickMeter' ? kickTitle(kickMeter.kind)+' · TIME THE KICK' : phase==='kickFlight' ? kickTitle(kickFlight.kind)+' · IN THE AIR' :
+    names[team]+(kicking ? ' KICKING  ·  ' : ' BALL  ·  ')+(phase==='try' ? 'CHOOSE KICK OR GO FOR TWO' : phase==='kickMeter' ? kickTitle(kickMeter.kind)+(party() ? '' : ' · TIME THE KICK') : phase==='kickFlight' ? kickTitle(kickFlight.kind)+' · IN THE AIR' :
     phase==='ready' ? 'AT THE LINE' : phase==='live' ? returning ? (returning==='kickoff' ? 'KICKOFF RETURN' : 'INTERCEPTION RETURN') : tryMode ? 'TWO-POINT TRY' : pocketPressure ? 'POCKET COLLAPSING' : 'PLAY LIVE' : 'WHISTLE');
   if (liveStatus!==status) {
     liveStatus=status;
@@ -2299,7 +2414,7 @@ function phonePlaybook(kind) {
   const stamp=playbookId+':'+team+':'+down+':'+offense().map(p=>Number(p.owner===null)).join('');
   const selected=kind==='defense' ? defenseIndex : playIndex;
   if (phoneBookCache[kind]?.stamp!==stamp) phoneBookCache[kind]={stamp,book:buildPhonePlaybook(kind)};
-  return {...phoneBookCache[kind].book,selected,snapWait:Math.max(0,Math.ceil(2-between))};
+  return {...phoneBookCache[kind].book,selected,snapWait:Math.max(0,Math.ceil(snapReady()-between))};
 }
 
 function buildPhonePlaybook(kind) {
@@ -2326,7 +2441,7 @@ function describePhones() {
     if (typeof p.owner!=='number' || p.owner<1000) continue;
     const captain=p===qb();
     const onOffense=p.team===team;
-    const special=captain && ['kickMeter','try'].includes(phase) ? phase : null;
+    const special=captain && !party() && ['kickMeter','try'].includes(phase) ? phase : null;
     let mode;
     if (state==='menu') mode='lobby';
     else if (state==='paused') mode='paused';
@@ -2334,7 +2449,7 @@ function describePhones() {
     else if (phase==='perks') mode=p===draftCaptain(p.team) ? 'perks' : 'waiting';
     else if (special) mode=special;
     else if (phase==='ready') mode=onOffense ? (captain ? 'ready' : 'waiting') :
-      p===defenseCaptain() ? 'defenseReady' : 'waiting';
+      p===defenseCaptain() && !party() ? 'defenseReady' : 'waiting';
     else if (phase!=='live') mode='waiting';
     else if (!onOffense) mode='defense';
     else if (p===carrier && canPass(p)) mode='offense';
@@ -2358,6 +2473,8 @@ window.blitzPhones?.describe(()=>{
 window.couchJoinstick?.describe(describePhones);
 window.couchJoinstick?.onBlitzCommand?.(choosePhonePlay);
 
+$('rules-party').setAttribute('aria-pressed',String(party()));
+$('rules-classic').setAttribute('aria-pressed',String(!party()));
 assignSeats();
 reset();
 drawField();

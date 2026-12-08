@@ -57,6 +57,26 @@ const chaosAbilities = [
   {id: 'giant', name: 'Noodle Arms', text: 'Block from farther away and grab bigger rebounds for 4 seconds.'}
 ];
 let ruleset = 'basic';
+let chaosUnlocked = false;
+try { chaosUnlocked = localStorage.getItem('hoops-chaos-unlocked') === '1'; } catch {}
+// Keyboard fallback: one extra player who joins with J, like a phone tapping Join.
+const keys = new Set();
+const tapped = new Set(); // keys pressed and released between two frames still count once
+const keyButtons = [['KeyJ'], ['KeyK'], ['KeyL'], ['KeyI'], null, ['KeyQ', 'KeyE'], null, null, null, ['Enter']];
+const keyCodes = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyJ', 'KeyK', 'KeyL', 'KeyI', 'KeyQ', 'KeyE', 'Enter'];
+let keyboardActive = false;
+function keyboardPad() {
+  if (!keyboardActive) return null;
+  const held = code => keys.has(code) || tapped.has(code);
+  const axis = (plus, minus) => Number(plus.some(held)) - Number(minus.some(held));
+  const pad = {
+    connected: true, source: 'joinstick', index: 'keyboard',
+    axes: [axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']), axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp'])],
+    buttons: keyButtons.map(codes => ({pressed: !!codes?.some(held)}))
+  };
+  tapped.clear();
+  return pad;
+}
 const firstNames = ['Jalen', 'Drew', 'Kai', 'Micah', 'Avery', 'Cruz', 'Jules', 'Nico', 'Jordan', 'Remy', 'Sasha', 'Tate'];
 const lastNames = ['Banks', 'Cross', 'Fox', 'Grant', 'King', 'Knight', 'Lane', 'Price', 'Reed', 'Rivers', 'Stone', 'Wells'];
 const attributes = ['Speed', 'Shooting', 'Finishing', 'Defense', 'Passing'];
@@ -373,6 +393,10 @@ function overlay(title, intro, button) {
   $('start').hidden = mode === 'draft';
   $('change-mode').hidden = mode !== 'end';
   $('box-score').hidden = mode !== 'end';
+  if (mode !== 'end') {
+    $('awards').hidden = $('next-game').hidden = true;
+    $('title').style.color = '';
+  }
   $('overlay').scrollTop = 0;
   $('pause').disabled = true;
   if (mode === 'draft') $('status').textContent = 'CHAOS · ' + intro;
@@ -389,7 +413,9 @@ function togglePause() {
 
 function readInputs() {
   controls.clear();
-  const phones = window.couchJoinstick?.sample() || [];
+  const phones = [...(window.couchJoinstick?.sample() || [])];
+  const keyboardInput = keyboardPad();
+  if (keyboardInput) phones.push(keyboardInput);
   const seen = new Set();
   const now = performance.now();
   for (const pad of phones) {
@@ -416,7 +442,7 @@ function readInputs() {
       const blue = humans().length - red;
       if (red + blue < 6) {
         profile = {side: red <= blue ? 0 : 1, last: buttons, online: true,
-          identity: window.couchJoinstick?.profile?.(pad.index)};
+          identity: pad.index === 'keyboard' ? {name: 'Keyboard'} : window.couchJoinstick?.profile?.(pad.index)};
         pads.set(pad.index, profile);
         assignPlayers();
       }
@@ -450,7 +476,7 @@ function readInputs() {
     if (mode === 'lobby' || mode === 'end') {
       if (state.press[3]) {
         if (mode === 'end') returnToLobby();
-        else if (profile === humans()[0]) selectRuleset(ruleset === 'basic' ? 'chaos' : 'basic');
+        else if (profile === humans()[0] && chaosUnlocked) selectRuleset(ruleset === 'basic' ? 'chaos' : 'basic');
       }
       if (state.press[4]) switchSide(profile);
       if (state.press[5]) menuAction();
@@ -519,7 +545,7 @@ function describePhoneControls() {
     if (phase === 'freeThrow') labels[index].getReady = Math.ceil(Math.max(0, freeThrowStart - sequence.age));
     if (inLobby) {
       labels[index].ruleset = ruleset;
-      labels[index].canSelectMode = mode === 'lobby' && profile === humans()[0];
+      labels[index].canSelectMode = mode === 'lobby' && profile === humans()[0] && chaosUnlocked;
       labels[index].final = mode === 'end';
       if (mode === 'end' && player?.stats) labels[index].result = {
         points: player.stats.points, rebounds: player.stats.rebounds, assists: player.stats.assists
@@ -576,7 +602,7 @@ function pass(p, state) {
 }
 
 function selectRuleset(next) {
-  if (mode !== 'lobby' || !['basic', 'chaos'].includes(next)) return;
+  if (mode !== 'lobby' || !['basic', 'chaos'].includes(next) || (next === 'chaos' && !chaosUnlocked)) return;
   ruleset = next;
   $('mode-basic').setAttribute('aria-pressed', String(next === 'basic'));
   $('mode-chaos').setAttribute('aria-pressed', String(next === 'chaos'));
@@ -584,6 +610,21 @@ function selectRuleset(next) {
   $('mode-description').textContent = next === 'basic'
     ? 'Classic 3-on-3. Jump straight in with CPU teammates.'
     : 'Draft CPU teammates. Everyone gets a unique power. Recharge during live play.';
+}
+
+function showChaosLock() {
+  $('mode-chaos').disabled = !chaosUnlocked;
+  $('chaos-note').textContent = chaosUnlocked ? 'Draft your team · unleash unique powers' : 'Unlocks after your first full game';
+}
+
+function renderJoinCard() {
+  const room = window.couchJoinstick;
+  const code = room?.code, qr = room?.qrImage;
+  $('join-card').hidden = !code;
+  if (!code) return;
+  if ($('join-code').textContent !== code) $('join-code').textContent = code;
+  if (qr && $('join-qr').getAttribute('src') !== qr) $('join-qr').src = qr;
+  $('join-qr').hidden = !qr;
 }
 
 function returnToLobby() {
@@ -699,15 +740,17 @@ function renderPracticeRoster() {
         row.append(gameElement('small', {text: human.online
           ? `${practice.makes}/${practice.attempts} made · ${practice.feedback}` : 'Phone offline · reconnect to return'}));
       } else {
-        row.append(gameElement('b', {text: 'Open spot'}), gameElement('small', {text: 'Tap Join on your phone · CPU fills at tip-off'}));
+        row.className += ' open-seat';
+        row.append(gameElement('b', {text: 'CPU'}), gameElement('small', {text: 'Tap Join to take this spot'}));
       }
       panel.append(row);
     }
     cards.push(panel);
   }
   $('roster').replaceChildren(...cards);
-  $('status').textContent = 'WARM-UP · HOLD PRACTICE SHOT, THEN RELEASE · START WHEN READY';
-  $('warmup-count').textContent = `${humans().filter(p => p.online).length}/6 PLAYERS CONNECTED`;
+  $('status').textContent = humans().length ? 'WARM-UP · HOLD PRACTICE SHOT, LET GO IN THE GREEN · P1 TAPS TIP OFF' : 'TAP JOIN ON YOUR PHONE';
+  const joined = humans().filter(p => p.online).length;
+  $('warmup-count').textContent = joined ? `${joined}/6 PLAYERS JOINED · CPUS FILL THE REST` : 'NOBODY YET · CPUS PLAY EVERY SPOT';
 }
 
 function updatePractice(dt) {
@@ -768,7 +811,7 @@ function drawPractice(now) {
   if (!humans().length) {
     rect(ctx, '#23172eee', 272, 192, 416, 100);
     lettering(ctx, 'SCAN IN. SHOOT AROUND.', 480, 225, 25, '#ffc267');
-    lettering(ctx, 'PAIR PHONES ON THE COUCH PARTY GAMES LAUNCHER', 480, 264, 12, '#fff1d6');
+    lettering(ctx, 'TAP JOIN ON YOUR PHONE · CPUS FILL EMPTY SPOTS', 480, 264, 12, '#fff1d6');
   }
   for (const profile of humans().sort((a, b) => a.practice.avatar.y - b.practice.avatar.y)) {
     const warmup = profile.practice;
@@ -1042,9 +1085,39 @@ function afterBasket(scoringSide) {
 function finish() {
   mode = 'end';
   const winner = score[0] > score[1] ? 0 : 1;
+  const unlocking = !chaosUnlocked;
+  chaosUnlocked = true;
+  try { localStorage.setItem('hoops-chaos-unlocked', '1'); } catch {}
+  showChaosLock();
   showBoxScore();
-  overlay('FINAL', `${names[winner]} WIN · ${score[0]}–${score[1]}`, 'REMATCH');
+  overlay(`${names[winner]} WIN`, `${names[0]} ${score[0]} – ${score[1]} ${names[1]}${unlocking ? ' · Chaos mode unlocked' : ''}`, 'REMATCH');
+  showAwards();
+  $('next-game').hidden = typeof window.couchJoinstick?.backToLobby !== 'function';
+  $('title').style.color = colors[winner];
   $('status').textContent = names[winner] + ' WIN';
+}
+
+function showAwards() {
+  const pick = value => {
+    const people = players.filter(p => (p.human || p.phoneSeat) && value(p) > 0);
+    const pool = people.length ? people : players;
+    const best = pool.reduce((a, b) => value(b) > value(a) ? b : a);
+    return value(best) > 0 ? best : null;
+  };
+  const awards = [
+    ['PLAYER OF THE GAME', pick(p => p.stats.points * 3 + p.stats.rebounds * 2 + p.stats.assists * 2 + p.stats.steals * 3 + p.stats.blocks * 3),
+      p => `${p.stats.points} pts · ${p.stats.rebounds} reb · ${p.stats.assists} ast`],
+    ['SHARPSHOOTER', pick(p => p.stats.threes), p => `${p.stats.threes}–${p.stats.threeAttempts} from three`],
+    ['LOCKDOWN', pick(p => p.stats.steals + p.stats.blocks), p => `${p.stats.steals} stl · ${p.stats.blocks} blk`]
+  ].filter(([, p]) => p);
+  $('awards').replaceChildren(...awards.map(([title, p, detail]) => {
+    const item = gameElement('li');
+    const name = gameElement('span', {text: p.statsLabel});
+    name.style.color = colors[p.side];
+    item.append(gameElement('b', {text: title}), name, gameElement('small', {text: detail(p)}));
+    return item;
+  }));
+  $('awards').hidden = !awards.length;
 }
 
 function showBoxScore() {
@@ -1122,6 +1195,7 @@ function update(dt) {
   }
   while (particles[0]?.life <= 0) particles.shift();
   if (mode === 'lobby') {
+    renderJoinCard();
     updatePractice(dt);
     return;
   }
@@ -1855,6 +1929,7 @@ $('warmup-start').addEventListener('click', menuAction);
 $('mode-basic').addEventListener('click', () => selectRuleset('basic'));
 $('mode-chaos').addEventListener('click', () => selectRuleset('chaos'));
 $('change-mode').addEventListener('click', returnToLobby);
+$('next-game').addEventListener('click', () => window.couchJoinstick?.backToLobby?.());
 $('draft-back').addEventListener('click', cancelDraft);
 $('pause').addEventListener('click', togglePause);
 $('skip-show').addEventListener('click', skipHalftime);
@@ -1863,17 +1938,27 @@ $('difficulty').addEventListener('click', () => {
   $('difficulty').textContent = 'CPU · ' + ['ROOKIE', 'NORMAL', 'HARD'][difficulty];
 });
 window.addEventListener('keydown', event => {
+  if (keyCodes.includes(event.code) && !event.metaKey && !event.ctrlKey && !event.altKey
+    && !(event.code === 'Enter' && event.target instanceof HTMLButtonElement)) {
+    keys.add(event.code);
+    tapped.add(event.code);
+    keyboardActive = true;
+    event.preventDefault();
+  }
   if (event.code !== 'Escape' || event.repeat) return;
   if (mode === 'draft') cancelDraft();
   else togglePause();
 });
+window.addEventListener('keyup', event => keys.delete(event.code));
 window.addEventListener('blur', () => {
+  keys.clear();
   if (mode === 'live') togglePause();
 });
 
 const warmupPanel = $('warmup-panel');
 warmupPanel.append($('lobby'));
 selectRuleset('basic');
+showChaosLock();
 window.couchJoinstick?.describe(describePhoneControls);
 paintCourt();
 assignPlayers();
