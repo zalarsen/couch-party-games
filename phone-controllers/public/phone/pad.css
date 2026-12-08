@@ -151,7 +151,6 @@ body[data-game] main :is(.action, .stick, [data-call-action]) { touch-action: no
   -webkit-tap-highlight-color: transparent;
 }
 body[data-game="ringout"] #controls { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-body[data-game="track"] #controls { grid-template-columns: minmax(0, 1fr); }
 #movement { grid-area: 1 / 1; }
 #aim { grid-area: 1 / 2; }
 #actions {
@@ -432,24 +431,6 @@ body.ringout-drafting #controls {visibility:hidden;}
   .ringout-cards span {font-size:.7rem;}
 }
 
-/* Track reserves the same two control zones during every event. */
-body[data-game="track"] #controls { grid-template-columns: repeat(2, minmax(0, 1fr)); position: relative; }
-body[data-game="track"] #system-buttons {
-  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-  grid-area: auto; width: 94px; max-width: 18%; z-index: 2;
-}
-body[data-game="track"] main { position: relative; }
-body[data-game="track"] #track-plan {
-  position: absolute; left: 39%; right: 40%; top: 0; z-index: 3;
-  max-height: 53%; overflow-y: auto; padding: 8px; border: 1px solid var(--edge);
-  border-radius: 9px; background: var(--base); font-size: clamp(.70rem, 2.3vmin, .95rem);
-}
-#track-plan h2 { font-size: 1em; margin: 0 0 5px; }
-#track-plan strong { display: block; color: var(--accent); }
-#track-plan p { margin: 5px 0 0; }
-body[data-game="track"][data-track-phase="live"] #track-plan { display: none; }
-
-body[data-game="track"]:is([data-track-phase="desk"], [data-track-phase="draft"]) #system-buttons { top: 74%; }
 
 /* Long disconnects: one large, easy target to rejoin the same seat. */
 body.rejoin .join-recovery:not([hidden]) {

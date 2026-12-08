@@ -15,9 +15,9 @@ const games = {
     ], hint: 'Tap Join to claim a player.',
   },
   track: {
-    title: 'Blitz Track', move: 'Pace / select', actions: [
-      [0, 'Join'], [1, 'Turbo'], [2, 'Dirty trick'], [3, 'Event action'], [5, 'Switch team'], [9, 'Start'],
-    ], hint: 'Tap Join to take a seat in the lobby.',
+    title: 'Blitz Track', actions: [
+      [0, 'Action'], [1, 'Right'], [2, 'Left'], [3, 'Honk'], [5, 'Meet'], [9, 'Start'],
+    ], hint: 'Tap JOIN to grab a lane.',
   },
   bedrock: {
     title: 'Bedrock Rivals', move: 'Move · up jets', aim: true, actions: [
@@ -92,6 +92,7 @@ let relayInterval = 1000 / 60;
 let lastAim = [0, 0];
 let blitzBook, blitzMenu, blitzChoices, blitzPreview;
 let cafeController;
+let trackController;
 let flagshipController;
 let bedrockState, bedrockPicker, bedrockController, heartbeatTimer;
 const heartbeats = {
@@ -519,7 +520,6 @@ function roomStatus(status) {
   if (connected) {
     $('player').textContent = 'Phone ' + pad.slot;
     if (gameKey === 'ringout') updateRingout();
-    if (gameKey === 'track') updateTrack();
     if (gameKey === 'bedrock') neutral();
     pad.send({ready: true, couchGame: gameKey});
     heartbeat();
@@ -536,44 +536,6 @@ function emphasizeAction(preferred = 0) {
   for (const [number, action] of actions) {
     action.element.classList.toggle('primary', number === primary);
   }
-}
-
-let lastTrackCue;
-let lastTrackContext;
-let trackPlan;
-
-function updateTrack(info) {
-  if (info?.context && info.context !== lastTrackContext) {
-    lastTrackContext = info.context;
-    neutral();
-  }
-  if (!trackPlan) {
-    trackPlan = document.createElement('section');
-    trackPlan.id = 'track-plan';
-    trackPlan.setAttribute('aria-live', 'polite');
-    trackPlan.append(document.createElement('h2'), document.createElement('strong'), document.createElement('p'));
-    $('controls').append(trackPlan);
-  }
-  trackPlan.hidden = !info?.plan;
-  if (info?.plan) {
-    const [title, selected, detail] = trackPlan.children;
-    title.textContent = info.plan.title;
-    selected.textContent = info.plan.waiting ? 'Ready · ' + info.plan.selected : info.plan.selected;
-    detail.textContent = info.plan.detail;
-  }
-  $('move-label').textContent = info?.stick ?? game.move;
-  document.body.dataset.trackPhase = info?.phase ?? 'joining';
-  const cue = info?.cue;
-  if (cue?.id && cue.id !== lastTrackCue) {
-    lastTrackCue = cue.id;
-    if (!document.hidden) navigator.vibrate?.(cue.kind === 'flag' ? [40, 35, 50] : 23);
-  }
-  const labels = info?.buttons ?? {0: 'Join'};
-  updateActionLabels(labels);
-  emphasizeAction(info?.primary);
-  $('player').textContent = info?.player ?? 'Phone ' + pad.slot;
-  $('status').textContent = info?.team ?? 'Connected';
-  $('hint').textContent = info?.hint ?? game.hint;
 }
 
 function updateActionLabels(labels) {
@@ -967,7 +929,7 @@ async function connect() {
       updateLobbySelection();
     });
     const update = {blitz: updateBlitz, bedrock: updateBedrock, hoops: updateHoops,
-      track: updateTrack, ringout: updateRingout, cafe: cafeController?.update,
+      track: info => trackController?.update(info), ringout: updateRingout, cafe: cafeController?.update,
        control: flagshipController?.update, air: flagshipController?.update}[gameKey];
     if (update) pad.on('message', data => {
       if (data && Object.hasOwn(data, gameKey)) update(data[gameKey]);
@@ -1145,6 +1107,15 @@ if (validCode && (lobby || game)) {
       connect();
     }).catch(error => {
       $('status').textContent = 'Role controller unavailable. Refresh to retry.';
+      console.error(error);
+    });
+  } else if (gameKey === 'track') {
+    import('./track-controller.js').then(({installTrackPhone}) => {
+      trackController = installTrackPhone({actions, setAction});
+      trackController.update({screen: 'join', title: 'Blitz Track', note: 'Waiting for the TV…'});
+      connect();
+    }).catch(error => {
+      $('status').textContent = 'Controller update unavailable. Refresh to retry.';
       console.error(error);
     });
   } else if(gameKey==='bedrock') {

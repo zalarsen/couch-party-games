@@ -78,13 +78,14 @@ window.couchGames = [
     "title": "Blitz Track",
     "folder": "Blitz Track",
     "genre": "Couch track & field",
-    "players": "1–16 players",
-    "details": "Teams · About 5 min",
+    "players": "1–8 players",
+    "details": "Free-for-all · About 5 min",
+    "pad": "1–8 · Silly track meet",
     "accent": "#d4fa87",
     "cover": "covers/track.webp",
     "coverAlt": "Two runners racing in a packed track stadium",
     "coverSize": [960, 350],
-    "files": ["events.js", "game.js", "style.css"]
+    "files": ["audio.js", "art.js", "events.js", "game.js", "style.css"]
   },
   {
     "key": "bedrock",

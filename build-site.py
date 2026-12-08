@@ -25,6 +25,7 @@ def build(output, relay):
                       source / "pad.js", ROOT / "Oscar Cafe/index.html"]
     version_inputs += [ROOT / "Oscar Cafe" / name for name in PAGES["Oscar Cafe"].split()]
     version_inputs += [ROOT / game / name for game in ("Control Room", "Live on Air") for name in PAGES[game].split()]
+    version_inputs += [source / "track-controller.js"] + [ROOT / "Blitz Track" / name for name in PAGES["Blitz Track"].split()]
     version_inputs += [source / "flagship-controller.js", source / "flagship-controller.css", ROOT / "index.html", ROOT / "lobby-world.js",
                        ROOT / "games.js", ROOT / "launcher.js"]
     digest = hashlib.sha256(relay.encode())
@@ -101,11 +102,13 @@ def build(output, relay):
         copyfile(source / "profiles.js", phone / "profiles.js")
         copyfile(source / "direct-link.js", phone / "direct-link.js")
         copyfile(source / "ringout-controller.js", phone / "ringout-controller.js")
+        copyfile(source / "track-controller.js", phone / "track-controller.js")
         copyfile(source / "flagship-controller.js", phone / "flagship-controller.js")
         copyfile(source / "flagship-controller.css", phone / "flagship-controller.css")
         phone_script = (f"const couchPhoneRelay = {json.dumps(relay)};\n" + (source / "pad.js").read_text())
         (phone / "pad.js").write_text(phone_script.replace("./profiles.js", f"./{profiles}")
                                  .replace("./flagship-controller.js", f"./flagship-controller.js?v={revision}")
+                                 .replace("./track-controller.js", f"./track-controller.js?v={revision}")
                                  .replace("../Oscar%20Cafe/controller.js", f"../Oscar%20Cafe/controller.js?v={revision}"))
     (output / "joinstick-host.js").write_text(script)
     (output / ".nojekyll").touch()

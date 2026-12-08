@@ -8,78 +8,14 @@
 <link rel="stylesheet" href="style.css">
 <script src="../game-runtime.js" defer></script>
 <script src="/joinstick-host.js" data-game="track" defer></script>
+<script src="audio.js" defer></script>
+<script src="art.js" defer></script>
 <script src="events.js" defer></script>
 <script src="game.js" defer></script>
 </head>
 <body>
-<main>
-  <header>
-    <h1>BLITZ <em>TRACK</em></h1>
-    <div class="header-tools"><button id="sound" aria-pressed="true">Sound</button><a href="../">← All games</a></div>
-  </header>
-  <div class="scoreboard" aria-label="Meet score">
-    <div class="team hot"><span>Hot Dogs</span><strong id="score0">00</strong></div>
-    <div class="round"><small id="round">MEET SETUP</small><b id="event-name">TRACK &amp; FIELD</b></div>
-    <div class="team cool"><strong id="score1">00</strong><span>Turbo Toads</span></div>
-  </div>
-  <section class="arena" aria-label="Stadium">
-    <canvas width="960" height="350" aria-label="Arcade stadium and timing meters"></canvas>
-    <div id="call" class="call" aria-hidden="true"></div>
-  </section>
-  <div class="ribbon"><span id="status" role="status">Tap Join on your phone. Up to 16 athletes, two teams.</span><button id="pause" hidden>Pause</button></div>
-  <section id="setup" class="panel front" aria-labelledby="setup-title">
-    <div class="front-main">
-      <div>
-        <small class="kicker" id="setup-kicker">Tonight's meet</small>
-        <h2 id="setup-title">Quick 5</h2>
-        <p id="meet-line" class="meet-line"></p>
-      </div>
-      <div class="front-actions">
-        <button id="start" class="primary big">Start meet</button>
-        <button id="difficulty">CPU · Arcade</button>
-      </div>
-    </div>
-    <div id="rosters" class="team-tiles" aria-live="polite"></div>
-    <p class="help">On your phone: tap <b>Join</b>, then <b>Switch team</b> to pick a side. Empty lanes are run by the CPU, so one player can race solo.</p>
-    <details id="builder" class="builder">
-      <summary>Change events</summary>
-      <div id="cups" class="button-row cups" aria-label="Meet presets"></div>
-      <ol id="program"></ol>
-      <p class="help">Pick an athlete for each team, or leave it to the team captain before the event.</p>
-      <div id="groups" class="groups"></div>
-      <div class="button-row"><button id="open-draft">Draft events on a phone</button></div>
-    </details>
-    <details class="record-book"><summary>Record book <small id="record-count"></small></summary><ul id="records-list"></ul></details>
-    <p class="help keyboard-help">No phone? Keyboard: Z joins and strides, X turbo, C dirty trick, V event button, arrows pace, T switch team, P start or pause.</p>
-  </section>
-  <section id="draft" class="panel" aria-labelledby="draft-title" hidden>
-    <div class="section-head"><h2 id="draft-title">Draft your events</h2><button id="draft-start" class="primary">Start meet</button></div>
-    <div class="draft-current">
-      <small id="draft-category"></small>
-      <h3 id="draft-event" aria-live="polite"></h3>
-      <div class="button-row">
-        <button id="draft-previous">← Previous</button>
-        <button id="draft-toggle" class="primary">Add event</button>
-        <button id="draft-next">Next →</button>
-      </div>
-    </div>
-    <p id="draft-order" class="draft-order"></p>
-    <div class="button-row"><button id="draft-preset">Change preset</button><button id="draft-back">Back to lobby</button></div>
-    <p class="help">On the captain's phone: move the stick to browse, tap Add event, Meet preset cycles presets, Back to lobby returns, Start meet confirms.</p>
-  </section>
-  <section id="desk" class="panel" aria-labelledby="desk-title" hidden>
-    <div class="section-head"><h2 id="desk-title"></h2><button id="advance" class="primary"></button></div>
-    <p id="briefing"></p><p id="event-record" class="event-record"></p>
-    <div id="tutorial" class="tutorial" aria-labelledby="tutorial-title" hidden>
-      <div class="section-head"><h3 id="tutorial-title">How to play</h3><strong id="tutorial-goal"></strong></div>
-      <ul id="tutorial-controls"></ul>
-    </div>
-    <div id="assignments" class="rosters"></div>
-    <p id="desk-help" class="help"></p>
-    <div id="recap" class="recap" hidden></div>
-    <ol id="results" hidden></ol>
-    <div class="button-row"><button id="rematch" class="primary" hidden>Rematch</button><button id="reset" hidden>New meet</button><a id="all-games" class="button-link" href="../" hidden>All games</a></div>
-  </section>
-</main>
+<canvas id="stage" aria-label="Blitz Track stadium"></canvas>
+<div id="ui" aria-live="polite"></div>
+<nav class="corner"><button id="sound" type="button" aria-pressed="true">Sound on</button><a href="../">← All games</a></nav>
 </body>
 </html>
