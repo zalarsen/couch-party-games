@@ -817,3 +817,109 @@ meter::-moz-meter-bar {background:#318273}
 .seat-hat {position:absolute;left:60%;top:.35rem;font-size:clamp(1.1rem,1.8vw,1.8rem);transform:rotate(14deg);pointer-events:none}
 .title-menu {gap:.45rem}
 .title-option {padding:.6rem 1.15rem}
+
+/* ---- Campaign update: save files, difficulty, a café that changes, chapter map ---- */
+.floor-art {position:absolute;inset:0;z-index:1;pointer-events:none}
+.cafe-art {display:block;width:100%;height:100%;overflow:visible}
+.cafe-art g[class^="reno-"],.cafe-art g[class^="prop-"] {display:none}
+.cafe-art g.reno-pre-kitchen {display:inline}
+[data-reno~="kitchen"] .cafe-art g.reno-pre-kitchen {display:none}
+[data-reno~="regulars"] .cafe-art .reno-regulars,
+[data-reno~="bakery"] .cafe-art .reno-bakery,
+[data-reno~="annex"] .cafe-art .reno-annex,
+[data-reno~="lights"] .cafe-art .reno-lights,
+[data-reno~="grand"] .cafe-art .reno-grand,
+[data-reno~="skylight"] .cafe-art .reno-skylight,
+[data-reno~="pantry"] .cafe-art .reno-pantry,
+[data-reno~="woodland"] .cafe-art .reno-woodland,
+[data-reno~="porch"] .cafe-art .reno-porch,
+[data-reno~="tidepool"] .cafe-art .reno-tidepool,
+[data-reno~="balloons"] .cafe-art .reno-balloons,
+[data-props~="tips"] .cafe-art .prop-tips,
+[data-props~="beds"] .cafe-art .prop-beds,
+[data-props~="aprons"] .cafe-art .prop-aprons,
+[data-props~="recipes"] .cafe-art .prop-recipes,
+[data-props~="kitchen"] .cafe-art .prop-kitchen,
+[data-props~="table1"] .cafe-art .prop-table1,
+[data-props~="table2"] .cafe-art .prop-table2,
+[data-props~="annex"] .cafe-art .prop-annex,
+[data-props~="specials"] .cafe-art .prop-specials,
+[data-props~="rescue"] .cafe-art .prop-rescue,
+[data-props~="intercom"] .cafe-art .prop-intercom,
+[data-props~="trays"] .cafe-art .prop-trays,
+[data-props~="signal"] .cafe-art .prop-signal,
+[data-props~="pastry"] .cafe-art .prop-pastry {display:inline}
+.cafe-art .fresh {animation:reno-in 1.4s cubic-bezier(.3,1.5,.5,1) both;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes reno-in {0% {opacity:0;transform:scale(.4)} 60% {opacity:1;filter:drop-shadow(0 0 10px #ffe08a)} 100% {transform:none}}
+@media (prefers-reduced-motion:reduce) {.cafe-art .fresh {animation:none}}
+/* The light changes with the chapters: spring mornings, summer gold, autumn dusk, winter blue, festival glow. */
+.floor::after {content:'';position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:inherit;mix-blend-mode:multiply;
+  background:var(--season,transparent);transition:background 1.2s ease}
+.cafe[data-chapter="3"] .floor,.cafe[data-chapter="4"] .floor,.cafe[data-chapter="5"] .floor {--season:linear-gradient(180deg,#ffe0a033,#ffd28a22)}
+.cafe[data-chapter="6"] .floor,.cafe[data-chapter="7"] .floor,.cafe[data-chapter="8"] .floor {--season:linear-gradient(180deg,#e8a06a38,#c9875e22)}
+.cafe[data-chapter="9"] .floor,.cafe[data-chapter="10"] .floor {--season:linear-gradient(180deg,#9fb8e040,#b8c9e826)}
+.cafe[data-chapter="11"] .floor,.cafe[data-chapter="12"] .floor {--season:linear-gradient(180deg,#ffc2d033,#ffe3a022)}
+.floor-guest .guest-tag {position:absolute;left:50%;bottom:-.9em;transform:translateX(-50%);white-space:nowrap;padding:0 .4em;border-radius:99px;
+  font-size:clamp(.55rem,.85vw,.85rem);font-weight:850;background:#fff4dc;color:#7c3d52;border:1px solid #d79aa3;z-index:3}
+.floor-guest.honor .guest-tag {background:#ffe39c;color:#6b4310;border-color:#d79a12}
+.floor-guest.honor img {filter:drop-shadow(0 0 6px #f6cf5a)}
+.floor-guest.visitor .guest-bubble {box-shadow:0 0 0 3px #ff9cb9}
+.visit-tag {color:#b0456a;font-weight:900}
+.title-view {margin:.2rem 0 0;font:800 clamp(1.3rem,2vw,1.8rem)/1.1 Georgia,serif;color:#5f2039}
+.title-option {grid-template-columns:minmax(0,1fr);align-items:center}
+.title-option-words {display:grid;gap:.1rem;min-width:0}
+.title-option.slot-option,.title-option.difficulty-option {grid-template-columns:auto minmax(0,1fr);gap:.9rem}
+.slot-thumb {position:relative;display:grid;place-items:center;width:clamp(7rem,11vw,10.5rem);aspect-ratio:1000/565;border-radius:.6rem;overflow:hidden;
+  background:#fbd8bd url('floor.svg') center / 100% 100%;border:2px solid #c98f84}
+.slot-thumb .cafe-art {position:absolute;inset:0}
+.slot-thumb.empty {background:#f6e6d7;border-style:dashed;font:900 2rem/1 Georgia,serif;color:#b9858b}
+.slot-progress {display:block;height:.4rem;margin-top:.3rem;border-radius:99px;background:#ecd5c8;overflow:hidden;width:100%}
+.slot-progress::before {content:'';display:block;height:100%;width:calc(var(--progress) * 100%);background:linear-gradient(90deg,#d0525f,#e9a45c);border-radius:inherit}
+.title-option.primary .slot-progress {background:#ffffff40}
+.difficulty-icon {display:grid;place-items:center;width:2.8rem;height:2.8rem;border-radius:50%;background:#fff0d8;font-size:1.5rem}
+.title-option.primary .difficulty-icon {background:#ffffff2a}
+.title-option.danger {border-color:#b2384a;color:#8d1f33}
+.title-option.danger:enabled:is(:hover,:focus-visible) {background:#ffe3e3}
+.title-new p {line-height:1.45}
+.unlock-panel,.route-detail {padding:.8rem 1rem;border-radius:1rem;background:#fff8ea;border:2px solid #e9c18a}
+.unlock-panel h3 {margin:0 0 .45rem;font:800 1.15rem Georgia,serif;color:#6b4310}
+.unlock-panel ul,.route-unlocks {list-style:none;margin:0;padding:0;display:grid;gap:.35rem;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))}
+.unlock-panel li,.route-unlocks li {display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 .55rem;align-items:center;padding:.35rem .55rem;border-radius:.6rem;background:#fff}
+.unlock-panel li b,.route-unlocks li b {grid-row:span 2;font-size:1.5rem}
+.unlock-panel li small,.route-unlocks li small {color:#6b5060}
+.unlock-panel .unlock-renovation {background:#fff1c9;border:1.5px solid #e4bb59;animation:unlock-pop .6s cubic-bezier(.3,1.5,.5,1) both}
+.unlock-panel li:nth-child(2) {animation-delay:.08s}
+@keyframes unlock-pop {from {transform:scale(.85);opacity:0}}
+.report.settled .unlock-panel li {animation:none}
+.report-moments {margin:.2rem 0;font-weight:800;color:#7c3d52}
+.board-card.new-tier {outline:2px solid #e4bb59;outline-offset:1px}
+.home-book {padding:.8rem 1rem;border-radius:1rem;background:#fff8ea;border:2px solid #e9c18a}
+.home-book h3 {margin:0 0 .3rem;font:800 1.2rem Georgia,serif;color:#5f2039}
+.home-book-names {margin:0;line-height:1.6;font-weight:700;color:#6c4351}
+.home-book-meta {margin:.4rem 0 0;color:#83566a;font-size:.9rem}
+.route {display:grid;gap:.8rem}
+.route-lead {color:#6c4351}
+.route-map {list-style:none;margin:0;padding:.4rem 0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.9rem .6rem;position:relative}
+.route-map::before {content:'';position:absolute;left:4%;right:4%;top:25%;bottom:25%;border:3px dashed #d9a08e;border-radius:3rem;z-index:0}
+.route-stop {position:relative;z-index:1}
+.route-button {display:grid;justify-items:center;gap:.05rem;width:100%;padding:.5rem .3rem;border-radius:1rem;border:2px solid #e2b4a2;background:#fffaf1;
+  color:#5d2a3e;cursor:pointer;text-align:center;box-shadow:0 3px 0 #e2c0b0}
+.route-button strong {font:800 .92rem/1.15 Georgia,serif}
+.route-button small {font-size:.72rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#8a5464}
+.route-icon {font-size:1.6rem;line-height:1.2}
+.route-stars {font-size:.8rem;font-weight:850;color:#b07216}
+.route-stop.done .route-button {background:#eef7ee;border-color:#8cc0a0}
+.route-stop.current .route-button {background:#fff1c9;border-color:#d79a12;box-shadow:0 0 0 3px #f6cf5a66,0 3px 0 #e2c0b0}
+.route-stop.locked .route-button {opacity:.7;background:#f6ece4;border-style:dashed}
+.route-stop.selected .route-button {outline:3px solid #246f63;outline-offset:2px}
+.route-button:focus-visible {outline:3px solid #a8405a;outline-offset:2px}
+.route-kicker {font-weight:850;letter-spacing:.06em;text-transform:uppercase;color:#8a5464}
+.route-detail h3 {margin:.1rem 0}
+.route-detail h4 {margin:.7rem 0 .4rem;font:800 1rem Georgia,serif;color:#573149}
+.route-unlocks .ahead {opacity:.8}
+@media (max-width:760px) {
+  .route-map {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .route-map::before {display:none}
+  .title-option.slot-option {grid-template-columns:minmax(0,1fr)}
+  .slot-thumb {width:100%}
+}

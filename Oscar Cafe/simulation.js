@@ -94,16 +94,22 @@
     return phase < .5 ? phase * 2 : 2 - phase * 2;
   };
   // Café decor: bought between shifts, shown on the floor, and each piece gives guests 1 more second of patience.
+  // One new piece opens with each chapter.
   const decor = [
-    {id: 0, name: 'Window Ferns', icon: '🪴', cost: 160, unlock: 1},
-    {id: 1, name: 'Reading Armchair', icon: '🛋️', cost: 240, unlock: 3},
-    {id: 2, name: 'Tropical Fish Tank', icon: '🐠', cost: 320, unlock: 5},
-    {id: 3, name: 'Record Player', icon: '📻', cost: 420, unlock: 8},
-    {id: 4, name: 'Paper Lanterns', icon: '🏮', cost: 520, unlock: 11},
-    {id: 5, name: 'Brass Cat Statue', icon: '🐈', cost: 640, unlock: 14},
-    {id: 6, name: 'Upright Piano', icon: '🎹', cost: 820, unlock: 18},
-    {id: 7, name: 'Moon Telescope', icon: '🔭', cost: 1000, unlock: 24},
+    {id: 0, name: 'Window Ferns', icon: '🪴', cost: 160, chapter: 0},
+    {id: 1, name: 'Reading Armchair', icon: '🛋️', cost: 380, chapter: 1},
+    {id: 2, name: 'Tropical Fish Tank', icon: '🐠', cost: 560, chapter: 2},
+    {id: 3, name: 'Record Player', icon: '📻', cost: 700, chapter: 3},
+    {id: 4, name: 'Paper Lanterns', icon: '🏮', cost: 820, chapter: 4},
+    {id: 5, name: 'Brass Cat Statue', icon: '🐈', cost: 960, chapter: 5},
+    {id: 6, name: 'Moon Telescope', icon: '🔭', cost: 1100, chapter: 6},
+    {id: 7, name: 'Jam Jar Shelf', icon: '🫙', cost: 1200, chapter: 7},
+    {id: 8, name: 'Acorn Wreath', icon: '🌰', cost: 1300, chapter: 8},
+    {id: 9, name: 'Upright Piano', icon: '🎹', cost: 1450, chapter: 9},
+    {id: 10, name: 'Seashell Mobile', icon: '🐚', cost: 1550, chapter: 10},
+    {id: 11, name: 'Balloon Model', icon: '🎈', cost: 1700, chapter: 11},
   ];
+  const decorOpen = (piece, day) => piece.chapter * 4 <= day + 1;
   // Achievements are checked by the simulation so they work the same on every screen.
   const achievements = [
     {id: 'first-order', name: 'Open for Business', blurb: 'Serve your first order.', test: s => s.served >= 1},
@@ -183,15 +189,15 @@
     ['The Matcha Club', 180, 10, 230, 9, 'bakery', {specials: 7}, 3],
     ['Croissant Morning', 185, 10, 220, 7, 'bakery', {specials: 5}, 5],
     ['Open Kitchen', 195, 9, 260, 9, 'classic', {cleaned: 8}, 5],
-    ['Rain and Jasmine', 205, 11, 310, 9, 'rain', {flawless: 4}, 7],
-    ['Bakeshop Weekend', 215, 9, 430, 10, 'bakery', {specials: 7}, 7],
-    ['Shelter Open House', 220, 10, 405, 10, 'care', {homes: 3}, 4],
+    ['Fizz on a Rainy Day', 205, 11, 310, 9, 'rain', {flawless: 4}, 6],
+    ['Bakeshop Weekend', 215, 9, 430, 10, 'bakery', {specials: 7}, 6],
+    ['Shelter Open House', 220, 10, 405, 10, 'care', {homes: 3}, 7],
     ['The Shelter Drive', 230, 9, 440, 11, 'care', {homes: 3}, 7],
     ['Quiet Paws Evening', 235, 11, 460, 11, 'rain', {flawless: 5}, 6],
-    ['Foster Fair', 240, 9, 515, 12, 'festival', {homes: 3}, 6],
+    ['Foster Fair', 240, 9, 515, 12, 'festival', {homes: 3}, 7],
     ['Lantern Preview', 245, 12, 395, 8, 'bakery', {specials: 5}, 8],
     ['Lantern Market', 255, 10, 535, 11, 'festival', {cleaned: 10}, 8],
-    ['Summer Street Fair', 260, 10, 585, 9, 'festival', {specials: 7}, 9],
+    ['Summer Street Fair', 260, 10, 585, 9, 'festival', {specials: 7}, 17],
     ['The Evening Procession', 270, 10, 575, 12, 'rush', {cleaned: 11}, 8],
     ['The Sundae Social', 280, 12, 665, 10, 'bakery', {specials: 8}, 9],
     ['Rescue Reunion', 290, 11, 690, 13, 'care', {homes: 3}, 9],
@@ -241,6 +247,7 @@
       chapter: Math.min(afterHoursChapter, Math.floor(day / 4)), theme: event.label, style: theme, briefing: event.briefing,
       featured, adoptionFee: event.adoptionFee ?? 18, patience: event.patience ?? 0,
       renewal: day >= totalShifts, tableBase: event.tableBase ?? 3, orders, third,
+      finale: day < totalShifts && day % 4 === 3,
     }];
   }
   const shifts = authored.map(shiftEntry);
@@ -253,6 +260,44 @@
     const [name, tagline] = chapters[index];
     return {index, name, tagline, start: index * 4, end: index === afterHoursChapter ? null : (index + 1) * 4};
   }
+  // The café changes as the story moves on. Each renovation appears on the floor from its shift on.
+  const renovations = [
+    {id: 'kitchen', day: 2, name: 'The back kitchen', icon: '🍳', blurb: 'The boards come off the kitchen and the dining room opens. Peach Paw Toast joins the menu.'},
+    {id: 'regulars', day: 4, name: 'The regulars’ corner', icon: '📰', blurb: 'A newspaper rack, a mended table and a corkboard of notes from regulars.'},
+    {id: 'bakery', day: 8, name: 'Wren’s bakery case', icon: '🥖', blurb: 'A glass pastry case and bread baskets along the back wall.'},
+    {id: 'annex', day: 12, name: 'The Home Book wall', icon: '🖼️', blurb: 'A cat tree for the fosters and a wall of photos of every cat you have homed.'},
+    {id: 'lights', day: 16, name: 'Festival lights', icon: '🎏', blurb: 'String lights and bunting stay up after the street fair.'},
+    {id: 'grand', day: 20, name: 'The grand refit', icon: '✨', blurb: 'Fresh wallpaper, a brass sign and a chandelier for the grand opening.'},
+    {id: 'skylight', day: 24, name: 'The roof skylight', icon: '🌌', blurb: 'A window to the stars above the bar.'},
+    {id: 'pantry', day: 28, name: 'Jam’s pantry door', icon: '👻', blurb: 'A little door for the friendliest ghost in the neighborhood.'},
+    {id: 'woodland', day: 32, name: 'The woodland mural', icon: '🍂', blurb: 'Squirrels painted a mural of the park, signed with pawprints.'},
+    {id: 'porch', day: 36, name: 'The storm porch', icon: '☔', blurb: 'Rain barrels and an umbrella stand for anyone caught in the weather.'},
+    {id: 'tidepool', day: 40, name: 'The tidepool tank', icon: '🦀', blurb: 'A tank of shells and one very proud crab.'},
+    {id: 'balloons', day: 44, name: 'The balloon mooring', icon: '🎈', blurb: 'Bunches of balloons tied to the counter, ready for the festival.'},
+  ];
+  const renovationsAt = day => renovations.filter(item => item.day <= day).map(item => item.id);
+  const autoRecipes = {1: [1], 2: [2], 4: [4], ...Object.fromEntries([0, 1, 2, 3, 4, 5].map(i => [expansionStart + i * 4, [10 + i]]))};
+  // What opens for a shift: shown between shifts so every chapter brings something new.
+  function unlocksAt(day) {
+    if (day <= 0 || day >= totalShifts) return [];
+    const items = [];
+    for (const item of renovations) if (item.day === day) items.push({kind: 'renovation', name: item.name, icon: item.icon, detail: item.blurb});
+    for (const id of autoRecipes[day] ?? []) items.push({kind: 'recipe', name: menu[id].name, icon: menu[id].icon, detail: 'New on the menu · $' + menu[id].value});
+    upgrades.forEach(({name, tiers}, id) => tiers.forEach(([cost, detail, chapter], level) => {
+      if (chapter * 4 === day && chapter > 0) items.push({kind: 'upgrade', name: name + (tiers.length > 1 ? ' · tier ' + (level + 1) : ''), icon: '🛠️', detail: detail + ' · $' + cost});
+    }));
+    for (const piece of decor) if (piece.chapter * 4 === day && piece.chapter > 0) items.push({kind: 'decor', name: piece.name, icon: piece.icon, detail: 'Decor · $' + piece.cost});
+    return items;
+  }
+  // Share of the campaign's upgrade tiers, decor and recipes that can be had by a shift.
+  function availability(day) {
+    const tiers = upgrades.flatMap((item, id) => item.tiers.map((_, level) => tierDay(id, level)));
+    const recipeDay = [0, 1, 2, tierDay(4, 0), 4, tierDay(4, 1), tierDay(4, 2), tierDay(4, 3), tierDay(4, 4), tierDay(4, 5),
+      ...[0, 1, 2, 3, 4, 5].map(i => expansionStart + i * 4), tierDay(13, 1), tierDay(13, 2), tierDay(13, 0)];
+    const share = list => list.filter(open => open <= day).length / list.length;
+    return {upgrades: share(tiers), decor: share(decor.map(piece => piece.chapter * 4)), recipes: share(recipeDay),
+      renovations: share(renovations.map(item => item.day))};
+  }
   function fosterProfile(index) {
     const [name, coat] = roster[index % roster.length];
     const group = Math.floor(index / roster.length);
@@ -261,42 +306,44 @@
   function coatFor(name) {
     return roster.find(item => item[0] === name?.replace(/ \d+$/, ''))?.[1] ?? 'cream';
   }
+  // Every tier opens in a story chapter (third value) and costs real money, so the shop fills out
+  // across the whole campaign instead of the first few shifts.
   const upgrades = [
-    {name: 'Patient Patrons', tiers: [[110, '+8 seconds of patience'], [180, '+13 seconds of patience'], [260, '+18 seconds of patience']]},
-    {name: 'Cozy Cat Beds', tiers: [[120, 'Needs drain 43% slower'], [200, 'Needs drain 56% slower'], [280, 'Needs drain 68% slower']]},
-    {name: 'Tip Jar', tiers: [[120, '+$3 per order'], [200, '+$5 per order'], [290, '+$8 per order']]},
-    {name: 'Express Aprons', tiers: [[130, 'Walk 35% faster'], [200, 'Walk 45% faster'], [290, 'Walk 55% faster']]},
-    {name: 'Recipe Book', tiers: [[100, 'Unlock Honey Matcha'], [160, 'Unlock Honey Croissant'], [240, 'Unlock Berry Fizz'],
-      [380, 'Unlock Jasmine Cloud Tea'], [520, 'Unlock Mooncake Gift Box'], [750, 'Unlock Garden Sundae']]},
-    {name: 'Kitchen Equipment', tiers: [[140, 'Oven runs 25% faster'], [220, 'Oven runs 40% faster'], [310, 'Oven runs 50% faster']]},
-    {name: 'Dining Expansion', tiers: [[440, 'Add 1 table'], [950, 'Add 2 tables']]},
-    {name: 'Foster Annex', tiers: [[480, 'Care for 3 fosters at a time'], [1050, 'Care for 4 fosters at a time']]},
-    {name: 'Specials Board', tiers: [[410, '+$4 per specialty'], [620, '+$7 per specialty'], [950, '+$11 per specialty']]},
-    {name: 'Rescue Partners', tiers: [[380, '+$4 per adoption'], [700, '+$9 per adoption'], [1020, '+$14 per adoption']]},
-    {name: 'Crew Intercom', tiers: [[720, '+$7 for each team task'], [1380, '+$12 for each team task']]},
-    {name: 'Insulated Trays', tiers: [[900, '+10 seconds on expedition orders'], [1600, '+18 seconds on expedition orders']]},
-    {name: 'Signal Lanterns', tiers: [[1050, 'Team charge lasts 4 seconds longer'], [1800, 'Team charge lasts 8 seconds longer']]},
-    {name: 'Pastry Cart', tiers: [[240, 'Unlock Sunset Layer Latte'], [420, 'Unlock Cloud Pancake Stack'], [640, 'Unlock Cinnamon Purr Knots']]},
+    {name: 'Patient Patrons', tiers: [[120, '+8 seconds of patience', 0], [560, '+13 seconds of patience', 3], [1150, '+18 seconds of patience', 6]]},
+    {name: 'Cozy Cat Beds', tiers: [[130, 'Needs drain 43% slower', 0], [560, 'Needs drain 56% slower', 3], [1250, 'Needs drain 68% slower', 7]]},
+    {name: 'Tip Jar', tiers: [[240, '+$3 per order', 1], [760, '+$5 per order', 4], [1450, '+$8 per order', 8]]},
+    {name: 'Express Aprons', tiers: [[280, 'Walk 35% faster', 1], [950, 'Walk 45% faster', 5], [1550, 'Walk 55% faster', 9]]},
+    {name: 'Recipe Book', tiers: [[300, 'Unlock Honey Matcha', 1], [400, 'Unlock Honey Croissant', 2], [480, 'Unlock Berry Fizz', 2],
+      [680, 'Unlock Jasmine Cloud Tea', 3], [920, 'Unlock Mooncake Gift Box', 4], [1180, 'Unlock Garden Sundae', 5]]},
+    {name: 'Kitchen Equipment', tiers: [[440, 'Oven runs 25% faster', 2], [1050, 'Oven runs 40% faster', 5], [1500, 'Oven runs 50% faster', 8]]},
+    {name: 'Dining Expansion', tiers: [[820, 'Add 1 table', 3], [1700, 'Add 2 tables', 7]]},
+    {name: 'Foster Annex', tiers: [[780, 'Care for 3 fosters at a time', 3], [1800, 'Care for 4 fosters at a time', 8]]},
+    {name: 'Specials Board', tiers: [[840, '+$4 per specialty', 4], [1250, '+$7 per specialty', 6], [1850, '+$11 per specialty', 9]]},
+    {name: 'Rescue Partners', tiers: [[620, '+$4 per adoption', 3], [1200, '+$9 per adoption', 6], [1850, '+$14 per adoption', 10]]},
+    {name: 'Crew Intercom', tiers: [[1300, '+$7 for each team task', 6], [1950, '+$12 for each team task', 9]]},
+    {name: 'Insulated Trays', tiers: [[1400, '+10 seconds on expedition orders', 6], [2050, '+18 seconds on expedition orders', 10]]},
+    {name: 'Signal Lanterns', tiers: [[1500, 'Team charge lasts 4 seconds longer', 7], [2150, 'Team charge lasts 8 seconds longer', 11]]},
+    {name: 'Pastry Cart', tiers: [[420, 'Unlock Sunset Layer Latte', 2], [640, 'Unlock Cloud Pancake Stack', 3], [900, 'Unlock Cinnamon Purr Knots', 4]]},
   ];
   const rank = (owned, id) => Math.min(upgrades[id].tiers.length, owned.filter(item => item === id).length);
   const recipeIds = (day, owned) => [...Array.from({length: Math.min(3, day + 1)}, (_, i) => i),
     ...(day >= 4 ? [4] : []), ...[18, 16, 17].slice(0, rank(owned, 13)), ...[3, 5, 6, 7, 8, 9].slice(0, rank(owned, 4)),
     ...Array.from({length: Math.max(0, Math.min(6, Math.floor((day - expansionStart) / 4) + 1))}, (_, i) => 10 + i)];
-  const unlockDays = [[0, 0, 5], [0, 2, 6], [0, 2, 7], [0, 0, 6], [0, 1, 2, 6, 11, 16],
-    [1, 7, 11], [4, 13], [7, 15], [8, 13, 19], [6, 12, 18], [24, 35], [25, 38], [36, 43], [3, 7, 12]];
+  const tierDay = (id, level) => (upgrades[id].tiers[level]?.[2] ?? 0) * 4;
   const tableLimit = (day, owned) => Math.min(5, shiftFor(day)[4].tableBase + rank(owned, 6));
   const adoptionReward = (day, owned) => shiftFor(day)[4].adoptionFee + [0, 4, 9, 14][rank(owned, 9)];
   function shopItems(day, owned) {
     return upgrades.map(({name, tiers}, id) => {
       const level = rank(owned, id);
       const tier = tiers[level];
-      const minDay = unlockDays[id][level] ?? 0;
+      const minDay = tier ? tierDay(id, level) : 0;
       const prerequisite = id === 5 && rank(owned, 4) < 2;
-      const requirement = prerequisite ? 'Requires Recipe Book tier 2.' : minDay > day ? 'Available after shift ' + (minDay + 1) + '.' : '';
+      const requirement = minDay > day + 1 ? 'Opens in chapter ' + (chapterFor(minDay).index + 1) + ' · ' + chapterFor(minDay).name + '.'
+        : prerequisite ? 'Requires Recipe Book tier 2.' : '';
       return {id, name, level, max: tiers.length, cost: tier?.[0], description: tier?.[1] ?? tiers.at(-1)[1],
         installed: level ? tiers[level - 1][1] : '',
         category: ['Service', 'Fosters', 'Service', 'Service', 'Menu', 'Kitchen', 'Service', 'Fosters', 'Menu', 'Fosters', 'Crew', 'Crew', 'Crew', 'Menu'][id],
-        locked: !!tier && !!requirement, requirement};
+        locked: !!tier && !!requirement, requirement, opensAt: minDay, fresh: !!tier && !requirement && minDay === day + 1};
     });
   }
   const stations = {
@@ -307,6 +354,8 @@
     fosters: {name: 'Foster room', x: 35, y: 76},
     dining: {name: 'Dining room', x: 70, y: 70},
   };
+  // The kitchen and dining room open on shift 3, once the back of the café is renovated.
+  const stationOpen = (id, day) => !['kitchen', 'dining'].includes(id) || day >= 2;
   const prepStation = kind => kind === 'memory' ? 'kitchen' : 'espresso';
   function workFor(order) {
     const recipe = menu[order.recipe];
@@ -336,15 +385,27 @@
     x: stations.tickets.x, y: stations.tickets.y, station: 'tickets', destination: 'tickets',
   }));
 
-  // Cozy pace (the default for new campaigns) trims the revenue and order goals and gives guests more patience.
-  const paces = {cozy: {revenue: .75, orders: .8, patience: 8}, classic: {revenue: 1, orders: 1, patience: 0}};
-  const paceOf = pace => paces[pace] ?? paces.classic;
-  function medals(day, stats, pace = 'classic') {
+  // Difficulty is chosen per save. Relaxed and Standard trim the star goals and give guests more patience;
+  // Expert is the full challenge. Older saves used 'cozy' (now Standard) and 'classic' (now Expert).
+  const difficulties = {
+    relaxed: {id: 'relaxed', name: 'Relaxed', revenue: .6, orders: .65, patience: 16, mistake: 2, third: .7,
+      blurb: 'Very patient guests and gentle star goals. Mistakes cost only 2 seconds.'},
+    standard: {id: 'standard', name: 'Standard', revenue: .82, orders: .85, patience: 6, mistake: 3, third: .9,
+      blurb: 'The intended café. Patient guests, fair goals, a real rush late on.'},
+    expert: {id: 'expert', name: 'Expert', revenue: 1.05, orders: 1.05, patience: -4, mistake: 4, third: 1,
+      blurb: 'Full goals and impatient guests. For crews who want every star to sting.'},
+  };
+  const difficultyOrder = ['relaxed', 'standard', 'expert'];
+  const legacyPace = {cozy: 'standard', classic: 'expert'};
+  const difficultyId = pace => difficulties[pace] ? pace : legacyPace[pace] ?? 'expert';
+  const paceOf = pace => difficulties[difficultyId(pace)];
+  function medals(day, stats, pace = 'expert') {
     const [, , , fullRevenue, {orders: fullOrders, third}] = shiftFor(day);
     const tuning = paceOf(pace);
     const revenue = tuning.revenue === 1 ? fullRevenue : Math.round(fullRevenue * tuning.revenue / 5) * 5;
     const orders = tuning.orders === 1 ? fullOrders : Math.max(1, Math.round(fullOrders * tuning.orders));
-    const [type, count] = Object.entries(third)[0];
+    const [type, full] = Object.entries(third)[0];
+    const count = type === 'homes' || tuning.third === 1 ? full : Math.max(1, Math.round(full * tuning.third));
     const [verb, item, stat] = {
       homes: ['Find', 'forever home', 'adoptions'], flawless: ['Make', 'perfect order', 'flawless'],
       cleaned: ['Clear', 'table', 'cleaned'], specials: ['Serve', 'specialty', 'specials'], duets: ['Complete', 'team task', 'duets'],
@@ -395,10 +456,12 @@
       ['arrivals','served','adoptions','earned','missed','flawless','cleaned'].every(
         key => Number.isFinite(resume.stats?.[key]) && resume.stats[key] >= 0) &&
       Number.isInteger(resume.dishes) && resume.dishes >= 0 && resume.dishes <= tableLimit(day, owned);
-    const pace = raw.pace === 'cozy' ? 'cozy' : 'classic';
+    const pace = difficultyId(raw.pace);
+    const playSeconds = Number.isFinite(raw.playSeconds) && raw.playSeconds >= 0 ? Math.min(raw.playSeconds, 3.6e7) : 0;
+    const name = typeof raw.name === 'string' ? raw.name.replace(/[\u0000-\u001f]/g, '').slice(0, 24) : '';
     const earned = Array.isArray(raw.achievements) ? [...new Set(raw.achievements.filter(id => achievements.some(item => item.id === id)))] : [];
     const placed = Array.isArray(raw.decor) ? [...new Set(raw.decor.filter(id => Number.isInteger(id) && decor[id]))] : [];
-    if (!validShift) return {day, cash, adopted, served, catIndex, cats, upgrades: owned, history, completed, endlessRecords, pace, achievements: earned, decor: placed};
+    if (!validShift) return {day, cash, adopted, served, catIndex, cats, upgrades: owned, history, completed, endlessRecords, pace, achievements: earned, decor: placed, playSeconds, name};
     const validStation = station => typeof station === 'string' && Object.hasOwn(stations, station);
     const crew = Array.isArray(resume.crew) && resume.crew.length === 2 && resume.crew.every(worker =>
       worker && [worker.x, worker.y].every(v => Number.isFinite(v) && v >= 0 && v <= 100) &&
@@ -437,8 +500,9 @@
       }
       orderIds.add(order.id);
       return true;
-    }).map(({id, recipe, expires, patience, status, player, pattern, step, errors, attempt, lastMiss, stage, bakeAt, chargedAt, chargedBy, vip}) =>
+    }).map(({id, recipe, expires, patience, status, player, pattern, step, errors, attempt, lastMiss, stage, bakeAt, chargedAt, chargedBy, vip, honor, visitor}) =>
       ({id, recipe, expires, patience, status, player: ['new', 'oven'].includes(status) ? undefined : player, ...(vip === true ? {vip} : {}),
+        ...(vip === true && honor === true ? {honor} : {}), ...(typeof visitor === 'string' && adopted.includes(visitor) ? {visitor} : {}),
         ...(Number.isFinite(chargedAt) && chargedAt >= 0 && chargedAt <= resume.time && [0, 1].includes(chargedBy)
           ? {chargedAt, chargedBy} : {}),
         stage: Number.isInteger(stage) && stage >= 0 && stage < (menu[recipe].stages?.length ?? 1) ? stage : 0, bakeAt,
@@ -447,7 +511,7 @@
     const orderSerial = Math.max(0, ...orders.map(order => order.id),
       Number.isInteger(resume.orderSerial) ? resume.orderSerial : 0);
     const nextArrival = Number.isFinite(resume.nextArrival) ? Math.max(resume.time, resume.nextArrival) : resume.time + 6;
-    return {day, cash, adopted, served, catIndex, cats, upgrades: owned, history, completed, endlessRecords, pace, achievements: earned, decor: placed,
+    return {day, cash, adopted, served, catIndex, cats, upgrades: owned, history, completed, endlessRecords, pace, achievements: earned, decor: placed, playSeconds, name,
       resume: {phase: resume.phase, time: resume.time, stats: {...emptyStats(), ...resume.stats}, dishes: resume.dishes,
         orders, crew, orderSerial, nextArrival}};
   }
@@ -473,8 +537,9 @@
   function createCafe(saved = {}, random = Math.random, training = false, {crewSize = 2, party = false, partyMenu = 'rush'} = {}) {
     const partyRecipes = party ? partyMenus[partyMenu] ?? null : null;
     const state = {
-      day: 0, cash: 0, adopted: [], served: 0, catIndex: 0, cats: [], upgrades: [], history: [], endlessRecords: {}, pace: 'classic',
+      day: 0, cash: 0, adopted: [], served: 0, catIndex: 0, cats: [], upgrades: [], history: [], endlessRecords: {}, pace: 'expert', playSeconds: 0, name: '',
       achievements: [], decor: [], ...saved, fresh: [],
+      ...(saved.pace ? {pace: difficultyId(saved.pace)} : {}),
       ...(party ? {day: partyDay} : {}),
       training, dishes: 0, party, crewSize, partyMenu: party ? partyMenu : undefined,
       phase: 'lobby', time: 0, orders: [], hands: Array(crewSize).fill(null), stats: null,
@@ -527,9 +592,16 @@
         (expansionRecipe(recipe) ? [0, 10, 18][rank(state.upgrades, 11)] : 0) +
         (party ? 0 : Math.min(decor.length, state.decor?.length ?? 0));
       // About one guest in eight from shift 3 on is a VIP food critic: a little less patient, a much bigger tip.
-      const vip = !training && state.day >= 2 && (id * 5 + state.day) % 8 === 3;
+      // Chapter finales bring a guest of honor (the third guest) and twice as many critics.
+      const finale = !party && event.finale;
+      const honor = !training && finale && openings === 2;
+      const vip = honor || (!training && state.day >= 2 && (id * 5 + state.day) % (finale ? 4 : 8) === 3);
+      // Cats you found homes for come back to visit with their families.
+      const visitor = !vip && !training && !party && state.day >= 3 && state.adopted.length && id % 5 === 1
+        ? state.adopted[(id * 7 + state.day) % state.adopted.length] : undefined;
       const wait = vip ? Math.max(20, patience - 4) : patience;
-      state.orders.push({id: ++id, recipe, patience: wait, expires: state.time + wait, status: 'new', stage: 0, ...(vip ? {vip: true} : {})});
+      state.orders.push({id: ++id, recipe: honor ? featured : recipe, patience: wait, expires: state.time + wait, status: 'new', stage: 0,
+        ...(vip ? {vip: true} : {}), ...(honor ? {honor: true} : {}), ...(visitor ? {visitor} : {})});
     }
 
     function start() {
@@ -686,7 +758,7 @@
       let nearest = null;
       let distance = 8;
       for (const [id, station] of Object.entries(stations)) {
-        if (id === 'dining' && state.day < 2) continue;
+        if (!stationOpen(id, state.day)) continue;
         const gap = Math.hypot(station.x - worker.x, (station.y - worker.y) * .62);
         if (gap < distance) {
           distance = gap;
@@ -765,8 +837,9 @@
     // A mistake costs the guest a little patience, so accuracy matters as much as speed.
     function fumble(order) {
       order.errors++;
-      if (!training) order.expires = Math.min(order.expires, Math.max(state.time + 5, order.expires - mistakeSeconds));
-      if (!training) state.note = 'Not quite. The guest lost ' + mistakeSeconds + ' seconds of patience.';
+      const cost = party ? mistakeSeconds : paceOf(state.pace).mistake;
+      if (!training) order.expires = Math.min(order.expires, Math.max(state.time + 5, order.expires - cost));
+      if (!training) state.note = 'Not quite. The guest lost ' + cost + ' seconds of patience.';
     }
 
     function earn(amount) {
@@ -796,7 +869,7 @@
           return true;
         }
         const piece = action === 'decor' && Number.isInteger(shopId) ? decor[shopId] : undefined;
-        if (piece && !state.decor.includes(piece.id) && state.day >= piece.unlock && state.cash >= piece.cost) {
+        if (piece && !state.decor.includes(piece.id) && decorOpen(piece, state.day) && state.cash >= piece.cost) {
           state.cash -= piece.cost;
           state.decor.push(piece.id);
           state.note = piece.name + ' placed in the café.';
@@ -812,7 +885,7 @@
       if (state.phase !== 'active') return false;
       const worker = state.crew[player];
       if (action === 'travel' && typeof target === 'string' && Object.hasOwn(stations, target)) {
-        if (target === worker.destination || target === worker.station || (target === 'dining' && state.day < 2)) return false;
+        if (target === worker.destination || target === worker.station || !stationOpen(target, state.day)) return false;
         worker.destination = target;
         worker.station = null;
         return true;
@@ -975,11 +1048,14 @@
           const tip = (order.errors === 0 ? 2 : 0) + [0, 3, 5, 8][rank(state.upgrades, 2)];
           const specialty = order.recipe >= 3;
           const featureTip = specialty ? [0, 4, 7, 11][rank(state.upgrades, 8)] : 0;
-          const critic = order.vip ? Math.round(recipe.value * .5) : 0;
-          const payout = recipe.value + tip + featureTip + critic;
+          const critic = order.vip ? Math.round(recipe.value * (order.honor ? 1 : .5)) : 0;
+          const family = order.visitor ? 4 : 0;
+          const payout = recipe.value + tip + featureTip + critic + family;
           earn(payout);
           if (specialty) state.stats.specials++;
           if (order.vip) state.stats.vips = (state.stats.vips ?? 0) + 1;
+          if (order.honor) state.stats.honor = true;
+          if (order.visitor) state.stats.visits = (state.stats.visits ?? 0) + 1;
           state.orders = state.orders.filter(item => item !== order);
           state.hands[player] = null;
           state.stats.served++;
@@ -990,7 +1066,8 @@
           if (order.errors === 0) state.stats.flawless++;
           if (state.day >= 2) state.dishes++;
           state.served++;
-          state.note = recipe.name + ' served · $' + payout + (critic ? ' · The critic loved it!' : '');
+          state.note = recipe.name + ' served · $' + payout + (order.honor ? ' · The guest of honor is delighted!' : critic ? ' · The critic loved it!'
+            : family ? ' · ' + order.visitor + '’s family says hello!' : '');
           unlockAchievements();
           if (training && state.stats.adoptions) state.phase = 'trained';
           return true;
@@ -1065,7 +1142,7 @@
       const resume = phase === 'active' || phase === 'shop' ? {phase, time, stats: {...stats}, dishes,
         crew: state.crew.map(worker => ({...worker})), orders: state.orders.map(order => ({...order})),
         orderSerial: id, nextArrival} : state.resume;
-      return {version: 3, day, cash, adopted: [...adopted], served, catIndex,
+      return {version: 4, day, cash, adopted: [...adopted], served, catIndex, playSeconds: state.playSeconds ?? 0, name: state.name ?? '',
         cats: cats.map(cat => ({...cat, careAt: {...cat.careAt}})), upgrades: [...upgrades], history: [...history],
         completed: phase === 'final' || (state.completed && phase === 'lobby'), resume, endlessRecords: {...endlessRecords}, pace,
         achievements: [...earned], decor: [...placed]};
@@ -1074,7 +1151,8 @@
     return {state, start, tick, task, canAdopt, canCare, chargeRemaining, snapshot};
   }
 
-  globalThis.oscarCafe = {createCafe, readCheckpoint, menu, shifts, shiftFor, chapterFor, baseCampaignSeconds, chapters,
+  globalThis.oscarCafe = {difficulties, difficultyOrder, difficultyId, renovations, renovationsAt, unlocksAt, availability, upgrades, stationOpen, tierDay, decorOpen,
+    createCafe, readCheckpoint, menu, shifts, shiftFor, chapterFor, baseCampaignSeconds, chapters,
     expansionRecipe, partyMenus, fosterTraits, fosterTrait, kneadWindow, stackPeriod, stackTolerance, stackPosition, decor, achievements,
     shopItems, recipeIds, goal, stations, partyGoals, partyDay, prepStation, workFor, medals, tableLimit, coatFor, adoptionReward, orbitPeriod, balanceWeights, signalNames, trailMaps};
 })();

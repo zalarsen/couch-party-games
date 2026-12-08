@@ -1,12 +1,14 @@
 import {createCafeController, recipeArt} from './controller.js';
-import {createCheckpointStore} from './checkpoint.js';
-import {storyChapters, epilogue} from './story.js';
+import {createCheckpointStore, slotCount} from './checkpoint.js';
+import {storyChapters, epilogue, beatFor, honorGuests} from './story.js';
+import {cafeArt, cafeProps} from './cafe-art.js';
 import {createCafeAudio} from './audio.js';
 import {floatText, burst, banner, countdown} from './fx.js';
 import {createFloor} from './floor.js';
 
 const {createCafe, readCheckpoint, menu, shifts, shiftFor, chapterFor, shopItems, recipeIds, goal, stations, workFor, medals, partyGoals, tableLimit, adoptionReward, coatFor, baseCampaignSeconds, orbitPeriod, balanceWeights, signalNames, trailMaps,
-  expansionRecipe, fosterTrait, kneadWindow, stackPeriod, stackTolerance, decor, achievements} = globalThis.oscarCafe;
+  expansionRecipe, fosterTrait, kneadWindow, stackPeriod, stackTolerance, decor, achievements, difficulties, difficultyOrder, renovationsAt, unlocksAt,
+  availability, stationOpen, decorOpen, tierDay, upgrades, chapters} = globalThis.oscarCafe;
 const $ = id => document.getElementById(id);
 const setText = (node, text) => {
   if (node.textContent !== text) node.textContent = text;
@@ -45,14 +47,42 @@ function coat(player) {
   return {choice: (shared ? sharedCoats[player] : phoneCoats.get(seats[player])) ?? '',
     automatic: profile?.color ?? fallbackCoats[player] ?? 'pink'};
 }
-const checkpoints = createCheckpointStore({
-  normalize: readCheckpoint, document, location, getStorage: () => window.localStorage,
-});
-const {save: saved, limited: recoveredFromCookie} = checkpoints.load();
-if (recoveredFromCookie) setText($('save-status'), 'Recovered a compact cookie backup. Some in-shift details may restart.');
-// New campaigns start at the cozy pace; older saves keep the pace they were made with.
-let cafe = createCafe(Number.isInteger(saved?.day) ? saved : {pace: 'cozy'});
-if (saved?.completed) cafe.state.phase = 'final';
+// Three save slots, each with its own local copy and cookie backup. The slot played last opens first.
+const stores = Array.from({length: slotCount}, (_, slot) => createCheckpointStore({
+  normalize: readCheckpoint, document, location, getStorage: () => window.localStorage, slot,
+}));
+const lastSlotKey = 'couch-oscar-cafe-slot';
+function readLastSlot() {
+  try {
+    const slot = Number(localStorage.getItem(lastSlotKey));
+    return Number.isInteger(slot) && slot >= 0 && slot < slotCount ? slot : 0;
+  } catch {
+    return 0;
+  }
+}
+let activeSlot = readLastSlot();
+let checkpoints = stores[activeSlot];
+// A slot is in use once a difficulty has been picked for it (or it holds an older save).
+let slotUsed = false;
+let titleView = 'main';
+let pendingDelete = null;
+let slotSummaries = [];
+function openSlot(slot) {
+  activeSlot = slot;
+  checkpoints = stores[slot];
+  try {
+    localStorage.setItem(lastSlotKey, String(slot));
+  } catch {
+    // Remembering the slot is a convenience.
+  }
+  const {save: saved, limited} = checkpoints.load();
+  slotUsed = Number.isInteger(saved?.day);
+  const next = createCafe(slotUsed ? saved : {pace: 'standard'});
+  if (saved?.completed) next.state.phase = 'final';
+  if (limited) setText($('save-status'), 'Recovered a compact cookie backup. Some in-shift details may restart.');
+  return next;
+}
+let cafe = openSlot(activeSlot);
 let mode = null;
 let connected = new Set();
 // Seats 0 and 1 run the campaign. Party shifts use up to four.
@@ -70,7 +100,7 @@ let receiptTimer;
 let countdownEnd = 0;
 let stopCountdown = () => {};
 const countingDown = () => performance.now() < countdownEnd;
-const isPaused = () => waiting || manualPause || resetDialog.open || countingDown();
+const isPaused = () => waiting || manualPause || countingDown();
 const shell = document.querySelector('.cafe');
 const stage = shell.querySelector('.stage');
 const screenButton = $('fullscreen');
@@ -119,8 +149,8 @@ document.addEventListener('keydown', event => {
 });
 const instructions = $('instructions');
 const journal = $('journal');
-const resetDialog = $('reset-dialog');
 let journalPage = 'journey';
+let mapChapter = null;
 const stationNames = Object.fromEntries(Object.entries(stations).map(([id, station]) => [id, station.name]));
 const audio = createCafeAudio($('sound'));
 let readyOven;
@@ -141,7 +171,7 @@ function catArt(coat) {
 }
 
 function save() {
-  if (cafe.state.training || cafe.state.party) return;
+  if (cafe.state.training || cafe.state.party || !slotUsed) return;
   lastSave = performance.now();
   const status = checkpoints.save(cafe.snapshot());
   const message = status === 'conflict' ? 'Another tab saved this campaign. Reload here to resume that save.'
@@ -314,37 +344,11 @@ for (const dialog of [instructions, journal]) {
     if (dialog.dataset.resume === 'true') setPause(false);
   });
 }
-function openResetDialog() {
-  $('reset-error').hidden = true;
-  resetDialog.showModal();
-}
-
-$('reset-open').onclick = openResetDialog;
-$('reset-confirm').onclick = () => {
-  const fresh = createCafe({pace: (campaign ?? cafe).state.pace});
-  // Write a newer checkpoint so another open tab cannot restore the old campaign.
-  const result = checkpoints.save(fresh.snapshot());
-  if (result === 'conflict' || result === 'unavailable') {
-    const error = $('reset-error');
-    error.textContent = result === 'conflict'
-      ? 'Another tab updated this save. Close that tab and reload before resetting.'
-      : 'This browser blocked the save change. Your campaign is still open.';
-    error.hidden = false;
-    return;
-  }
-  cafe = fresh;
-  campaign = undefined;
-  mode = null;
-  waiting = manualPause = false;
-  journalPage = 'journey';
-  readyOven = undefined;
-  lastSave = lastTime = performance.now();
-  clearTimeout(receiptTimer);
-  $('floor-flash').classList.remove('show');
-  setText($('save-status'), 'Campaign reset. Shift 1 is ready.');
-  resetDialog.close();
-  render();
-  $('reset-open').focus({preventScroll:true});
+// The header button opens the save files on the title screen.
+$('saves-open').onclick = () => {
+  if (cafe.state.phase !== 'lobby' || cafe.state.training) return;
+  audio.play('tap');
+  setTitleView('slots');
 };
 
 journal.querySelector('.journal-nav').addEventListener('click', event => {
@@ -389,7 +393,7 @@ function describe(ids = activeSeats()) {
     ? shiftPreview(previewDay, owned, previewDay === chapterFor(previewDay).start) : undefined;
   const currentChapter = chapterFor(day);
   const closingStory = phase === 'shop' && day === currentChapter.end - 1 ? storyChapters[currentChapter.index]
-    : phase === 'final' ? epilogue : undefined;
+    : phase === 'final' ? epilogue : phase === 'shop' ? beatFor(day, cafe.state.adopted) : undefined;
   const info = {phase: 'spectator', note: mode === 'practice' ? 'This shift uses the shared-screen controls.'
     : cafe.state.party ? 'This party shift is full. Jump in on the next one.'
       : 'The story campaign has two seats. With 3 or 4 phones, start a Party shift on the shared screen.'};
@@ -413,14 +417,14 @@ function describe(ids = activeSeats()) {
           ? 'See the shared screen for your results.' : 'Wait for the host to open the café.',
       station: crew[player].station,
       destination: crew[player].destination,
-      stationNames: day >= 2 ? stationNames : Object.fromEntries(Object.entries(stationNames).filter(([id]) => id !== 'dining')),
+      stationNames: Object.fromEntries(Object.entries(stationNames).filter(([id]) => stationOpen(id, day))),
       handoff: !!(hands[player] &&
         (hands[player].status === 'ready' || workFor(hands[player]).station !== crew[player].station) &&
         crew[player].station && crew.some((other, index) => index !== player && other.station === crew[player].station && !hands[index])),
       dishes: crew[player].station === 'dining' ? dishes : undefined,
       training, shift: intro ?? (phase === 'active' && day >= 5 ? {rule: shiftFor(day)[4].briefing} : undefined),
       day, cash: phase === 'shop' ? cash : undefined,
-      closingStory: closingStory && {title: closingStory.title, speaker: closingStory.speaker, lines: closingStory.closing},
+      closingStory: closingStory && {title: closingStory.title, speaker: closingStory.speaker, lines: closingStory.closing ?? closingStory.lines, beat: closingStory.beat === true},
       held: order ? {
         id: order.id, icon: menu[order.recipe].icon,
         recipe: menu[order.recipe].name, kind: work.kind,
@@ -456,6 +460,7 @@ function describe(ids = activeSeats()) {
         patience: training ? 1 : Math.max(0, Math.min(1, (order.expires - cafe.state.time) / order.patience)),
         seconds: training ? null : Math.max(0, Math.ceil(order.expires - cafe.state.time)),
         vip: order.vip === true,
+        tag: order.honor ? 'Guest of honor' : order.visitor ? order.visitor + ' is visiting' : undefined,
       })),
       guide: nextStop(player)?.station ?? null,
       coach: coachFor(player),
@@ -473,7 +478,9 @@ function describe(ids = activeSeats()) {
         overdone: cafe.state.time > oven.bakeAt + 8,
       } : undefined,
       shop: phase === 'shop' ? shopItems(day, owned) : undefined,
-      decor: phase === 'shop' ? decor.map(piece => ({...piece, owned: cafe.state.decor.includes(piece.id), locked: day < piece.unlock})) : undefined,
+      decor: phase === 'shop' ? decor.map(piece => ({...piece, owned: cafe.state.decor.includes(piece.id), locked: !decorOpen(piece, day),
+        requirement: decorOpen(piece, day) ? undefined : 'Opens in chapter ' + (piece.chapter + 1) + ' · ' + chapters[piece.chapter][0] + '.'})) : undefined,
+      unlocks: phase === 'shop' ? unlocksAt(day + 1).map(({icon, name, detail}) => ({icon, name, detail})) : undefined,
       menu: menuOptions(true).map(({id, label, detail, primary, disabled}) => ({id, label, detail, primary, disabled})),
       canPause: mode === 'phones' && phase === 'active' && !training && !waiting && !countingDown(),
       paused: manualPause,
@@ -613,7 +620,7 @@ let pauseKey;
 function paintPause() {
   const screen = $('pause-screen');
   const {phase, party, training} = cafe.state;
-  const show = phase === 'active' && isPaused() && !countingDown() && !resetDialog.open;
+  const show = phase === 'active' && isPaused() && !countingDown();
   screen.hidden = !show;
   if (!show) {
     pauseKey = undefined;
@@ -705,26 +712,112 @@ function menuOptions(forPhone = false) {
   if (phase === 'trained') return [{id: 'trained', label: 'Back to the café', detail: 'Ready for your first shift', primary: true}];
   if (phase !== 'lobby' || training) return [];
   const ready = localMode() === 'phones';
+  const level = difficulties[cafe.state.pace];
+  if (titleView === 'slots') {
+    return [...slotSummaries.map((slot, index) => slot ? {
+      id: 'slot-' + index, label: 'Save ' + (index + 1) + ' · ' + (slot.done ? 'After Hours' : 'Chapter ' + (slot.chapter + 1) + ', shift ' + slot.shift),
+      detail: difficulties[slot.pace].name + ' · ' + slot.stars + '★ · ' + slot.homes + ' homes · ' + playTime(slot.playSeconds),
+      primary: index === activeSlot && slotUsed, slot: index,
+    } : {id: 'slot-' + index, label: 'Save ' + (index + 1) + ' · Empty', detail: 'Start a new campaign here', slot: index, primary: index === activeSlot && !slotUsed}),
+    ...(slotSummaries.some(Boolean) ? [{id: 'delete', label: 'Delete a save…', detail: 'Asks before deleting anything'}] : []),
+    {id: 'back', label: 'Back', detail: 'To the café menu'}];
+  }
+  if (titleView === 'new') {
+    return [...difficultyOrder.map(id => ({id: 'diff-' + id, label: difficulties[id].name, detail: difficulties[id].blurb, primary: id === 'standard', difficulty: id})),
+      {id: 'back', label: 'Back', detail: 'Pick a different save slot'}];
+  }
+  if (titleView === 'lower') {
+    const easier = difficultyOrder.slice(0, difficultyOrder.indexOf(cafe.state.pace));
+    return [...easier.map(id => ({id: 'lower-' + id, label: 'Switch to ' + difficulties[id].name, detail: difficulties[id].blurb, difficulty: id})),
+      {id: 'back', label: 'Keep ' + level.name, detail: 'You can lower it later, but not raise it', primary: true}];
+  }
+  if (titleView === 'delete') {
+    return [...slotSummaries.flatMap((slot, index) => slot ? [{id: 'del-' + index, label: 'Delete save ' + (index + 1),
+      detail: (slot.done ? 'After Hours' : 'Chapter ' + (slot.chapter + 1) + ', shift ' + slot.shift) + ' · ' + playTime(slot.playSeconds) + ' played', slot: index}] : []),
+      {id: 'back', label: 'Back', detail: 'Keep every save', primary: true}];
+  }
+  if (titleView === 'confirm' && pendingDelete !== null) {
+    return [{id: 'back', label: 'Keep save ' + (pendingDelete + 1), detail: 'Nothing is deleted', primary: true},
+      {id: 'del-yes', label: 'Delete save ' + (pendingDelete + 1) + ' for good', detail: 'Its café, cats and stars can’t be recovered'}];
+  }
   const where = previewDay >= shifts.length ? 'Rotating events' : 'Shift ' + (previewDay + 1) + ' · ' + shiftFor(previewDay)[0];
   const options = [];
-  if (relay) {
-    options.push({id: 'story', label: storyTitle(), detail: ready ? where : 'Connect two phones to play the story',
-      primary: ready, disabled: !ready});
+  if (!slotUsed) {
+    options.push({id: 'new', label: 'New campaign', detail: 'Save ' + (activeSlot + 1) + ' · pick a difficulty', primary: true});
+  } else {
+    if (relay) {
+      options.push({id: 'story', label: storyTitle(), detail: ready ? where : 'Connect two phones to play the story',
+        primary: ready, disabled: !ready});
+    }
+    if (!forPhone) {
+      options.push({id: 'screen', label: relay ? 'Play on this screen' : storyTitle(),
+        detail: relay ? 'Gamepads or on-screen controls' : where, primary: !relay});
+    }
   }
+  options.push({id: 'slots', label: 'Save files', detail: 'Save ' + (activeSlot + 1) + (slotUsed ? ' · ' + level.name : ' · empty') + ' · switch, start or delete'});
+  if (slotUsed) options.push({id: 'map', label: 'Chapter map', detail: previewDay >= shifts.length ? 'Every chapter complete'
+    : 'Chapter ' + (chapterFor(previewDay).index + 1) + ' of ' + (chapters.length - 1) + ' · ' + chapterFor(previewDay).name});
   options.push({id: 'party', label: 'Party shift', detail: phones >= 2 ? '3-minute rush · ' + Math.min(4, phones) + ' players'
-    : 'A 3-minute rush for 2 to 4 phones', primary: !ready && phones >= 2, disabled: phones < 2});
+    : 'A 3-minute rush for 2 to 4 phones', primary: slotUsed && !ready && phones >= 2 && !!relay, disabled: phones < 2});
   options.push({id: 'pastry-party', label: 'Pastry party', detail: phones >= 2 ? 'Knead, stack and bake · ' + Math.min(4, phones) + ' players'
     : 'A dessert rush for 2 to 4 phones', disabled: phones < 2});
   options.push({id: 'learn', label: 'Learn the café', detail: 'A short, untimed tutorial'});
-  if (!forPhone) {
-    options.push({id: 'screen', label: relay ? 'Play on this screen' : storyTitle(),
-      detail: relay ? 'Gamepads or on-screen controls' : where, primary: !relay});
-    options.push({id: 'journal', label: 'Café journal', detail: 'Story, recipes and forever homes'});
+  if (!forPhone) options.push({id: 'journal', label: 'Café journal', detail: 'Story, recipes and forever homes'});
+  if (slotUsed && cafe.state.pace !== 'relaxed') {
+    options.push({id: 'lower', label: 'Difficulty · ' + level.name, detail: 'Lower it if the café gets too hectic'});
   }
-  const cozy = cafe.state.pace === 'cozy';
-  options.push({id: 'pace', label: 'Pace · ' + (cozy ? 'Cozy' : 'Classic'),
-    detail: cozy ? 'Patient guests and gentler goals. Tap for Classic.' : 'The full challenge. Tap for Cozy.'});
   return options;
+}
+
+function slotThumb(summary) {
+  const thumb = element('span', '', 'slot-thumb' + (summary ? '' : ' empty'));
+  thumb.setAttribute('aria-hidden', 'true');
+  if (!summary) {
+    thumb.textContent = '+';
+    return thumb;
+  }
+  thumb.innerHTML = cafeArt;
+  thumb.dataset.reno = summary.renovations.join(' ');
+  thumb.dataset.props = cafeProps(summary.upgrades).join(' ');
+  return thumb;
+}
+
+function playTime(seconds = 0) {
+  const minutes = Math.floor(seconds / 60);
+  return minutes < 60 ? minutes + ' min' : Math.floor(minutes / 60) + ' h ' + String(minutes % 60).padStart(2, '0') + ' min';
+}
+
+function summarize(save) {
+  const day = save.day;
+  const chapter = chapterFor(Math.min(day, shifts.length - 1));
+  const stars = save.history.filter(item => item.day < shifts.length).reduce((total, item) => total + item.stars, 0);
+  return {day, chapter: chapter.index, shift: day + 1, stars, homes: save.adopted.length, playSeconds: save.playSeconds ?? 0,
+    pace: difficulties[save.pace] ? save.pace : 'expert', done: day >= shifts.length || save.completed === true,
+    renovations: renovationsAt(Math.min(day, shifts.length - 1)), upgrades: save.upgrades ?? []};
+}
+function refreshSlots() {
+  slotSummaries = stores.map((store, slot) => {
+    if (slot === activeSlot) return slotUsed ? summarize((campaign ?? cafe).state) : null;
+    const found = store.peek();
+    return found ? summarize(found.save) : null;
+  });
+}
+function setTitleView(view) {
+  titleView = view;
+  if (view !== 'confirm') pendingDelete = null;
+  refreshSlots();
+  titleKey = undefined;
+  render();
+  // Keep focus on the menu for gamepads and keyboards.
+  requestAnimationFrame(() => $('title-screen').querySelector('.title-option.primary:enabled, .title-option:enabled')?.focus({preventScroll: true}));
+}
+function switchSlot(slot) {
+  if (slot === activeSlot) return;
+  save();
+  cafe = openSlot(slot);
+  campaign = undefined;
+  mode = null;
+  floorView.clear();
 }
 
 function chooseMenu(id) {
@@ -737,17 +830,60 @@ function chooseMenu(id) {
   }
   if (phase === 'trained' && id === 'trained') return returnFromTraining();
   if (phase !== 'lobby' || cafe.state.training) return;
+  const option = menuOptions().find(item => item.id === id) ?? menuOptions(true).find(item => item.id === id);
+  if (id === 'back') return setTitleView(titleView === 'new' ? 'slots' : titleView === 'confirm' ? 'delete' : titleView === 'delete' ? 'slots' : 'main');
+  if (id === 'slots') return setTitleView('slots');
+  if (id === 'new') return setTitleView('new');
+  if (id === 'lower') return setTitleView('lower');
+  if (id === 'delete') return setTitleView('delete');
+  if (id === 'map') {
+    journalPage = 'journey';
+    mapChapter = null;
+    $('journal-open').click();
+    return;
+  }
+  if (/^slot-\d$/.test(id) && option) {
+    switchSlot(option.slot);
+    return setTitleView(slotUsed ? 'main' : 'new');
+  }
+  if (/^diff-/.test(id) && option && !slotUsed) {
+    cafe = createCafe({pace: option.difficulty});
+    slotUsed = true;
+    save();
+    setText($('save-status'), 'Save ' + (activeSlot + 1) + ' started on ' + difficulties[option.difficulty].name + '.');
+    return setTitleView('main');
+  }
+  if (/^lower-/.test(id) && option) {
+    cafe.state.pace = option.difficulty;
+    save();
+    setText($('save-status'), 'Difficulty lowered to ' + difficulties[option.difficulty].name + '.');
+    return setTitleView('main');
+  }
+  if (/^del-\d$/.test(id) && option) {
+    pendingDelete = option.slot;
+    return setTitleView('confirm');
+  }
+  if (id === 'del-yes' && pendingDelete !== null) {
+    const result = stores[pendingDelete].remove();
+    if (result === 'unavailable') setText($('save-status'), 'This browser blocked the change. Nothing was deleted.');
+    else {
+      setText($('save-status'), 'Save ' + (pendingDelete + 1) + ' deleted.');
+      if (pendingDelete === activeSlot) {
+        cafe = createCafe({pace: 'standard'});
+        campaign = undefined;
+        slotUsed = false;
+        floorView.clear();
+      }
+    }
+    return setTitleView('slots');
+  }
+  if (!slotUsed && ['story', 'screen'].includes(id)) return setTitleView('new');
   if (id === 'story' && localMode() === 'phones') start('phones');
   if (id === 'screen') start('practice');
   if (id === 'party') startParty('rush');
   if (id === 'pastry-party') startParty('pastry');
   if (id === 'learn') start(localMode(), true);
   if (id === 'journal') $('journal-open').click();
-  if (id === 'pace') {
-    cafe.state.pace = cafe.state.pace === 'cozy' ? 'classic' : 'cozy';
-    save(true);
-    render();
-  }
 }
 
 let titleKey;
@@ -764,7 +900,7 @@ function paintTitle() {
   const crew = seats.map((id, player) => id !== null && connected.has(id)
     ? {name: label(player), fur: colors[coat(player).choice || coat(player).automatic]?.[1], hat: hatFor(player)?.icon ?? ''} : null);
   const options = menuOptions();
-  const key = JSON.stringify([day, resume?.phase, crew, options, invite?.code, history.length, gamepads.length]);
+  const key = JSON.stringify([day, resume?.phase, crew, options, invite?.code, history.length, gamepads.length, titleView, slotSummaries, slotUsed]);
   if (key === titleKey) return;
   const focused = screen.contains(document.activeElement) ? document.activeElement.dataset.menu : undefined;
   titleKey = key;
@@ -776,13 +912,25 @@ function paintTitle() {
   const logo = element('h2', 'Oscar’s ', 'title-logo');
   logo.id = 'title-logo';
   logo.append(element('em', 'Cat Cafe'));
-  const menuList = element('div', '', 'title-menu');
+  const menuList = element('div', '', 'title-menu' + (['slots', 'delete', 'new', 'lower', 'confirm'].includes(titleView) ? ' title-menu-' + titleView : ''));
   for (const option of options) {
-    const button = element('button', '', 'title-option' + (option.primary ? ' primary' : ''));
+    const button = element('button', '', 'title-option' + (option.primary ? ' primary' : '') +
+      (option.slot !== undefined ? ' slot-option' : '') + (option.difficulty ? ' difficulty-option difficulty-' + option.difficulty : '') +
+      (option.id === 'del-yes' ? ' danger' : ''));
     button.type = 'button';
     button.dataset.menu = option.id;
     button.disabled = Boolean(option.disabled);
-    button.append(element('strong', option.label), element('small', option.detail));
+    const summary = option.slot !== undefined && option.id.startsWith('slot-') ? slotSummaries[option.slot] : null;
+    if (option.id.startsWith('slot-')) button.append(slotThumb(summary));
+    if (option.difficulty) button.append(element('b', {relaxed: '☕', standard: '🐾', expert: '🔥'}[option.difficulty], 'difficulty-icon'));
+    const words = element('span', '', 'title-option-words');
+    words.append(element('strong', option.label), element('small', option.detail));
+    if (summary) {
+      const bar = element('span', '', 'slot-progress');
+      bar.style.setProperty('--progress', String(summary.done ? 1 : summary.day / shifts.length));
+      words.append(bar);
+    }
+    button.append(words);
     button.onclick = () => {
       audio.unlock();
       audio.play('tap');
@@ -790,9 +938,17 @@ function paintTitle() {
     };
     menuList.append(button);
   }
+  const viewTitle = {slots: 'Save files', delete: 'Delete a save', confirm: 'Are you sure?',
+    new: 'New campaign · Save ' + (activeSlot + 1), lower: 'Lower the difficulty'}[titleView];
+  const viewTag = {slots: 'Three cafés, each with its own story, cats and stars. Pick one to play.',
+    delete: 'Pick the save to delete. You’ll be asked again.', confirm: 'Deleting a save can’t be undone.',
+    new: 'Choose how busy the café gets. You can lower it later from the café menu, but never raise it.',
+    lower: 'Patient guests and gentler goals from the next shift on. Your progress stays.'}[titleView];
   main.append(element('p', 'Couch Party Games', 'title-kicker'), logo,
-    element('p', 'Run a cozy café with friends. Brew, bake and serve together, then find every foster cat a forever home.', 'title-tag'),
-    menuList);
+    element('p', viewTag ?? 'Run a cozy café with friends. Brew, bake and serve together, then find every foster cat a forever home.', 'title-tag'));
+  if (viewTitle) main.append(element('h3', viewTitle, 'title-view'));
+  main.append(menuList);
+  main.classList.toggle('title-sub', !!viewTitle);
   if (relay) main.append(element('p', 'Phones can pick from this menu too.', 'title-hint'));
   else if (gamepads.length) main.append(element('p', gamepads.length + ' gamepad' + (gamepads.length === 1 ? '' : 's') + ' ready.', 'title-hint'));
 
@@ -859,7 +1015,14 @@ function paintTitle() {
   const story = scene && previewDay === chapter.start && !resume
     ? storyCard(scene, 'opening', chapter.name + ' · Before opening') : null;
   const column = element('div', '', 'title-side');
-  column.append(side, next, ...(story ? [story] : []));
+  if (!slotUsed) {
+    const intro = element('section', '', 'title-next title-new');
+    const minutes = Math.round((baseCampaignSeconds + shifts.length * 75) / 60);
+    intro.append(element('small', 'Save ' + (activeSlot + 1) + ' · A new café'), element('h3', 'Oscar’s spare room'),
+      element('p', shifts.length + ' story shifts in ' + (chapters.length - 1) + ' chapters, about ' + Math.round(minutes / 60) +
+        ' hours from the first espresso to the floating finale. The café grows as you go: a kitchen, a bakery case, a wall of photos, festival lights and more.'));
+    column.append(side, intro, ...(story ? [story] : []));
+  } else column.append(side, next, ...(story ? [story] : []));
   screen.replaceChildren(main, column);
   if (focused) screen.querySelector(`[data-menu="${focused}"]:enabled`)?.focus({preventScroll: true});
 }
@@ -923,11 +1086,85 @@ function paintStory(state, page) {
   if (finale) archive.append(storyCard(epilogue, 'closing', 'Epilogue'));
 }
 
+// Everything a chapter adds to the café, for the chapter map.
+function chapterUnlocks(index) {
+  const items = [];
+  for (let day = index * 4; day < index * 4 + 4; day++) items.push(...unlocksAt(day));
+  if (index === 0) {
+    items.push({kind: 'recipe', name: 'Espresso', icon: '☕', detail: 'Your first drink'});
+    upgrades.forEach(({name, tiers}) => tiers.forEach(([cost, detail, chapter], level) => {
+      if (chapter === 0) items.push({kind: 'upgrade', name: name + ' · tier ' + (level + 1), icon: '🛠️', detail: detail + ' · $' + cost});
+    }));
+    for (const piece of decor) if (piece.chapter === 0) items.push({kind: 'decor', name: piece.name, icon: piece.icon, detail: 'Decor · $' + piece.cost});
+  }
+  return items;
+}
+
+// The chapter map: a winding route of the twelve chapters, then the details of one.
+function routeMap(state, progress) {
+  const wrap = element('div', '', 'route');
+  const current = state.day >= shifts.length ? chapters.length - 1 : chapterFor(state.day).index;
+  const shown = mapChapter ?? Math.min(current, chapters.length - 2);
+  const road = element('ol', '', 'route-map');
+  road.setAttribute('aria-label', 'Campaign chapters');
+  for (let index = 0; index < chapters.length - 1; index++) {
+    const [name] = chapters[index];
+    const days = [0, 1, 2, 3].map(offset => index * 4 + offset);
+    const stars = days.reduce((total, day) => total + (progress.get(day) ?? 0), 0);
+    const status = index < current ? 'done' : index === current ? 'current' : 'locked';
+    const stop = element('li', '', 'route-stop ' + status + (index === shown ? ' selected' : ''));
+    // The route snakes: the second row runs back from right to left.
+    stop.style.order = String(index < 6 ? index : 17 - index);
+    const button = element('button', '', 'route-button');
+    button.type = 'button';
+    button.dataset.chapter = String(index);
+    const icon = index ? globalThis.oscarCafe.renovations.find(item => Math.floor(item.day / 4) === index)?.icon : '☕';
+    button.append(element('b', status === 'locked' ? '🔒' : icon ?? '☕', 'route-icon'), element('small', 'Chapter ' + (index + 1)),
+      element('strong', name), element('span', status === 'locked' ? 'Ahead' : '★ ' + stars + ' / 12', 'route-stars'));
+    button.setAttribute('aria-pressed', String(index === shown));
+    button.onclick = () => {
+      mapChapter = index;
+      audio.play('tap', .6);
+      paintJournal();
+      $('journal-page').querySelector(`[data-chapter="${index}"]`)?.focus({preventScroll: true});
+    };
+    stop.append(button);
+    road.append(stop);
+  }
+  const detail = element('section', '', 'route-detail');
+  const [name, tagline] = chapters[shown];
+  const scene = storyChapters[shown];
+  detail.append(element('small', 'Chapter ' + (shown + 1) + (scene ? ' · ' + scene.title : ''), 'route-kicker'), element('h3', name), element('p', tagline));
+  const list = element('ol', '', 'journal-days');
+  for (let day = shown * 4; day < shown * 4 + 4; day++) {
+    const stars = progress.get(day);
+    const row = element('li', '', day === state.day ? 'current' : '');
+    const [title, , , , meta] = shiftFor(day);
+    row.append(element('span', (day + 1) + ' · ' + title + (meta.finale ? ' · Finale' : '')),
+      element('small', stars === undefined ? day === state.day ? 'Next shift' : day < state.day ? '' : meta.theme : '★'.repeat(stars) + '☆'.repeat(3 - stars)));
+    list.append(row);
+  }
+  detail.append(list);
+  const opens = chapterUnlocks(shown);
+  if (opens.length) {
+    detail.append(element('h4', 'What this chapter adds'));
+    const grid = element('ul', '', 'route-unlocks');
+    for (const item of opens) {
+      const entry = element('li', '', 'unlock-' + item.kind + (shown > current ? ' ahead' : ''));
+      entry.append(element('b', item.icon), element('strong', item.name), element('small', item.detail));
+      grid.append(entry);
+    }
+    detail.append(grid);
+  }
+  wrap.append(road, detail);
+  return wrap;
+}
+
 function paintJournal() {
   const state = cafe.state.training && campaign ? campaign.state : cafe.state;
   const {day, history, adopted, upgrades: owned, endlessRecords} = state;
   const page = $('journal-page');
-  const pages = {menu: 'Recipe book', cats: 'Forever homes', journey: 'Campaign route', story: 'Oscar’s story', awards: 'Achievements'};
+  const pages = {menu: 'Recipe book', cats: 'Forever homes', journey: 'Chapter map', story: 'Oscar’s story', awards: 'Achievements'};
   page.replaceChildren(element('h3', pages[journalPage]));
   for (const button of journal.querySelectorAll('button[data-page]')) {
     button.setAttribute('aria-pressed', String(button.dataset.page === journalPage));
@@ -958,27 +1195,9 @@ function paintJournal() {
     const completed = history.filter(shift => shift.day < shifts.length);
     page.append(element('p', completed.length + ' of ' + shifts.length + ' shifts recorded · ' +
       completed.reduce((total, item) => total + item.stars, 0) + ' stars earned'));
-    const minutes = Math.round(baseCampaignSeconds / 60);
-    page.append(element('p', Math.floor(minutes / 60) + 'h ' + minutes % 60 + 'm of timed service across ' +
-      (chapterFor(shifts.length).index) + ' chapters. Open café shifts follow the finale.'));
-    let chapter;
-    let list;
-    for (const [index, shift] of shifts.entries()) {
-      const next = chapterFor(index);
-      if (chapter !== next.index) {
-        chapter = next.index;
-        const group = element('section', '', 'journal-chapter');
-        group.append(element('h3', next.name), element('p', next.tagline));
-        list = element('ol', '', 'journal-days');
-        group.append(list);
-        page.append(group);
-      }
-      const row = element('li', '', index === day ? 'current' : '');
-      const stars = progress.get(index);
-      row.append(element('span', (index + 1) + ' · ' + shift[0]),
-        element('small', stars === undefined ? (index === day ? 'Current shift' : '') : '★'.repeat(stars) + '☆'.repeat(3 - stars)));
-      list.append(row);
-    }
+    page.append(element('p', difficulties[state.pace].name + ' · ' + playTime(state.playSeconds) + ' played · ' + state.adopted.length +
+      ' forever homes. Pick a chapter to see its shifts and what it adds to the café.', 'route-lead'));
+    page.append(routeMap(state, progress));
     const recent = history.filter(item => item.day >= shifts.length).slice(-6);
     if (recent.length) {
       const list = element('ol', '', 'journal-days');
@@ -1098,18 +1317,19 @@ function upgradeBoard(day, owned, cash) {
   boardOwned = {day, count: owned.length};
   const grid = element('div', '', 'board-grid');
   const items = shopItems(day, owned);
-  const visible = items.filter(item => item.level || !item.locked || item.id < 10 || item.id === 13);
+  // Show what can be bought now plus a peek at the next chapter, so the board grows with the story.
+  const visible = items.filter(item => item.level || !item.locked || item.opensAt <= (chapterFor(day + 1).index + 1) * 4);
   for (const item of visible) {
     const maxed = item.level >= item.max;
     const state = maxed ? 'maxed' : item.locked ? 'locked' : cash >= item.cost ? 'affordable' : 'pricey';
-    const card = element('article', '', 'board-card ' + state + (item.id === fresh ? ' bought' : ''));
+    const card = element('article', '', 'board-card ' + state + (item.id === fresh ? ' bought' : '') + (item.fresh ? ' new-tier' : ''));
     const pips = element('span', '', 'board-pips');
     pips.setAttribute('aria-label', 'Tier ' + item.level + ' of ' + item.max);
     for (let i = 0; i < item.max; i++) pips.append(element('i', '', i < item.level ? 'on' : ''));
     const top = element('div', '', 'board-top');
     top.append(element('b', item.name), pips);
     const price = maxed ? 'Maxed' : item.locked ? item.requirement.replace(/\.$/, '') : '$' + item.cost;
-    card.append(element('small', item.category, 'board-category'), top,
+    card.append(element('small', item.fresh ? 'New · ' + item.category : item.category, 'board-category'), top,
       element('p', maxed ? item.installed : item.description), element('span', price, 'board-price'));
     grid.append(card);
   }
@@ -1118,8 +1338,9 @@ function upgradeBoard(day, owned, cash) {
   const row = element('div', '', 'decor-row');
   for (const piece of decor) {
     const owned = cafe.state.decor.includes(piece.id);
-    const locked = day < piece.unlock;
-    const chip = element('span', piece.name + (owned ? ' ✓' : locked ? ' · after shift ' + (piece.unlock + 1) : ' · $' + piece.cost),
+    const locked = !decorOpen(piece, day);
+    if (locked && piece.chapter > chapterFor(day + 1).index + 1) continue;
+    const chip = element('span', piece.name + (owned ? ' ✓' : locked ? ' · chapter ' + (piece.chapter + 1) : ' · $' + piece.cost),
       'decor-chip' + (owned ? ' owned' : locked ? ' locked' : cash >= piece.cost ? ' affordable' : ''));
     chip.prepend(element('b', piece.icon));
     row.append(chip);
@@ -1128,6 +1349,20 @@ function upgradeBoard(day, owned, cash) {
   board.append(room);
   if (fresh !== null) funds.classList.add('spent');
   return board;
+}
+
+// What opens for the next shift: renovations, recipes, upgrade tiers and decor.
+function unlockPanel(items, heading) {
+  const panel = element('section', '', 'unlock-panel');
+  panel.append(element('h3', heading));
+  const list = element('ul');
+  for (const item of items) {
+    const row = element('li', '', 'unlock-' + item.kind);
+    row.append(element('b', item.icon), element('strong', item.name), element('small', item.detail));
+    list.append(row);
+  }
+  panel.append(list);
+  return panel;
 }
 
 function nextShiftCard(next) {
@@ -1161,7 +1396,8 @@ function paintReport() {
     paintPartyResults(report, stats);
     return;
   }
-  const title = element('h2', phase === 'trained' ? 'You’re ready to open!' : phase === 'shop' ? 'Shift complete'
+  const title = element('h2', phase === 'trained' ? 'You’re ready to open!' : phase === 'shop'
+    ? day < shifts.length && shiftFor(day)[4].finale ? 'Chapter ' + (chapterFor(day).index + 1) + ' complete' : 'Shift complete'
     : adopted.length >= goal ? 'The neighborhood’s favorite café' : 'Campaign complete');
   title.id = 'report-title';
   const body = element('div', '', 'report-body');
@@ -1205,11 +1441,19 @@ function paintReport() {
         body.append(preview);
       }
     }
+    const beat = nextChapter.index === chapter.index ? beatFor(day, adopted) : null;
+    if (beat) body.append(storyCard({...beat, closing: beat.lines}, 'closing', 'Between shifts'));
     const earnedStars = medals(day, stats, cafe.state.pace).filter(item => item.done).length;
     const recap = element('div', '', 'report-recap');
     recap.append(starRow(earnedStars), summary, objectives);
     if (stats.bonus) recap.append(element('p', '$' + stats.bonus + ' shift bonus for a great shift.', 'report-bonus'));
-    recap.append(nextShiftCard(next), ...body.childNodes);
+    const moments = [stats.honor ? '★ ' + honorGuests[chapter.index] + ' left glowing.' : '',
+      stats.visits ? '♥ ' + stats.visits + (stats.visits === 1 ? ' family' : ' families') + ' of cats you homed stopped by.' : ''].filter(Boolean);
+    if (moments.length) recap.append(element('p', moments.join(' '), 'report-moments'));
+    recap.append(...body.childNodes);
+    const fresh = unlocksAt(day + 1);
+    if (fresh.length) recap.append(unlockPanel(fresh, nextChapter.index !== chapter.index ? 'New in ' + nextChapter.name : 'New for shift ' + (day + 2)));
+    recap.append(nextShiftCard(next));
     const side = element('div', '', 'report-side');
     side.append(upgradeBoard(day, owned, cash));
     const hint = element('p', mode === 'phones' || localMode() === 'phones'
@@ -1228,6 +1472,14 @@ function paintReport() {
     if (history.length) summary.append(tile(stars + ' / ' + shifts.length * 3, 'Campaign stars'));
     body.append(storyCard(storyChapters.at(-1), 'closing', chapterFor(day).name + ' · After closing'),
       storyCard(epilogue, 'closing', 'Epilogue'), summary);
+    if (adopted.length) {
+      const book = element('section', '', 'home-book');
+      book.append(element('h3', 'The Home Book · ' + adopted.length + (adopted.length === 1 ? ' cat' : ' cats') + ' went home'));
+      const names = element('p', '', 'home-book-names');
+      names.textContent = adopted.join(' · ');
+      book.append(names, element('p', 'Played on ' + difficulties[cafe.state.pace].name + ' in ' + playTime(cafe.state.playSeconds) + '.', 'home-book-meta'));
+      body.append(book);
+    }
     body.append(element('p', 'Keep the café open for rotating shifts. Your upgrades and adopted cats carry over.'));
     const actions = element('div', '', 'notice-actions');
     actions.append(actionButton('Keep the café open', () => openEndless(), true));
@@ -1250,7 +1502,7 @@ const markerTop = id => id === 'fosters' ? 63 : id === 'dining' ? 79 : 23;
 const floorView = createFloor({
   floor, stations, markerTop, recipeArt, catArt,
   crewLayer: $('floor-crew'), guestLayer: $('floor-guests'), fosterLayer: $('floor-fosters'), guideLayer: $('floor-guides'),
-  staffHref: 'staff.svg#staff', decor,
+  staffHref: 'staff.svg#staff', decor, cafeArt, cafeProps,
 });
 
 // Where a barista should head next. Drives the guide arrows on the floor and the glowing
@@ -1321,7 +1573,7 @@ function coachFor(player) {
 const fosterNeeds = cat => ({hungry: cat.food < 48, bored: cat.joy < 48});
 function paintFloor(state) {
   for (const [id, marker] of floorStations) {
-    marker.hidden = id === 'dining' && state.day < 2;
+    marker.hidden = !stationOpen(id, state.day);
     marker.classList.toggle('crew-station', state.phase === 'active' && state.hands.some((_, player) => {
       const request = teamRequest(player);
       return request && request.work.partner === id && state.crew[player].station === request.work.station;
@@ -1351,12 +1603,15 @@ function paintFloor(state) {
     }),
     guests: state.orders.map(order => {
       const left = state.training ? 1 : Math.max(0, (order.expires - state.time) / order.patience);
-      return {id: order.id, coat: ['ginger', 'plum', 'cream'][order.id % 3], icon: menu[order.recipe].icon, vip: order.vip === true,
+      return {id: order.id, coat: order.visitor ? coatFor(order.visitor) : ['ginger', 'plum', 'cream'][order.id % 3], icon: menu[order.recipe].icon, vip: order.vip === true,
+        honor: order.honor === true, visitor: !!order.visitor, tag: order.honor ? '★ Guest of honor' : order.visitor ? '♥ ' + order.visitor : '',
         patience: left, urgent: !state.training && order.expires - state.time <= 8, claimed: order.status !== 'new'};
     }),
     fosters: state.cats.map(cat => ({id: cat.id, name: cat.name, coat: cat.coat, trust: cat.trust,
       ready: cafe.canAdopt(cat), ...fosterNeeds(cat)})),
     decor: (cafe.state.party && campaign ? campaign.state : cafe.state).decor ?? [],
+    stage: (home => ({renovations: renovationsAt(Math.min(home.day, shifts.length - 1)), upgrades: home.upgrades}))(
+      cafe.state.party && campaign ? campaign.state : cafe.state),
   };
   floorView.sync(view);
 }
@@ -1397,9 +1652,10 @@ function startCountdown() {
   const resumed = time > 0;
   stopCountdown = countdown(shell.querySelector('.arena'), {
     kicker: party ? (cafe.state.partyMenu === 'pastry' ? 'Pastry party · ' : 'Party shift · ') + crewSize + ' baristas' : resumed ? 'Back on shift'
-      : day >= shifts.length ? 'Open café' : 'Shift ' + (day + 1) + ' · ' + chapterFor(day).name,
+      : day >= shifts.length ? 'Open café' : meta.finale ? 'Chapter finale · ' + chapterFor(day).name : 'Shift ' + (day + 1) + ' · ' + chapterFor(day).name,
     title: party ? 'Three-minute rush' : title,
-    detail: party ? 'Serve, clear tables, and keep the crowd happy.' : meta.briefing,
+    detail: party ? 'Serve, clear tables, and keep the crowd happy.' : meta.finale && !resumed
+      ? 'Guest of honor today: ' + honorGuests[chapterFor(day).index] + '. Critics are about, too.' : meta.briefing,
   }, beat => {
     if (beat) {
       audio.play('count');
@@ -1456,6 +1712,14 @@ function watchEvents() {
   if (was.phase === 'active' && ['shop', 'final', 'results'].includes(phase)) {
     const stars = party ? stats?.stars ?? goalsDone : history.find(item => item.day === day)?.stars ?? goalsDone;
     celebrate(stars);
+    // Celebrate what the next shift brings, after the stars have landed.
+    const fresh = party || phase !== 'shop' ? [] : unlocksAt(day + 1);
+    const lead = fresh.find(item => item.kind === 'renovation') ?? fresh.find(item => item.kind === 'recipe') ?? fresh[0];
+    if (lead) setTimeout(() => {
+      toastQueue.push({icon: lead.icon, kicker: lead.kind === 'renovation' ? 'The café is changing' : 'Unlocked',
+        name: lead.name + (fresh.length > 1 ? ' and ' + (fresh.length - 1) + ' more' : '')});
+      celebrateAchievements();
+    }, 2600);
   }
 }
 
@@ -1473,16 +1737,17 @@ function celebrateAchievements() {
   while (fresh?.length) {
     const id = fresh.shift();
     const item = achievements.find(entry => entry.id === id);
-    if (item) toastQueue.push(item);
+    if (item) {
+      const hat = hats.find(entry => entry.need === (cafe.state.achievements?.indexOf(item.id) ?? -2) + 1);
+      toastQueue.push({icon: '🏆', kicker: 'Achievement unlocked', name: item.name + (hat ? ' · New hat: ' + hat.icon : '')});
+    }
   }
   if (toastBusy || !toastQueue.length) return;
   toastBusy = true;
   const item = toastQueue.shift();
   const toast = element('div', '', 'achievement-toast');
   toast.setAttribute('role', 'status');
-  const hat = hats.find(entry => entry.need === (cafe.state.achievements?.indexOf(item.id) ?? -2) + 1);
-  toast.append(element('b', '🏆'), element('small', 'Achievement unlocked'),
-    element('strong', item.name + (hat ? ' · New hat: ' + hat.icon : '')));
+  toast.append(element('b', item.icon), element('small', item.kicker), element('strong', item.name));
   document.body.append(toast);
   audio.play('star', .8);
   requestAnimationFrame(() => toast.classList.add('show'));
@@ -1518,6 +1783,7 @@ function render() {
   $('clock').closest('div').classList.toggle('urgent', phase === 'active' && !training && remaining <= 15);
   setText($('floor-dishes'), dishes ? '🍽 ' + dishes : '');
   $('pause').hidden = phase !== 'active';
+  $('saves-open').hidden = phase !== 'lobby' || training;
   $('pause').textContent = manualPause ? 'Resume' : 'Pause';
   const stampsKey = JSON.stringify([day, phase, history]);
   if ($('stamps').dataset.key !== stampsKey) {
@@ -1591,7 +1857,9 @@ function paintBoards(orders, cats, training, time) {
     meter.classList.toggle('urgent', !training && order.expires - time <= 8);
     meter.setAttribute('aria-label', recipe.name + ' patience');
     const name = element('strong', recipe.name);
-    if (order.vip) name.prepend(element('span', '★ VIP ', 'vip-tag'));
+    if (order.honor) name.prepend(element('span', '★ ' + honorGuests[chapterFor(cafe.state.day).index] + ' · ', 'vip-tag'));
+    else if (order.vip) name.prepend(element('span', '★ VIP ', 'vip-tag'));
+    else if (order.visitor) name.prepend(element('span', '♥ ' + order.visitor + ' · ', 'visit-tag'));
     body.append(name, meter);
     const ovenSeconds = Math.ceil(order.bakeAt - time);
     const step = order.status === 'oven' ? ovenSeconds > 0 ? 'Oven · ' + ovenSeconds + 's' : 'Oven · Collect'
@@ -1830,6 +2098,10 @@ function step(now = performance.now()) {
   lastFrameAt = now;
   const elapsed = Math.min(.25, Math.max(0, (now - lastTime) / 1000));
   lastTime = now;
+  // Play time for the save slot: shifts, menus between shifts and the story, not the title screen or party shifts.
+  if (mode && slotUsed && !cafe.state.training && !cafe.state.party && !manualPause && !waiting) {
+    cafe.state.playSeconds = (cafe.state.playSeconds ?? 0) + elapsed;
+  }
   sampleInput();
   const before = cafe.state.phase;
   let ticked = false;

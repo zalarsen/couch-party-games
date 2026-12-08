@@ -2,7 +2,8 @@
 // Plays the whole Oscar's Cat Cafe campaign with a scripted two-player crew and prints
 // stars, earnings and missed orders per shift, to check difficulty after a balance change.
 // Usage: node "Oscar Cafe/tools/balance-bot.cjs" "Oscar Cafe/simulation.js" <newcomer|casual|average|skilled> [seeds]
-// Set AH=1 to also play the six After Hours shifts. Set PACE=cozy to play the default cozy pace (classic otherwise). The bot knows every answer; profiles add
+// Set AH=1 to also play the six After Hours shifts. Set PACE=relaxed|standard|expert (standard by default).
+// Set PACING=1 to only print what share of upgrades, decor and recipes is open by chapter (and fail if it is not spread out). The bot knows every answer; profiles add
 // slower actions and mistakes, so treat results as a relative guide, not real player data.
 const {readFileSync} = require('node:fs');
 const {runInThisContext} = require('node:vm');
@@ -17,6 +18,21 @@ const profiles = {
   skilled: {speed: .85, err: 0.05, react: .45, careDelay: .9},
 };
 const profile = profiles[process.argv[3] ?? 'average'];
+if (process.env.PACING) {
+  const {availability} = globalThis.oscarCafe;
+  const checks = [[1, .2], [3, .45], [6, .75], [9, .92], [12, 1]];
+  let ok = true;
+  console.log('Open by the end of chapter:  upgrades  decor  recipes  renovations');
+  for (const [chapter, ceiling] of checks) {
+    const open = availability(chapter * 4 - 1);
+    const line = [open.upgrades, open.decor, open.recipes, open.renovations].map(x => (x * 100).toFixed(0).padStart(5) + '%').join('  ');
+    console.log(('Chapter ' + chapter).padEnd(28), line);
+    if (chapter < 12 && Math.max(open.upgrades, open.decor, open.recipes) > ceiling) ok = false;
+    if (chapter === 12 && Math.min(open.upgrades, open.decor, open.recipes) < 1) ok = false;
+  }
+  console.log(ok ? 'Pacing OK: unlocks are spread across the campaign.' : 'Pacing FAILED: too much opens too early.');
+  process.exit(ok ? 0 : 1);
+}
 const seeds = Number(process.argv[4] ?? 4);
 const shopOrder = [4, 0, 1, 2, 13, 5, 3, 8, 9, 6, 7, 10, 11, 12];
 
@@ -154,8 +170,9 @@ function buy(cafe) {
           cafe.task(0, {action: 'buy', target: cafe.state.day, value: {id, level: item.level}})) { bought = true; break; }
     }
     // Decor is a late money sink: only once the useful upgrades are bought.
-    if (!bought && process.env.DECOR !== '0' && cafe.state.cash > 900) {
+    if (!bought && process.env.DECOR !== '0') {
       for (const piece of globalThis.oscarCafe.decor) {
+        if (cafe.state.cash < piece.cost + 150) continue;
         if (cafe.task(0, {action: 'decor', target: cafe.state.day, value: {id: piece.id}})) { bought = true; break; }
       }
     }
@@ -166,7 +183,7 @@ const totalDays = globalThis.oscarCafe.shifts.length + (process.env.AH ? 6 : 0);
 const perDay = Array.from({length: totalDays}, () => ({stars: 0, earned: 0, target: 0, served: 0, orders: 0, missed: 0, arrivals: 0, third: 0, revStar: 0, ordStar: 0}));
 for (let seed = 1; seed <= seeds; seed++) {
   const random = rng(seed * 7919);
-  const cafe = createCafe({pace: process.env.PACE ?? 'classic'}, random);
+  const cafe = createCafe({pace: process.env.PACE ?? 'standard'}, random);
   cafe.start();
   for (let day = 0; day < totalDays; day++) {
     playShift(cafe, random);
@@ -185,6 +202,7 @@ for (let seed = 1; seed <= seeds; seed++) {
     if (cafe.state.phase === 'final') { if (!process.env.AH) break; cafe.task(0, {action: 'endless'}); continue; }
     buy(cafe);
     row.upgrades = (row.upgrades ?? 0) + cafe.state.upgrades.length / seeds;
+    row.decor = (row.decor ?? 0) + cafe.state.decor.length / seeds;
     cafe.task(0, {action: 'next', target: day});
   }
 }
@@ -200,4 +218,6 @@ perDay.forEach((r, d) => {
 console.log('Total stars', f(total), 'of', totalDays * 3, '· avg per shift', (total / totalDays).toFixed(2));
 const chapterAvg = {};
 perDay.forEach((r, d) => { const c = chapterFor(d).index; (chapterAvg[c] ??= []).push(r.stars); });
+console.log('Owned upgrade tiers (of 40) / decor (of 12) at the end of chapters 1, 3, 6, 9 and before the finale:',
+  [3, 11, 23, 35, 46].filter(d => perDay[d]).map(d => f(perDay[d].upgrades ?? 0) + '/' + f(perDay[d].decor ?? 0)).join('  '));
 console.log('Per chapter:', Object.values(chapterAvg).map(a => (a.reduce((x, y) => x + y) / a.length).toFixed(2)).join(' '));

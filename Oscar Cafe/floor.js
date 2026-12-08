@@ -26,9 +26,10 @@ function staffSprite(href) {
 
 // Where each piece of café decor sits on the floor, in percent of the floor box.
 // Anchored at the bottom centre of each piece.
-const decorSpots = [[3.5, 54], [52.5, 97], [96.5, 74], [27, 21], [29, 14], [53.5, 21], [57, 80], [96.5, 50]];
+const decorSpots = [[3.5, 54], [52.5, 97], [96.5, 74], [27, 21], [29, 14], [53.5, 21], [96.5, 50], [75.5, 21], [3.5, 38], [57, 80], [21.5, 15], [96.5, 33]];
 
-export function createFloor({floor, crewLayer, guestLayer, fosterLayer, guideLayer, stations, markerTop, recipeArt, catArt, staffHref, decor = []}) {
+export function createFloor({floor, crewLayer, guestLayer, fosterLayer, guideLayer, stations, markerTop, recipeArt, catArt, staffHref, decor = [],
+  cafeArt = '', cafeProps = () => []}) {
   let width = floor.clientWidth || 1;
   let height = floor.clientHeight || 1;
   let pawnWidth = 60;
@@ -239,6 +240,29 @@ export function createFloor({floor, crewLayer, guestLayer, fosterLayer, guideLay
     syncGuests(view.guests);
     syncFosters(view.fosters);
     syncDecor(view.decor ?? []);
+    if (view.stage) syncStage(view.stage);
+  }
+
+  // Renovations and installed upgrades, drawn under everyone on the floor.
+  const artLayer = node('div', 'floor-art');
+  artLayer.innerHTML = cafeArt;
+  floor.prepend(artLayer);
+  let stageKey = '';
+  function syncStage({renovations = [], upgrades = []}) {
+    const reno = renovations.join(' ');
+    const props = cafeProps(upgrades).join(' ');
+    if (stageKey === reno + '|' + props) return;
+    const before = new Set((floor.dataset.reno ?? '').split(' ').concat((floor.dataset.props ?? '').split(' ')));
+    stageKey = reno + '|' + props;
+    floor.dataset.reno = reno;
+    floor.dataset.props = props;
+    // Something new in the café gets a short sparkle (not on the first paint).
+    if (before.size > 1) {
+      for (const id of [...renovations.map(id => 'reno-' + id), ...cafeProps(upgrades).map(id => 'prop-' + id)]) {
+        if (before.has(id.replace(/^(reno|prop)-/, ''))) continue;
+        artLayer.querySelector('.' + id)?.classList.add('fresh');
+      }
+    }
   }
 
   const decorLayer = node('div', 'floor-decor');
@@ -267,13 +291,14 @@ export function createFloor({floor, crewLayer, guestLayer, fosterLayer, guideLay
       seen.add(guest.id);
       let entry = guests.get(guest.id);
       if (!entry) {
-        const el = node('div', 'floor-guest ' + guest.coat + (guest.vip ? ' vip' : ''));
+        const el = node('div', 'floor-guest ' + guest.coat + (guest.vip ? ' vip' : '') + (guest.honor ? ' honor' : '') + (guest.visitor ? ' visitor' : ''));
         const sprite = document.createElement('img');
         sprite.src = catArt(guest.coat);
         sprite.alt = '';
         const bubble = node('span', 'guest-bubble');
         bubble.append(recipeArt(guest.icon));
         el.append(sprite, bubble);
+        if (guest.tag) el.append(node('b', 'guest-tag', guest.tag));
         guestLayer.append(el);
         entry = {el, bubble};
         guests.set(guest.id, entry);

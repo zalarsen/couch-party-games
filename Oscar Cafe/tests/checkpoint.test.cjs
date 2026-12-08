@@ -20,7 +20,7 @@ function browser() {
     withNoLocalStorage() { blockLocal = true; },
     attributes() { return attrs; },
     corruptCookie() { cookie = key + '=broken'; },
-    async tab() {
+    async tab(slot = 0) {
       const {createCheckpointStore} = await moduleReady;
       return createCheckpointStore({
         document: {
@@ -34,6 +34,7 @@ function browser() {
         },
         normalize: readCheckpoint,
         now: () => ++clock,
+        slot,
       });
     },
   };
@@ -120,4 +121,45 @@ test('a reset clears campaign progress in both storage copies and blocks an olde
     assert.deepEqual(save.history, []);
     assert.equal(save.resume, undefined);
   }
+});
+
+test('three save slots keep separate campaigns, and the old single save opens as slot 1', async () => {
+  const env = browser();
+  env.storage.set(key, JSON.stringify(createCafe({day: 9, cash: 70, adopted: ['Miso'], pace: 'cozy'}).snapshot()));
+  const first = await env.tab(0);
+  const legacy = first.load().save;
+  assert.equal(legacy.day, 9);
+  assert.equal(legacy.pace, 'standard', 'the old cozy default became Standard');
+  const second = await env.tab(1);
+  assert.deepEqual(second.load().save, {});
+  assert.equal(second.peek(), null);
+  const fresh = createCafe({pace: 'relaxed', playSeconds: 1234.5});
+  assert.equal(second.save(fresh.snapshot()), 'saved');
+  assert.equal((await env.tab(1)).peek().save.pace, 'relaxed');
+  assert.equal((await env.tab(1)).peek().save.playSeconds, 1234.5);
+  assert.equal((await env.tab(0)).load().save.day, 9, 'slot 1 is untouched');
+  assert.deepEqual((await env.tab(2)).load().save, {});
+  assert.ok(env.storage.has(key + '-slot2'));
+  // Each slot keeps its own cookie backup too.
+  env.withNoLocalStorage();
+  assert.equal((await env.tab(1)).load().save.pace, 'relaxed');
+});
+
+test('deleting a save leaves a dated marker, so an older tab cannot bring it back', async () => {
+  const env = browser();
+  const stale = await env.tab(2);
+  stale.load();
+  const game = createCafe({day: 14, cash: 300, pace: 'expert'});
+  assert.equal(stale.save(game.snapshot()), 'saved');
+  const other = await env.tab(2);
+  assert.equal(other.load().save.day, 14);
+  assert.equal(other.remove(), 'saved');
+  assert.equal(stale.save(game.snapshot()), 'conflict');
+  assert.deepEqual((await env.tab(2)).load().save, {});
+  assert.equal((await env.tab(2)).peek(), null);
+  env.withNoLocalStorage();
+  assert.deepEqual((await env.tab(2)).load().save, {}, 'the cookie copy is cleared too');
+  const reuse = await env.tab(2);
+  reuse.load();
+  assert.equal(reuse.save(createCafe({pace: 'relaxed'}).snapshot()), 'saved', 'a deleted slot can start over');
 });

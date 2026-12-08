@@ -297,7 +297,7 @@ export function createCafeController(root, send, {haptics = true} = {}) {
 
   function paintShop() {
     if (info.phase !== 'shop') return region('shop', null);
-    const key = JSON.stringify([info.cash, info.shop, info.decor, info.day, info.closingStory, info.shift, shopCategory]);
+    const key = JSON.stringify([info.cash, info.shop, info.decor, info.day, info.closingStory, info.shift, info.unlocks, shopCategory]);
     const r = region('shop', key);
     if (!r) return;
     const {cash, day, shop, closingStory, shift} = info;
@@ -308,7 +308,19 @@ export function createCafeController(root, send, {haptics = true} = {}) {
     const nextShift = button(toolbar, 'Open next shift ▸', 'next', day, undefined, {primary: true});
     nextShift.dataset.gamepadSecondary = '';
     r.el.append(toolbar);
-    showStory(r.el, closingStory, 'After closing');
+    showStory(r.el, closingStory, closingStory?.beat ? 'Between shifts' : 'After closing');
+    if (info.unlocks?.length) {
+      const fresh = make('section', '', 'cafe-unlocks');
+      fresh.append(make('p', 'New for the next shift', 'cafe-brief-kicker'));
+      const list = make('ul');
+      for (const item of info.unlocks) {
+        const row = make('li');
+        row.append(make('b', item.icon), make('strong', item.name), make('small', item.detail));
+        list.append(row);
+      }
+      fresh.append(list);
+      r.el.append(fresh);
+    }
     showShift(r.el, shift);
     const items = shop ?? [];
     const pieces = info.decor ?? [];
@@ -371,7 +383,7 @@ export function createCafeController(root, send, {haptics = true} = {}) {
         const details = make('div', '', 'cafe-upgrade-details');
         const title = make('strong', piece.name);
         title.prepend(make('span', piece.icon + ' ', 'decor-icon'));
-        details.append(title, make('small', piece.owned ? '✓ In the café' : piece.locked ? 'Available after shift ' + (piece.unlock + 1) + '.' : '+1s guest patience'));
+        details.append(title, make('small', piece.owned ? '✓ In the café' : piece.locked ? piece.requirement ?? 'Opens later in the story.' : '+1s guest patience'));
         card.append(details);
         if (piece.owned) card.append(make('span', 'Placed', 'cafe-shop-state'));
         else if (piece.locked) card.append(make('span', '🔒 Locked', 'cafe-shop-state'));
@@ -540,7 +552,8 @@ export function createCafeController(root, send, {haptics = true} = {}) {
         const ticket = button(list, '', 'claim', order.id, undefined, {className: 'ticket-button' + (order.vip ? ' vip' : '')});
         const body = make('span', '', 'ticket-body');
         const name = make('strong', order.name);
-        if (order.vip) name.prepend(make('span', '★ VIP ', 'vip-tag'));
+        if (order.tag) name.prepend(make('span', (order.vip ? '★ ' : '♥ ') + order.tag + ' · ', 'vip-tag'));
+        else if (order.vip) name.prepend(make('span', '★ VIP ', 'vip-tag'));
         body.append(name, make('small', (order.steps > 1 ? order.steps + ' steps · ' : '') + '$' + order.value + (order.vip ? ' + critic tip' : '')));
         ticket.append(recipeArt(order.icon), body, make('i', '', 'ticket-patience'));
         ticket.dataset.order = String(order.id);
