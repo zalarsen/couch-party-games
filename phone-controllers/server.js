@@ -22,11 +22,12 @@ const qrModule = `export const maxPhoneConnections = ${maxPhoneConnections};\n`
 const bedrockPhone=await readFile(new URL('../Bedrock/phone-controller.js', import.meta.url));
 const cafeAssets = new Map(await Promise.all([
   ['controller.js', 'text/javascript'], ['controller.css', 'text/css'],
+  ['menu-icons.svg', 'image/svg+xml'], ['staff.svg', 'image/svg+xml'],
 ].map(async ([file, type]) => ['/Oscar%20Cafe/' + file, {
   type, body: await readFile(new URL('../Oscar%20Cafe/' + file, import.meta.url)),
 }])));
 const server = createServer((request, response) => {
-  const cafeAsset = cafeAssets.get(request.url);
+  const cafeAsset = cafeAssets.get(request.url?.split('?')[0]);
   if (request.method === 'GET' && cafeAsset) {
     response.writeHead(200, {'Content-Type': cafeAsset.type + '; charset=utf-8'}).end(cafeAsset.body);
     return;

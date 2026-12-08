@@ -2,7 +2,7 @@
 // Plays the whole Oscar's Cat Cafe campaign with a scripted two-player crew and prints
 // stars, earnings and missed orders per shift, to check difficulty after a balance change.
 // Usage: node "Oscar Cafe/tools/balance-bot.cjs" "Oscar Cafe/simulation.js" <newcomer|casual|average|skilled> [seeds]
-// Set AH=1 to also play the six After Hours shifts. The bot knows every answer; profiles add
+// Set AH=1 to also play the six After Hours shifts. Set PACE=cozy to play the default cozy pace (classic otherwise). The bot knows every answer; profiles add
 // slower actions and mistakes, so treat results as a relative guide, not real player data.
 const {readFileSync} = require('node:fs');
 const {runInThisContext} = require('node:vm');
@@ -156,12 +156,12 @@ const totalDays = globalThis.oscarCafe.shifts.length + (process.env.AH ? 6 : 0);
 const perDay = Array.from({length: totalDays}, () => ({stars: 0, earned: 0, target: 0, served: 0, orders: 0, missed: 0, arrivals: 0, third: 0, revStar: 0, ordStar: 0}));
 for (let seed = 1; seed <= seeds; seed++) {
   const random = rng(seed * 7919);
-  const cafe = createCafe({}, random);
+  const cafe = createCafe({pace: process.env.PACE ?? 'classic'}, random);
   cafe.start();
   for (let day = 0; day < totalDays; day++) {
     playShift(cafe, random);
     const stats = cafe.state.stats;
-    const m = medals(day, stats);
+    const m = medals(day, stats, cafe.state.pace);
     const row = perDay[day];
     row.stars += m.filter(x => x.done).length / seeds;
     row.revStar += m[0].done / seeds; row.ordStar += m[1].done / seeds; row.third += m[2].done / seeds;

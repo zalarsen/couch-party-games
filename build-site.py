@@ -69,6 +69,7 @@ def build(output, relay):
                 js = js.replace("./checkpoint.js", f"./checkpoint.js?v={revision}")
                 js = js.replace("./story.js", f"./story.js?v={revision}")
                 js = js.replace("./audio.js", f"./audio.js?v={revision}")
+                js = js.replace("./fx.js", f"./fx.js?v={revision}")
                 js = js.replace("staff.svg#staff", f"staff.svg?v={revision}#staff")
                 (destination / asset).write_text(js)
             elif folder == "Oscar Cafe" and asset == "style.css":

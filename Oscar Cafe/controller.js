@@ -30,6 +30,8 @@ export function recipeArt(icon) {
 }
 
 const defaultCoats = {pink: ['Pink', '#e88fad'], orange: ['Orange', '#e7a15f']};
+const stationIcons = {tickets: '🧾', espresso: '☕', kitchen: '🥐', service: '🍽', fosters: '♥', dining: '🍽'};
+const tap = (pattern = 8) => { try { navigator.vibrate?.(pattern); } catch {} };
 
 function showShift(root, shift, showStory) {
   if (!shift) return;
@@ -71,7 +73,11 @@ export function createCafeController(root, send) {
     details.append(title, quote);
     root.append(details);
   };
-  const update = info => {
+  const update = full => {
+    // The live HUD (clock, earnings) changes every second; it is painted elsewhere so the
+    // minigames below are not rebuilt mid-gesture.
+    const {hud, ...rest} = full ?? {};
+    const info = full ? rest : full;
     const next = JSON.stringify(info);
     if (next === signature) return;
     signature = next;
@@ -92,15 +98,26 @@ export function createCafeController(root, send) {
     const heading = make('h2', name || 'Oscar’s Cat Cafe');
     heading.tabIndex = -1;
     root.append(heading);
-    if (color && ['lobby', 'active', 'shop'].includes(phase)) {
+    if (color && phase === 'lobby') {
       const colors = window.couchProfiles?.colors ?? defaultCoats;
-      const row = make('label', 'Cat coat', 'cafe-coat');
-      const select = make('select');
-      select.append(new Option('Automatic · ' + (colors[color.automatic]?.[0] ?? 'Default'), ''));
-      for (const [id, [label]] of Object.entries(colors)) select.append(new Option(label, id));
-      select.value = color.choice;
-      select.onchange = () => send({action: 'coat', value: select.value});
-      row.append(select);
+      const row = make('div', '', 'cafe-coat');
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-label', 'Cat coat');
+      row.append(make('small', 'Your cat’s coat'));
+      const current = color.choice || color.automatic;
+      for (const [id, [label, hex]] of Object.entries(colors)) {
+        const swatch = make('button', '', 'coat-swatch');
+        swatch.type = 'button';
+        swatch.style.setProperty('--swatch', hex);
+        swatch.setAttribute('aria-label', label);
+        swatch.setAttribute('aria-pressed', String(id === current));
+        swatch.dataset.choice = 'coat/' + id;
+        swatch.onclick = () => {
+          tap();
+          send({action: 'coat', value: id === color.automatic ? '' : id});
+        };
+        row.append(swatch);
+      }
       root.append(row);
     }
     if (gamepad) root.append(make('p', 'Left stick to move · A to act · bumpers to select', 'gamepad-hint'));
@@ -111,6 +128,7 @@ export function createCafeController(root, send) {
       if (action !== 'travel') el.dataset.gamepad = '';
       el.dataset.choice = [action, target, value?.choice ?? value?.id ?? value ?? ''].join('/');
       el.onclick = () => {
+        tap();
         if (action === 'ingredient' || action === 'pack') {
           pendingChoice = el.dataset.choice;
           group.querySelectorAll('button').forEach(option => { option.disabled = true; });
@@ -126,8 +144,29 @@ export function createCafeController(root, send) {
       root.append(row);
       return row;
     };
-    if (phase === 'lobby' || phase === 'spectator' || phase === 'paused' || phase === 'final' || phase === 'trained') {
-      root.append(make('p', info.note));
+    if (info.menu?.length) {
+      const menu = make('div', '', 'cafe-menu');
+      menu.setAttribute('role', 'group');
+      menu.setAttribute('aria-label', 'Café menu');
+      for (const option of info.menu) {
+        const choice = make('button', '', 'cafe-menu-option' + (option.primary ? ' primary' : ''));
+        choice.type = 'button';
+        choice.disabled = Boolean(option.disabled);
+        choice.dataset.gamepad = '';
+        choice.dataset.choice = 'menu/' + option.id;
+        choice.append(make('strong', option.label), make('small', option.detail));
+        choice.onclick = () => {
+          tap(12);
+          send({action: 'menu', value: option.id});
+        };
+        menu.append(choice);
+      }
+      root.append(menu);
+    } else if (phase === 'lobby' || phase === 'spectator' || phase === 'paused' || phase === 'final' || phase === 'trained') {
+      root.append(make('p', info.note, 'cafe-note'));
+    }
+    if (phase === 'paused' && info.paused) {
+      button(root, 'Resume shift', 'pause').classList.add('primary', 'cafe-resume');
     }
     if (!training && phase === 'lobby') showShift(root, shift, showStory);
     if (phase === 'final' && info.endless !== false) {
@@ -206,6 +245,7 @@ export function createCafeController(root, send) {
       locations.classList.add('cafe-locations');
       for (const [id, title] of Object.entries(stationNames)) {
         const move = button(locations, title, 'travel', id, undefined, id === destination);
+        move.prepend(recipeArt(stationIcons[id] ?? '•'));
         move.classList.toggle('next-stop', id === workStation && id !== destination);
         move.classList.toggle('help-stop', id === assist?.station && id !== destination);
       }
@@ -692,6 +732,73 @@ export function createCafeController(root, send) {
   }};
 }
 
+function createHud(send) {
+  const hud = make('section', '', 'cafe-hud');
+  hud.setAttribute('aria-label', 'Your barista');
+  const ns = 'http://www.w3.org/2000/svg';
+  const badge = make('div', '', 'hud-badge');
+  const art = document.createElementNS(ns, 'svg');
+  art.setAttribute('viewBox', '0 0 80 104');
+  art.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS(ns, 'use');
+  const staff = new URL('./staff.svg', import.meta.url);
+  staff.search = new URL(import.meta.url).search;
+  use.setAttribute('href', staff.href + '#staff');
+  art.append(use);
+  const seat = make('b', '', 'hud-seat');
+  badge.append(art, seat);
+  const who = make('div', '', 'hud-who');
+  const name = make('strong');
+  const role = make('small');
+  who.append(name, role);
+  const clock = make('div', '', 'hud-clock');
+  const money = make('div', '', 'hud-money');
+  const stars = make('div', '', 'hud-stars');
+  const pause = make('button', 'Ⅱ', 'hud-pause');
+  pause.setAttribute('aria-label', 'Pause the shift');
+  pause.type = 'button';
+  pause.onclick = () => {
+    tap(12);
+    send({action: 'pause'});
+  };
+  hud.append(badge, who, clock, money, stars, pause);
+  let lastStars = 0;
+  let lastClock;
+  return {element: hud, paint(info) {
+    const data = info?.hud;
+    hud.hidden = !data;
+    if (!data) return;
+    hud.style.setProperty('--cat-fur', data.fur ?? '#ffd79d');
+    seat.textContent = String(data.seat);
+    name.textContent = data.name ?? 'Barista ' + data.seat;
+    role.textContent = info.phase === 'active' ? info.station ? 'At ' + (info.stationNames?.[info.station] ?? '')
+      : info.destination ? 'Walking…' : 'On the floor' : info.phase === 'shop' ? 'Between shifts' : 'Barista ' + data.seat;
+    const timed = Number.isFinite(data.clock);
+    clock.hidden = !timed;
+    if (timed) {
+      clock.textContent = Math.floor(data.clock / 60) + ':' + String(data.clock % 60).padStart(2, '0');
+      clock.classList.toggle('urgent', data.clock <= 15);
+      if (data.clock <= 5 && data.clock !== lastClock && data.clock > 0) tap(15);
+      lastClock = data.clock;
+    }
+    const cash = data.earned ?? data.cash;
+    money.hidden = cash === undefined;
+    money.textContent = '$' + (cash ?? 0);
+    stars.hidden = !data.goals?.length;
+    if (data.goals?.length) {
+      stars.textContent = '★'.repeat(data.stars) + '☆'.repeat(Math.max(0, data.goals.length - data.stars));
+      stars.title = data.goals.map(([label, done]) => (done ? '★ ' : '☆ ') + label).join('\n');
+      if (data.stars > lastStars) {
+        stars.classList.remove('pop');
+        void stars.offsetWidth;
+        stars.classList.add('pop');
+      }
+    }
+    lastStars = data.stars ?? 0;
+    pause.hidden = !info.canPause;
+  }};
+}
+
 export function installCafePhone({send, neutral}) {
   const root = make('section', '', 'cafe-pad');
   const css = document.createElement('link');
@@ -700,7 +807,9 @@ export function installCafePhone({send, neutral}) {
   stylesheet.search = new URL(import.meta.url).search;
   css.href = stylesheet;
   document.head.append(css);
-  document.getElementById('controls').append(root);
+  const hud = createHud(command => send({cafe: command}));
+  hud.paint(null);
+  document.getElementById('controls').append(hud.element, root);
   const ui = createCafeController(root, command => send({cafe: command}));
   ui.update(null);
   const movement = document.getElementById('movement');
@@ -712,15 +821,26 @@ export function installCafePhone({send, neutral}) {
   stick.setAttribute('aria-disabled', 'true');
   label.textContent = 'Walk · waiting for play';
   let active = false;
+  let lastPhase;
   return {update(info) {
     const next = info?.phase === 'active';
     if (active && !next) neutral();
     active = next;
+    // At a station with work to do, the minigame gets the whole screen; the stick comes back when you walk on.
+    const held = info?.held;
+    const workStation = held && (held.status === 'ready' ? 'service' : held.prep);
+    const busy = Boolean(held && info.station === workStation);
+    document.body.classList.toggle('cafe-busy', active && busy);
+    document.body.classList.toggle('cafe-offshift', !active);
+    movement.hidden = !active || busy;
     stick.inert = !active;
     stick.setAttribute('aria-disabled', String(!active));
-    label.textContent = active ? 'Walk' : 'Walk · waiting for play';
-    hint.textContent = active ? 'Move with the joystick or choose a station. Watch your cat on the shared screen.'
-      : 'Keep this phone connected. The shared screen opens the shift.';
+    label.textContent = 'Walk';
+    hint.textContent = active ? 'Drag to walk, or tap a station and your cat walks there.'
+      : 'Watch the big screen. Your phone shows your part.';
+    if (info?.phase !== lastPhase && info?.phase === 'active' && lastPhase && lastPhase !== 'paused') tap([30, 50, 30]);
+    lastPhase = info?.phase;
+    hud.paint(info);
     ui.update(info);
   }};
 }

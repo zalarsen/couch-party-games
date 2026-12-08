@@ -4,10 +4,17 @@ const recordings = {
   pour: ['coffee-pour.m4a', .14, .80],
   purr: ['cat-purr.m4a', .22, 1.7],
 };
-const notes = {
-  oven: [392, 523.25],
-  home: [349.23, 440, 523.25],
+// One sprite of Kenney CC0 effects (see CREDITS.md): [start, length, level, minimum gap between plays].
+const spriteFile = 'cafe-sfx.m4a';
+const sprite = {
+  tap: [.35, .062, .32, .05], ticket: [.762, .769, .42, .2], step: [1.881, .129, .34, .05],
+  miss: [2.36, .205, .32, .25], coins: [2.915, .846, .5, .25], leave: [4.11, .222, .4, .6],
+  bell: [4.682, 1.741, .38, 1], count: [6.773, .132, .45, .3], star: [7.255, .462, .5, .3],
+  open: [8.067, .797, .55, 1], win3: [9.214, .956, .6, 1], win2: [10.52, .811, .6, 1],
+  win1: [11.681, .793, .55, 1], adopt: [12.824, .562, .5, .5], buy: [13.735, .338, .5, .2],
+  oven: [14.423, .713, .45, 1], door: [15.486, .919, .16, 1.2], page: [16.755, .151, .4, .1],
 };
+const aliases = {home: 'adopt'};
 const setting = 'oscar-cafe-sound';
 const musicLevel = .096;
 const quietLevel = .047;
@@ -34,6 +41,10 @@ export function createCafeAudio(button) {
   }
 
   function loadEffects() {
+    fetch(audioUrl(spriteFile)).then(response => {
+      if (!response.ok) throw new Error('Audio unavailable');
+      return response.arrayBuffer();
+    }).then(data => context.decodeAudioData(data)).then(buffer => buffers.set('sprite', buffer)).catch(() => {});
     for (const [type, [file]] of Object.entries(recordings)) {
       fetch(audioUrl(file)).then(response => {
         if (!response.ok) throw new Error('Audio unavailable');
@@ -78,36 +89,23 @@ export function createCafeAudio(button) {
     mix();
   }
 
-  function play(type, strength = 1) {
+  function play(type, strength = 1, delay = 0) {
     if (!enabled || document.hidden || context?.state !== 'running') return;
+    type = aliases[type] ?? type;
     const now = context.currentTime;
     const recording = recordings[type];
-    if (now - (last.get(type) ?? -Infinity) < (recording?.[2] ?? .8)) return;
-    last.set(type, now);
-    if (recording) {
-      const buffer = buffers.get(type);
-      if (!buffer) return;
-      const source = context.createBufferSource();
-      const gain = context.createGain();
-      source.buffer = buffer;
-      gain.gain.value = recording[1] * strength;
-      source.connect(gain).connect(effectsGain);
-      source.start();
-    } else {
-      notes[type].forEach((note, position) => {
-        const tone = context.createOscillator();
-        const envelope = context.createGain();
-        const start = now + position * .11;
-        tone.frequency.value = note;
-        envelope.gain.value = 0;
-        envelope.gain.setValueAtTime(0, start);
-        envelope.gain.linearRampToValueAtTime(.039, start + .024);
-        envelope.gain.exponentialRampToValueAtTime(.0004, start + .48);
-        tone.connect(envelope).connect(effectsGain);
-        tone.start(start);
-        tone.stop(start + .49);
-      });
-    }
+    const cue = sprite[type];
+    if (now + delay - (last.get(type) ?? -Infinity) < (recording?.[2] ?? cue?.[3] ?? .8)) return;
+    last.set(type, now + delay);
+    const buffer = buffers.get(recording ? type : 'sprite');
+    if (!buffer || (!recording && !cue)) return;
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    source.buffer = buffer;
+    gain.gain.value = (recording ? recording[1] : cue[2]) * strength;
+    source.connect(gain).connect(effectsGain);
+    if (recording) source.start(now + delay);
+    else source.start(now + delay, Math.max(0, cue[0] - .02), cue[1] + .06);
   }
 
   button.addEventListener('click', () => {

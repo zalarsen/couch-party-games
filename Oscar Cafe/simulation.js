@@ -266,8 +266,14 @@
     x: stations.tickets.x, y: stations.tickets.y, station: 'tickets', destination: 'tickets',
   }));
 
-  function medals(day, stats) {
-    const [, , , revenue, {orders, third}] = shiftFor(day);
+  // Cozy pace (the default for new campaigns) trims the revenue and order goals and gives guests more patience.
+  const paces = {cozy: {revenue: .8, orders: .85, patience: 8}, classic: {revenue: 1, orders: 1, patience: 0}};
+  const paceOf = pace => paces[pace] ?? paces.classic;
+  function medals(day, stats, pace = 'classic') {
+    const [, , , fullRevenue, {orders: fullOrders, third}] = shiftFor(day);
+    const tuning = paceOf(pace);
+    const revenue = tuning.revenue === 1 ? fullRevenue : Math.round(fullRevenue * tuning.revenue / 5) * 5;
+    const orders = tuning.orders === 1 ? fullOrders : Math.max(1, Math.round(fullOrders * tuning.orders));
     const [type, count] = Object.entries(third)[0];
     const [verb, item, stat] = {
       homes: ['Find', 'forever home', 'adoptions'], flawless: ['Make', 'perfect order', 'flawless'],
@@ -319,7 +325,8 @@
       ['arrivals','served','adoptions','earned','missed','flawless','cleaned'].every(
         key => Number.isFinite(resume.stats?.[key]) && resume.stats[key] >= 0) &&
       Number.isInteger(resume.dishes) && resume.dishes >= 0 && resume.dishes <= tableLimit(day, owned);
-    if (!validShift) return {day, cash, adopted, served, catIndex, cats, upgrades: owned, history, completed, endlessRecords};
+    const pace = raw.pace === 'cozy' ? 'cozy' : 'classic';
+    if (!validShift) return {day, cash, adopted, served, catIndex, cats, upgrades: owned, history, completed, endlessRecords, pace};
     const validStation = station => typeof station === 'string' && Object.hasOwn(stations, station);
     const crew = Array.isArray(resume.crew) && resume.crew.length === 2 && resume.crew.every(worker =>
       worker && [worker.x, worker.y].every(v => Number.isFinite(v) && v >= 0 && v <= 100) &&
@@ -368,7 +375,7 @@
     const orderSerial = Math.max(0, ...orders.map(order => order.id),
       Number.isInteger(resume.orderSerial) ? resume.orderSerial : 0);
     const nextArrival = Number.isFinite(resume.nextArrival) ? Math.max(resume.time, resume.nextArrival) : resume.time + 6;
-    return {day, cash, adopted, served, catIndex, cats, upgrades: owned, history, completed, endlessRecords,
+    return {day, cash, adopted, served, catIndex, cats, upgrades: owned, history, completed, endlessRecords, pace,
       resume: {phase: resume.phase, time: resume.time, stats: {...emptyStats(), ...resume.stats}, dishes: resume.dishes,
         orders, crew, orderSerial, nextArrival}};
   }
@@ -389,7 +396,7 @@
 
   function createCafe(saved = {}, random = Math.random, training = false, {crewSize = 2, party = false} = {}) {
     const state = {
-      day: 0, cash: 0, adopted: [], served: 0, catIndex: 0, cats: [], upgrades: [], history: [], endlessRecords: {}, ...saved,
+      day: 0, cash: 0, adopted: [], served: 0, catIndex: 0, cats: [], upgrades: [], history: [], endlessRecords: {}, pace: 'classic', ...saved,
       ...(party ? {day: partyDay} : {}),
       training, dishes: 0, party, crewSize,
       phase: 'lobby', time: 0, orders: [], hands: Array(crewSize).fill(null), stats: null,
@@ -435,7 +442,7 @@
         if (openings === 1 && [3, 5, 6, 7, 8, 9].includes(available.at(-1))) recipe = available.at(-1);
         if (openings >= 2 && event.third.specials && features.length && openings % 2 === 0) recipe = featured;
       }
-      const patience = (training ? Infinity : Math.max(24, 32 - state.day) + event.patience) +
+      const patience = (training ? Infinity : Math.max(24, 32 - state.day) + event.patience + (party ? 0 : paceOf(state.pace).patience)) +
         [0, 8, 13, 18][rank(state.upgrades, 0)] + (menu[recipe].extraTime ?? (menu[recipe].stages ? 13 : 0)) +
         (recipe >= 10 ? [0, 10, 18][rank(state.upgrades, 11)] : 0);
       state.orders.push({id: ++id, recipe, patience, expires: state.time + patience, status: 'new', stage: 0});
@@ -477,7 +484,7 @@
         state.note = 'Party shift complete.';
         return;
       }
-      const stars = medals(state.day, state.stats).filter(item => item.done).length;
+      const stars = medals(state.day, state.stats, state.pace).filter(item => item.done).length;
       state.history = [...state.history.filter(item => item.day !== state.day &&
         (item.day < totalShifts || item.day > state.day - 12)), {day: state.day, stars}];
       const [title, , , target] = shiftFor(state.day);
@@ -876,13 +883,13 @@
     }
 
     function snapshot() {
-      const {day, cash, adopted, served, catIndex, cats, upgrades, history, phase, time, stats, dishes, endlessRecords} = state;
+      const {day, cash, adopted, served, catIndex, cats, upgrades, history, phase, time, stats, dishes, endlessRecords, pace} = state;
       const resume = phase === 'active' || phase === 'shop' ? {phase, time, stats: {...stats}, dishes,
         crew: state.crew.map(worker => ({...worker})), orders: state.orders.map(order => ({...order})),
         orderSerial: id, nextArrival} : state.resume;
       return {version: 3, day, cash, adopted: [...adopted], served, catIndex,
         cats: cats.map(cat => ({...cat, careAt: {...cat.careAt}})), upgrades: [...upgrades], history: [...history],
-        completed: phase === 'final' || (state.completed && phase === 'lobby'), resume, endlessRecords: {...endlessRecords}};
+        completed: phase === 'final' || (state.completed && phase === 'lobby'), resume, endlessRecords: {...endlessRecords}, pace};
     }
 
     return {state, start, tick, task, canAdopt, canCare, chargeRemaining, snapshot};

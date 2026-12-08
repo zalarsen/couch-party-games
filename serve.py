@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent
 GAMES = {game["key"]: registry.route(game) for game in registry.load()}
 COVER_PATHS = {"/" + quote(game["cover"]) for game in registry.load()}
 LAUNCHER_FILES = ("/", "/index.html", "/grid-navigation.js", "/game-runtime.js", "/lobby-world.js", "/games.js", "/launcher.js")
-ASSET_TYPES = {".html", ".css", ".js", ".svg", ".png", ".jpg", ".webp", ".ico"}
+ASSET_TYPES = {".html", ".css", ".js", ".svg", ".png", ".jpg", ".webp", ".ico", ".m4a"}
 
 
 class GameFiles(QRResponse, SimpleHTTPRequestHandler):

@@ -2,6 +2,7 @@ import {createCafeController, recipeArt} from './controller.js';
 import {createCheckpointStore} from './checkpoint.js';
 import {storyChapters, epilogue} from './story.js';
 import {createCafeAudio} from './audio.js';
+import {floatText, burst, banner, countdown} from './fx.js';
 
 const {createCafe, readCheckpoint, menu, shifts, shiftFor, chapterFor, shopItems, recipeIds, goal, stations, workFor, medals, partyGoals, tableLimit, adoptionReward, coatFor, baseCampaignSeconds, orbitPeriod, balanceWeights, signalNames, trailMaps} = globalThis.oscarCafe;
 const $ = id => document.getElementById(id);
@@ -24,7 +25,8 @@ const checkpoints = createCheckpointStore({
 });
 const {save: saved, limited: recoveredFromCookie} = checkpoints.load();
 if (recoveredFromCookie) setText($('save-status'), 'Recovered a compact cookie backup. Some in-shift details may restart.');
-let cafe = createCafe(saved);
+// New campaigns start at the cozy pace; older saves keep the pace they were made with.
+let cafe = createCafe(Number.isInteger(saved?.day) ? saved : {pace: 'cozy'});
 if (saved?.completed) cafe.state.phase = 'final';
 let mode = null;
 let connected = new Set();
@@ -40,10 +42,22 @@ let manualPause = false;
 let campaign;
 let lastSave = 0;
 let receiptTimer;
-const isPaused = () => waiting || manualPause || resetDialog.open;
+let countdownEnd = 0;
+let stopCountdown = () => {};
+const countingDown = () => performance.now() < countdownEnd;
+const isPaused = () => waiting || manualPause || resetDialog.open || countingDown();
 const shell = document.querySelector('.cafe');
 const stage = shell.querySelector('.stage');
 const screenButton = $('fullscreen');
+const floor = shell.querySelector('.floor');
+function buzz(player, pattern) {
+  if (mode !== 'phones' || !relay?.haptic) return;
+  const id = seats[player];
+  if (id !== null && id !== undefined) relay.haptic(id, pattern);
+}
+function buzzAll(pattern) {
+  activeSeats().forEach((_, player) => buzz(player, pattern));
+}
 let fitOnly = false;
 
 function paintFullscreen() {
@@ -141,13 +155,42 @@ function handle(player, command) {
     render();
     return;
   }
-  if (isPaused() || !command || !cafe.task(player, command)) return;
+  if (isPaused() || !command) return;
+  const held = cafe.state.hands[player];
+  const before = held && {id: held.id, step: held.step, stage: held.stage, status: held.status, errors: held.errors};
+  if (!cafe.task(player, command)) return;
   if (['buy', 'next', 'adopt', 'serve', 'endless', 'sync', 'signal'].includes(command.action)) save();
-  if (command.action === 'serve') audio.play('cup');
+  const after = cafe.state.hands[player];
+  if (before && after?.id === before.id && command.action !== 'travel') {
+    if (after.errors > before.errors || (after.lastMiss && ['orbit', 'signal', 'brew', 'fizz', 'measure', 'balance', 'trail', 'decorate', 'ingredient', 'pack', 'pour'].includes(command.action))) {
+      audio.play('miss');
+      buzz(player, [55, 45, 55]);
+      const worker = cafe.state.crew[player];
+      floatText(floor, '✗ Try again', worker.x, worker.y - 9, 'miss');
+    } else if (after.step !== before.step || after.stage !== before.stage || after.status !== before.status) {
+      audio.play(after.status === 'ready' ? 'star' : 'step', after.status === 'ready' ? .7 : 1);
+      buzz(player, after.status === 'ready' ? [25, 40, 25] : 18);
+    }
+  }
+  if (command.action === 'claim') {
+    audio.play('ticket');
+    buzz(player, 14);
+  }
+  if (command.action === 'buy') audio.play('buy');
+  if (command.action === 'next') audio.play('page');
+  if (command.action === 'feed') audio.play('tap');
+  if (command.action === 'serve') {
+    audio.play('cup');
+    buzz(player, [20, 40, 70]);
+  }
   if (command.action === 'clear') audio.play('cup', .65);
   if (command.action === 'play') audio.play('purr');
   if (['pour', 'measure', 'brew'].includes(command.action) && !cafe.state.hands[player]?.lastMiss) audio.play('pour');
-  if (command.action === 'adopt') audio.play('home');
+  if (command.action === 'adopt') {
+    audio.play('home');
+    buzz(player, [30, 30, 30, 30, 120]);
+    burst(floor, stations.fosters.x, 70, '♥', 8);
+  }
   if (command.action === 'adopt' || command.action === 'serve') {
     const flash = $('floor-flash');
     flash.textContent = command.action === 'adopt' ? '♥  Forever home!' : '✓  Order served';
@@ -187,7 +230,7 @@ function openResetDialog() {
 
 $('reset-open').onclick = openResetDialog;
 $('reset-confirm').onclick = () => {
-  const fresh = createCafe();
+  const fresh = createCafe({pace: (campaign ?? cafe).state.pace});
   // Write a newer checkpoint so another open tab cannot restore the old campaign.
   const result = checkpoints.save(fresh.snapshot());
   if (result === 'conflict' || result === 'unavailable') {
@@ -235,6 +278,17 @@ function teamRequest(player) {
 
 const sharedReferences = new Set(['recipe', 'decorate']);
 
+function hud(player) {
+  const {phase, day, time, stats, training, party, crewSize, cash} = cafe.state;
+  const fur = colors[coat(player).choice || coat(player).automatic]?.[1];
+  const base = {seat: player + 1, fur, name: label(player)};
+  if (phase !== 'active' || !stats) return {...base, cash: ['lobby', 'shop'].includes(phase) ? cash : undefined};
+  const goals = training ? [] : party ? partyGoals(crewSize, stats) : medals(day, stats, cafe.state.pace);
+  const remaining = Math.max(0, Math.ceil(shiftFor(day)[1] - time));
+  return {...base, clock: training ? null : remaining, earned: stats.earned,
+    stars: goals.filter(item => item.done).length, goals: goals.map(item => [item.label, item.done])};
+}
+
 function describe(ids = activeSeats()) {
   const {phase, hands, orders, cats, crew, day, upgrades: owned, cash, training, dishes} = cafe.state;
   const oven = orders.find(order => order.status === 'oven');
@@ -260,7 +314,8 @@ function describe(ids = activeSeats()) {
       phase: isPaused() ? 'paused' : phase === 'results' ? 'trained' : phase,
       name: label(player),
       color: coat(player),
-      note: waiting ? 'Waiting for the other controller. Your shift is paused.'
+      note: countingDown() ? 'Get ready… the café opens in a moment.'
+        : waiting ? 'Waiting for the other controller. Your shift is paused.'
         : manualPause ? 'The shared screen paused the shift.' : phase === 'final' || phase === 'trained' || phase === 'results'
           ? 'See the shared screen for your results.' : 'Wait for the host to open the café.',
       station: crew[player].station,
@@ -312,6 +367,10 @@ function describe(ids = activeSeats()) {
         overdone: cafe.state.time > oven.bakeAt + 8,
       } : undefined,
       shop: phase === 'shop' ? shopItems(day, owned) : undefined,
+      menu: menuOptions(true).map(({id, label, detail, primary, disabled}) => ({id, label, detail, primary, disabled})),
+      canPause: mode === 'phones' && phase === 'active' && !training && !waiting && !countingDown(),
+      paused: manualPause,
+      hud: hud(player),
     }]];
   })]);
 }
@@ -321,6 +380,17 @@ relay?.describe(() => mode === 'practice'
 relay?.onCafeMessage?.((id, command) => {
   const player = seats.indexOf(id);
   if (player < 0 || !connected.has(id)) return;
+  if (command?.action === 'menu' && typeof command.value === 'string') {
+    if (menuOptions(true).some(option => option.id === command.value && !option.disabled)) {
+      audio.unlock();
+      chooseMenu(command.value);
+    }
+    return;
+  }
+  if (command?.action === 'pause') {
+    if (mode === 'phones' && cafe.state.phase === 'active' && !waiting && !countingDown()) setPause(!manualPause);
+    return;
+  }
   if (!mode && command?.action === 'endless' && cafe.state.phase === 'final' && localMode() === 'phones') {
     openEndless('phones');
   } else if (mode === 'phones' || (!mode && command?.action === 'coat')) handle(player, command);
@@ -352,7 +422,7 @@ function startParty() {
 }
 
 function leaveParty() {
-  cafe = campaign ?? createCafe();
+  cafe = campaign ?? createCafe({pace: 'cozy'});
   campaign = undefined;
   mode = null;
   waiting = manualPause = false;
@@ -380,7 +450,7 @@ function paintNotice() {
   const {phase, day, stats, note, training, resume} = cafe.state;
   const paired = seats.slice(0, 2).filter(id => connected.has(id)).length;
   const phones = pairedPhones();
-  const key = JSON.stringify([phase, day, note, paired, phones, waiting, manualPause, training, gamepads.length]);
+  const key = JSON.stringify([phase, day, note, paired, phones, waiting, manualPause, training, gamepads.length, countingDown()]);
   if (noticeKey === key) return;
   noticeKey = key;
   const text = element('div');
@@ -407,7 +477,7 @@ function paintNotice() {
     party.disabled = phones < 2;
     party.title = 'One 3-minute rush for 2 to 4 phones. It does not touch your campaign save.';
     row.append(party, actionButton(relay && !ready ? 'Learn on this screen' : 'Learn the café', () => start(localMode(), true)));
-  } else if (isPaused()) {
+  } else if (isPaused() && !countingDown()) {
     text.append(element('strong', waiting ? 'Waiting for a player' : 'Shift paused'),
       element('p', waiting ? 'Reconnect a phone to continue, or switch both controls to this screen.'
         : 'The clock and orders are on hold.'));
@@ -430,6 +500,8 @@ function paintNotice() {
     text.append(element('strong', 'Training · ' + Number(Boolean(stats.served)) + ' drink · ' +
       Number(Boolean(stats.adoptions)) + ' adoption'), element('p', cue));
     row.append(actionButton('End training', returnFromTraining));
+  } else if (phase === 'active' && countingDown()) {
+    text.append(element('p', 'Get ready…'));
   } else if (phase === 'active') {
     text.append(element('p', note));
   } else {
@@ -440,8 +512,182 @@ function paintNotice() {
   $('notice').replaceChildren(text, row);
 }
 
+// The title screen: the menu, the crew joining on their phones, and the next shift.
+function storyTitle() {
+  const {day, resume} = cafe.state;
+  return day >= shifts.length ? 'Open café' : resume ? 'Resume story' : day ? 'Continue story' : 'Start story';
+}
+
+function menuOptions(forPhone = false) {
+  const {phase, training, day, resume} = cafe.state;
+  const phones = pairedPhones();
+  const previewDay = day + Number(resume?.phase === 'shop');
+  if (phase === 'results') {
+    return [
+      {id: 'again', label: 'Play again', detail: 'Another 3-minute rush', primary: true, disabled: phones < 2},
+      {id: 'campaign', label: 'Back to the café', detail: 'Story and menu'},
+      ...(relay?.backToLobby ? [{id: 'lobby', label: 'Pick another game', detail: 'Back to the plaza'}] : []),
+    ];
+  }
+  if (phase === 'trained') return [{id: 'trained', label: 'Back to the café', detail: 'Ready for your first shift', primary: true}];
+  if (phase !== 'lobby' || training) return [];
+  const ready = localMode() === 'phones';
+  const where = previewDay >= shifts.length ? 'Rotating events' : 'Shift ' + (previewDay + 1) + ' · ' + shiftFor(previewDay)[0];
+  const options = [];
+  if (relay) {
+    options.push({id: 'story', label: storyTitle(), detail: ready ? where : 'Connect two phones to play the story',
+      primary: ready, disabled: !ready});
+  }
+  options.push({id: 'party', label: 'Party shift', detail: phones >= 2 ? '3-minute rush · ' + Math.min(4, phones) + ' players'
+    : 'A 3-minute rush for 2 to 4 phones', primary: !ready && phones >= 2, disabled: phones < 2});
+  options.push({id: 'learn', label: 'Learn the café', detail: 'A short, untimed tutorial'});
+  if (!forPhone) {
+    options.push({id: 'screen', label: relay ? 'Play on this screen' : storyTitle(),
+      detail: relay ? 'Gamepads or on-screen controls' : where, primary: !relay});
+    options.push({id: 'journal', label: 'Café journal', detail: 'Story, recipes and forever homes'});
+  }
+  const cozy = cafe.state.pace === 'cozy';
+  options.push({id: 'pace', label: 'Pace · ' + (cozy ? 'Cozy' : 'Classic'),
+    detail: cozy ? 'Patient guests and gentler goals. Tap for Classic.' : 'The full challenge. Tap for Cozy.'});
+  return options;
+}
+
+function chooseMenu(id) {
+  const {phase} = cafe.state;
+  if (phase === 'results') {
+    if (id === 'again') startParty();
+    if (id === 'campaign') leaveParty();
+    if (id === 'lobby') relay?.backToLobby?.();
+    return;
+  }
+  if (phase === 'trained' && id === 'trained') return returnFromTraining();
+  if (phase !== 'lobby' || cafe.state.training) return;
+  if (id === 'story' && localMode() === 'phones') start('phones');
+  if (id === 'screen') start('practice');
+  if (id === 'party') startParty();
+  if (id === 'learn') start(localMode(), true);
+  if (id === 'journal') $('journal-open').click();
+  if (id === 'pace') {
+    cafe.state.pace = cafe.state.pace === 'cozy' ? 'classic' : 'cozy';
+    save(true);
+    render();
+  }
+}
+
+let titleKey;
+function paintTitle() {
+  const screen = $('title-screen');
+  const {phase, training, day, resume, history} = cafe.state;
+  screen.hidden = phase !== 'lobby' || training;
+  shell.classList.toggle('title-up', !screen.hidden);
+  if (screen.hidden) {
+    titleKey = undefined;
+    return;
+  }
+  const invite = relay?.invite?.() ?? null;
+  const crew = seats.map((id, player) => id !== null && connected.has(id)
+    ? {name: label(player), fur: colors[coat(player).choice || coat(player).automatic]?.[1]} : null);
+  const options = menuOptions();
+  const key = JSON.stringify([day, resume?.phase, crew, options, invite?.code, history.length, gamepads.length]);
+  if (key === titleKey) return;
+  const focused = screen.contains(document.activeElement) ? document.activeElement.dataset.menu : undefined;
+  titleKey = key;
+  const previewDay = day + Number(resume?.phase === 'shop');
+  const chapter = chapterFor(previewDay);
+  const [headline, , , , meta] = shiftFor(previewDay);
+
+  const main = element('div', '', 'title-main');
+  const logo = element('h2', 'Oscar’s ', 'title-logo');
+  logo.id = 'title-logo';
+  logo.append(element('em', 'Cat Cafe'));
+  const menuList = element('div', '', 'title-menu');
+  for (const option of options) {
+    const button = element('button', '', 'title-option' + (option.primary ? ' primary' : ''));
+    button.type = 'button';
+    button.dataset.menu = option.id;
+    button.disabled = Boolean(option.disabled);
+    button.append(element('strong', option.label), element('small', option.detail));
+    button.onclick = () => {
+      audio.unlock();
+      audio.play('tap');
+      chooseMenu(option.id);
+    };
+    menuList.append(button);
+  }
+  main.append(element('p', 'Couch Party Games', 'title-kicker'), logo,
+    element('p', 'Run a cozy café with friends. Brew, bake and serve together, then find every foster cat a forever home.', 'title-tag'),
+    menuList);
+  if (relay) main.append(element('p', 'Phones can pick from this menu too.', 'title-hint'));
+  else if (gamepads.length) main.append(element('p', gamepads.length + ' gamepad' + (gamepads.length === 1 ? '' : 's') + ' ready.', 'title-hint'));
+
+  const side = element('aside', '', 'title-crew');
+  side.append(element('h3', 'Your crew'));
+  const seatList = element('ol', '', 'crew-seats');
+  crew.forEach((member, player) => {
+    const seat = element('li', '', 'crew-seat' + (member ? ' filled' : ''));
+    const art = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    art.setAttribute('viewBox', '0 0 80 104');
+    art.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', 'staff.svg#staff');
+    art.append(use);
+    if (member?.fur) seat.style.setProperty('--cat-fur', member.fur);
+    seat.append(art, element('strong', member ? member.name : relay ? 'Open seat' : 'Player ' + (player + 1)),
+      element('small', member ? 'Ready' : player < 2 ? 'Story and party' : 'Party shifts'));
+    seatList.append(seat);
+  });
+  side.append(seatList);
+  if (invite && crew.some(member => !member)) {
+    const join = element('div', '', 'title-join');
+    if (invite.qrImage) {
+      const qr = document.createElement('img');
+      qr.src = invite.qrImage;
+      qr.alt = 'QR code to join with a phone';
+      join.append(qr);
+    }
+    const text = element('div');
+    text.append(element('small', 'Join on your phone'), element('strong', invite.code ?? ''));
+    if (invite.inviteUrl) text.append(element('span', invite.inviteUrl.replace(/^https?:\/\//, '').replace(/\?.*$/, '')));
+    join.append(text);
+    side.append(join);
+  } else if (!relay) {
+    side.append(element('p', 'Pair phones from the game menu, or plug in gamepads and play on this screen.', 'title-hint'));
+  }
+
+  const next = element('section', '', 'title-next');
+  const stamps = element('div', '', 'title-stamps');
+  if (previewDay < shifts.length) {
+    for (let index = chapter.start; index < chapter.end; index++) {
+      const stars = history.find(item => item.day === index)?.stars;
+      const stamp = element('span', stars === undefined ? String(index + 1) : '★'.repeat(stars) + '☆'.repeat(3 - stars),
+        index === previewDay ? 'current' : stars === undefined ? '' : 'done');
+      stamp.title = shiftFor(index)[0];
+      stamps.append(stamp);
+    }
+  }
+  const goals = element('ul', '', 'title-goals');
+  const emptyStats = {earned: 0, served: 0, adoptions: 0, flawless: 0, specials: 0, handoffs: 0, cleaned: 0, duets: 0};
+  for (const item of medals(previewDay, emptyStats, cafe.state.pace)) goals.append(element('li', '☆ ' + item.label));
+  const special = menu[meta.featured];
+  const head = element('div', '', 'title-next-head');
+  head.append(element('small', previewDay >= shifts.length ? 'After Hours' : 'Chapter ' + (chapter.index + 1) + ' · ' + chapter.name), stamps);
+  next.append(head, element('h3', headline), element('p', meta.theme + ' · ' + (meta.briefing || chapter.tagline)), goals);
+  if (special) {
+    const featured = element('span', 'Featured · ' + special.name, 'title-special');
+    featured.prepend(recipeArt(special.icon));
+    next.append(featured);
+  }
+  const scene = storyChapters[chapter.index];
+  const story = scene && previewDay === chapter.start && !resume
+    ? storyCard(scene, 'opening', chapter.name + ' · Before opening') : null;
+  const column = element('div', '', 'title-side');
+  column.append(side, next, ...(story ? [story] : []));
+  screen.replaceChildren(main, column);
+  if (focused) screen.querySelector(`[data-menu="${focused}"]:enabled`)?.focus({preventScroll: true});
+}
+
 function returnFromTraining() {
-  cafe = campaign ?? createCafe();
+  cafe = campaign ?? createCafe({pace: 'cozy'});
   campaign = undefined;
   mode = null;
   waiting = manualPause = false;
@@ -591,6 +837,17 @@ function paintJournal() {
   page.append(grid);
 }
 
+let starredReport;
+function starRow(stars) {
+  const id = [cafe.state.phase, cafe.state.day, cafe.state.party].join('/');
+  const row = element('div', '', 'star-row' + (starredReport === id ? ' settled' : ''));
+  starredReport = id;
+  row.setAttribute('role', 'img');
+  row.setAttribute('aria-label', stars + ' of 3 stars');
+  for (let i = 0; i < 3; i++) row.append(element('span', '★', 'big-star' + (i < stars ? ' earned' : '')));
+  return row;
+}
+
 function paintPartyResults(report, stats) {
   const goals = partyGoals(cafe.state.crewSize, stats);
   const stars = goals.filter(item => item.done).length;
@@ -618,7 +875,7 @@ function paintPartyResults(report, stats) {
   again.disabled = pairedPhones() < 2;
   actions.append(again, actionButton('Back to the campaign', leaveParty));
   if (relay?.backToLobby) actions.append(actionButton('Next game', () => relay.backToLobby()));
-  body.append(summary, objectives, crew, actions);
+  body.append(starRow(stars), summary, objectives, crew, actions);
   report.replaceChildren(element('span', 'Party shift · ' + cafe.state.crewSize + ' baristas', 'report-label'), title, body);
   again.focus({preventScroll: true});
 }
@@ -661,7 +918,7 @@ function paintReport() {
     if (stats.handoffs) summary.append(tile(String(stats.handoffs), 'Team handoffs'));
     if (stats.duets) summary.append(tile(String(stats.duets), 'Team tasks'));
     const objectives = element('ul', '', 'medal-list');
-    for (const objective of medals(day, stats)) {
+    for (const objective of medals(day, stats, cafe.state.pace)) {
       const item = element('li', (objective.done ? '★ ' : '☆ ') + objective.label);
       item.classList.toggle('earned', objective.done);
       objectives.append(item);
@@ -683,6 +940,8 @@ function paintReport() {
     }
     const installed = shopItems(day, owned).filter(item => item.level)
       .map(item => item.name + ' ' + item.level + '/' + item.max).join(' · ');
+    const earnedStars = medals(day, stats, cafe.state.pace).filter(item => item.done).length;
+    body.prepend(starRow(earnedStars));
     body.append(summary, objectives,
       element('p', 'Next shift · ' + next.headline + (next.brief ? ' · ' + next.brief : '')),
       element('p', 'Menu · ' + next.nextMenu.map(item => item.icon + ' ' + item.name).join(' · '), 'report-menu'));
@@ -808,6 +1067,82 @@ function paintShiftBrief(phase, chapter, meta, training) {
 let boardsKey;
 let goalsKey;
 let playersKey;
+function startCountdown() {
+  stopCountdown();
+  const {day, party, crewSize, time} = cafe.state;
+  const [title, , , , meta] = shiftFor(day);
+  countdownEnd = performance.now() + 3000;
+  const resumed = time > 0;
+  stopCountdown = countdown(shell.querySelector('.arena'), {
+    kicker: party ? 'Party shift · ' + crewSize + ' baristas' : resumed ? 'Back on shift'
+      : day >= shifts.length ? 'Open café' : 'Shift ' + (day + 1) + ' · ' + chapterFor(day).name,
+    title: party ? 'Three-minute rush' : title,
+    detail: party ? 'Serve, clear tables, and keep the crowd happy.' : meta.briefing,
+  }, beat => {
+    if (beat) {
+      audio.play('count');
+      buzzAll(12);
+    } else {
+      audio.play('open');
+      audio.play('bell', .6, .15);
+      buzzAll([40, 60, 40]);
+      lastTime = performance.now();
+    }
+    render();
+  });
+}
+
+// Turns changes in the simulation into sounds, haptics and floor effects.
+let watched;
+function watchEvents() {
+  const {phase, stats, orders, day, training, party, crewSize, time, history} = cafe.state;
+  const goalsDone = !stats || training ? 0 : (party ? partyGoals(crewSize, stats) : medals(day, stats, cafe.state.pace)).filter(item => item.done).length;
+  const remaining = shiftFor(day)[1] - time;
+  const now = {phase, day, served: stats?.served ?? 0, missed: stats?.missed ?? 0, earned: stats?.earned ?? 0,
+    adoptions: stats?.adoptions ?? 0, cleaned: stats?.cleaned ?? 0, ids: orders.map(order => order.id), goalsDone, remaining};
+  const was = watched;
+  watched = now;
+  if (!was || was.day !== day || training) return;
+  if (phase === 'active' && was.phase === 'active') {
+    if (now.earned > was.earned) {
+      const gained = now.earned - was.earned;
+      if (now.served > was.served) {
+        audio.play('coins', .9);
+        floatText(floor, '+$' + gained, stations.service.x, 30, 'cash');
+        burst(floor, stations.service.x, 30, '✦', 5);
+      } else if (now.adoptions > was.adoptions) {
+        floatText(floor, '♥ +$' + gained, stations.fosters.x, 62, 'love');
+      }
+    }
+    if (now.missed > was.missed) {
+      audio.play('leave');
+      floatText(floor, 'A guest left', 72, 52, 'miss');
+    }
+    if (now.cleaned > was.cleaned) floatText(floor, '✓ Table clear', stations.dining.x, 74, 'clean');
+    if (now.ids.some(id => !was.ids.includes(id))) audio.play('door');
+    if (now.goalsDone > was.goalsDone) {
+      audio.play('star', 1, .1);
+      buzzAll([20, 30, 20]);
+      banner(floor, '★ Goal reached!', 'goal');
+    }
+    if (was.remaining > 15 && now.remaining <= 15) {
+      audio.play('bell', .8);
+      banner(floor, 'Last call!', 'last-call');
+      buzzAll([80, 60, 80]);
+    }
+  }
+  if (was.phase === 'active' && ['shop', 'final', 'results'].includes(phase)) {
+    const stars = party ? stats?.stars ?? goalsDone : history.find(item => item.day === day)?.stars ?? goalsDone;
+    celebrate(stars);
+  }
+}
+
+function celebrate(stars) {
+  for (let i = 0; i < stars; i++) audio.play('star', .9, .55 + i * .45);
+  audio.play(['win1', 'win1', 'win2', 'win3'][stars] ?? 'win1', 1, .75 + stars * .45);
+  buzzAll(stars >= 3 ? [40, 50, 40, 50, 160] : [40, 60, 90]);
+}
+
 function render() {
   const {phase, day, time, cash, adopted, orders, cats, stats, dishes, history, training} = cafe.state;
   const [name, duration, , target, shiftMeta] = shiftFor(day);
@@ -822,6 +1157,7 @@ function render() {
   if (enteredShift) {
     window.scrollTo(0, 0);
     shell.scrollTop = 0;
+    if (!training) startCountdown();
   }
   const remaining = phase === 'shop' || phase === 'final' ? 0 : Math.max(0, Math.ceil(duration - time));
   setText($('shift'), cafe.state.party ? 'Party · ' + cafe.state.crewSize + ' baristas'
@@ -851,7 +1187,7 @@ function render() {
   setText($('sales'), training ? 'Training orders' : 'Earnings · $' + (stats?.earned ?? 0) + ' / ' + earningsGoal);
   const emptyGoals = {earned: 0, served: 0, adoptions: 0, flawless: 0, specials: 0, handoffs: 0, cleaned: 0};
   const goals = !training && ['lobby', 'active'].includes(phase)
-    ? cafe.state.party ? partyGoals(cafe.state.crewSize, stats ?? emptyGoals) : medals(day, stats ?? emptyGoals) : [];
+    ? cafe.state.party ? partyGoals(cafe.state.crewSize, stats ?? emptyGoals) : medals(day, stats ?? emptyGoals, cafe.state.pace) : [];
   const nextGoals = JSON.stringify(goals);
   if (goalsKey !== nextGoals) {
     goalsKey = nextGoals;
@@ -861,6 +1197,7 @@ function render() {
       'span', (item.done ? '★ ' : '☆ ') + item.label, item.done ? 'earned' : '')));
   }
   paintNotice();
+  paintTitle();
   paintChapterScene(day, phase, training);
   paintReport();
   paintFloor(cafe.state);
@@ -1063,6 +1400,7 @@ function step() {
   const axes = mode === 'practice' ? assignGamepads().map(readGamepad)
     : activeSeats().map(id => pads.find(pad => pad.index === id)?.axes);
   if (!isPaused()) cafe.tick(elapsed, axes);
+  watchEvents();
   const {phase, orders, time} = cafe.state;
   const oven = phase === 'active' && orders.find(order => order.status === 'oven' && order.bakeAt <= time);
   if (oven && oven !== readyOven && !isPaused()) audio.play('oven');

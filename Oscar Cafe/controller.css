@@ -249,3 +249,78 @@ body[data-game=cafe] #movement .stick[aria-disabled=true] {opacity:.55;cursor:de
 .cafe-story blockquote {margin:0;padding:.08rem .8rem .65rem}
 .cafe-story blockquote p {margin:.22rem 0 .45rem;line-height:1.44}
 .cafe-story blockquote small {color:#2a6156;font-weight:750}
+
+/* ---- Phone second screen: HUD, menu, tactile buttons ---- */
+.cafe-hud {display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;align-items:center;gap:.55rem;
+  padding:.5rem .7rem;border-radius:1rem;background:#5d2a3e;color:#fff7ea;box-shadow:0 4px 0 #3e1b2a}
+.cafe-hud[hidden] {display:none}
+.hud-badge {position:relative;width:2.9rem;height:2.9rem;border-radius:50%;display:grid;place-items:end center;overflow:hidden;
+  background:radial-gradient(circle at 50% 35%,#fff3df,#f1c9b4);border:3px solid var(--cat-fur,#ffd79d)}
+.hud-badge svg {width:82%;color:var(--cat-fur,#ffd79d);transform:translateY(8%)}
+.hud-seat {position:absolute;top:-2px;left:-2px;display:grid;place-items:center;width:1.15rem;height:1.15rem;border-radius:50%;
+  font-size:.7rem;background:#fff7ea;color:#5d2a3e}
+.hud-who {display:grid;min-width:0;line-height:1.15}
+.hud-who strong {font-size:1rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hud-who small {font-size:.76rem;color:#ffd9c7;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hud-clock {font:800 1.35rem/1 ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.hud-clock.urgent {color:#ffb36b;animation:hud-pulse 1s ease-in-out infinite}
+@keyframes hud-pulse {50% {transform:scale(1.12)}}
+.hud-money {font-weight:850;color:#ffe08a}
+.hud-stars {color:#ffd25e;letter-spacing:.05em;font-size:1.05rem}
+.hud-stars.pop {animation:star-pop .6s cubic-bezier(.3,1.8,.5,1)}
+@keyframes star-pop {40% {transform:scale(1.5)}}
+.hud-pause {appearance:none;border:1px solid #ffd9c7;border-radius:.6rem;background:transparent;color:#fff7ea;
+  font:700 .8rem system-ui,sans-serif;padding:.35rem .5rem;min-height:36px;cursor:pointer}
+.hud-pause[hidden] {display:none}
+@media (max-width:380px) {.cafe-hud {grid-template-columns:auto minmax(0,1fr) auto auto;}.hud-stars {display:none}}
+
+.cafe-menu {display:grid;gap:.55rem;margin:.4rem 0 .8rem}
+.cafe-menu-option {appearance:none;display:grid;justify-items:start;gap:.1rem;width:100%;padding:.85rem 1rem;text-align:left;cursor:pointer;
+  border:2px solid #c98f84;border-radius:1rem;background:#fffaf1;color:#5d2a3e;box-shadow:0 4px 0 #d9a08e;font:inherit;
+  transition:transform .1s ease,box-shadow .1s ease}
+.cafe-menu-option strong {font-size:1.15rem}
+.cafe-menu-option small {font-size:.85rem;color:#83566a;font-weight:650}
+.cafe-menu-option.primary {background:linear-gradient(#a8405a,#8b2f4a);border-color:#6d2238;color:#fff7ea;box-shadow:0 5px 0 #5b1d31}
+.cafe-menu-option.primary small {color:#ffe1cf}
+.cafe-menu-option:enabled:active {transform:translateY(4px);box-shadow:0 1px 0 #d9a08e}
+.cafe-menu-option:disabled {opacity:.55;box-shadow:none;cursor:default}
+.cafe-note {padding:.7rem .8rem;border-radius:.8rem;background:#fff0db;font-weight:700}
+.cafe-coat {display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin:.2rem 0 .7rem}
+.cafe-coat small {flex-basis:100%;font-weight:800;color:#7d4a5b}
+.coat-swatch {appearance:none;width:2.6rem;height:2.6rem;border-radius:50%;border:3px solid #fff;cursor:pointer;
+  background:var(--swatch);box-shadow:0 0 0 2px #d6aaa0}
+.coat-swatch[aria-pressed=true] {box-shadow:0 0 0 3px #5d2a3e;transform:scale(1.08)}
+
+/* Bigger, springier buttons everywhere on the phone. */
+body[data-game=cafe] .cafe-button {min-height:52px;border-radius:.9rem;border-width:2px;box-shadow:0 3px 0 #d39aa9;
+  transition:transform .08s ease,box-shadow .08s ease}
+body[data-game=cafe] .cafe-button:enabled:active {transform:translateY(3px);box-shadow:none}
+body[data-game=cafe] .cafe-button.primary {min-height:58px;font-size:1.08rem;box-shadow:0 4px 0 #4d2336}
+body[data-game=cafe] .cafe-pad > h2:first-child {display:none}
+body[data-game=cafe] .cafe-locations .cafe-button {display:grid;justify-items:center;gap:.1rem;min-height:64px;box-shadow:0 2px 0 #d39aa9}
+.cafe-locations .recipe-art {width:1.6rem;height:1.6rem;font-size:1.2rem;line-height:1}
+.cafe-actions .ticket-button {display:flex;align-items:center;gap:.5rem;font-size:1.05rem;min-width:46%}
+.ticket-button .recipe-art {width:2.3rem;height:2.3rem;flex:none}
+.recipe-heading .recipe-art {width:2.2rem;height:2.2rem;vertical-align:middle;margin-right:.35rem}
+body.cafe-busy .cafe-pad {min-height:calc(100dvh - 9rem)}
+body.cafe-busy .cafe-minigame .cafe-button.primary {width:100%;min-height:72px;font-size:1.25rem}
+body.cafe-busy .pour-cup,body.cafe-busy .fizz-glass {width:9rem;height:7rem}
+body.cafe-busy .cafe-pour {height:34px}
+body.cafe-busy .whisk-bowl {width:min(17rem,100%)}
+body.cafe-busy .measure-glass {width:6rem;height:6rem}
+body.cafe-busy #hint,body.cafe-offshift #hint:empty {display:none}
+.cafe-resume {width:100%}
+body[data-game=cafe] #controls:not([hidden]) {grid-template-rows:auto minmax(0,1fr) auto}
+body[data-game=cafe] .cafe-hud {grid-row:1;position:sticky;top:0;z-index:4}
+body[data-game=cafe] .cafe-pad {grid-row:2}
+body[data-game=cafe] #movement {grid-row:3}
+@media (orientation:portrait) {body[data-game=cafe] #movement:not([hidden]) {grid-row:3}}
+.cafe-hud {grid-template-columns:auto minmax(0,1fr) auto auto auto auto;gap:.45rem}
+.hud-clock {font-size:1.2rem}
+.hud-stars {font-size:.95rem}
+.hud-pause {width:36px;padding:0;font-size:.95rem}
+body.cafe-busy .cafe-pad h3:has(+ .cafe-locations),body.cafe-busy .cafe-location-status {display:none}
+body.cafe-busy .cafe-locations {grid-template-columns:repeat(6,minmax(0,1fr));padding:.25rem;gap:.25rem}
+body.cafe-busy .cafe-locations .cafe-button,body.cafe-busy .cafe-locations .cafe-button:last-child {grid-column:span 1;min-height:48px;
+  font-size:.62rem;padding:.2rem .1rem;line-height:1.05;box-shadow:none}
+body.cafe-busy .cafe-locations .recipe-art {width:1.25rem;height:1.25rem}

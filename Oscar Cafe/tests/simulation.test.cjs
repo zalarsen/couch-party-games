@@ -577,3 +577,20 @@ test('a party shift seats four baristas, hands off to any free teammate, and end
   assert.equal(cafe.state.stats.stars, partyGoals(4, cafe.state.stats).filter(goal => goal.done).length);
   assert.ok(partyGoals(4, {earned: 0, served: 0, cleaned: 0})[1].label.includes('Serve'));
 });
+
+test('cozy pace trims goals, gives guests more patience, and survives a save', () => {
+  const {medals: goalsFor} = globalThis.oscarCafe;
+  const stats = {earned: 40, served: 2, flawless: 1, adoptions: 0, cleaned: 0, specials: 0, duets: 0};
+  assert.equal(goalsFor(0, stats).filter(goal => goal.done).length, 2);
+  assert.equal(goalsFor(0, stats, 'cozy').filter(goal => goal.done).length, 3);
+  const classic = createCafe({}, () => 0);
+  const cozy = createCafe({pace: 'cozy'}, () => 0);
+  classic.start();
+  cozy.start();
+  assert.equal(cozy.state.orders[0].patience - classic.state.orders[0].patience, 8);
+  assert.equal(readCheckpoint(cozy.snapshot()).pace, 'cozy');
+  assert.equal(readCheckpoint({...cozy.snapshot(), pace: undefined}).pace, 'classic');
+  const parties = ['cozy', 'classic'].map(pace => createCafe({pace}, () => 0, false, {crewSize: 2, party: true}));
+  parties.forEach(party => party.start());
+  assert.equal(parties[0].state.orders[0].patience, parties[1].state.orders[0].patience);
+});
