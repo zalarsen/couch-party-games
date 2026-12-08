@@ -7,7 +7,7 @@ const {test}=require('node:test');
 
 function game() {
   const drawing=new Proxy({}, {get:(_,key)=>key==='createImageData' ? (w,h)=>({data:new Uint8ClampedArray(w*h*4)}) : ()=>{}});
-  const element=()=>({style:{},replaceChildren(){},append(){},getContext:()=>drawing});
+  const element=()=>({style:{},classList:{toggle(){},add(){},remove(){}},replaceChildren(){},append(){},getContext:()=>drawing});
   const context=vm.createContext({
     assert,console,URLSearchParams,Math,matchMedia:()=>({matches:false}),location:{search:'?dev'},
     document:{querySelector:element,getElementById:element,createElement:element,addEventListener(){}},
