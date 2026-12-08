@@ -1409,10 +1409,11 @@ let reportKey;
 function paintReport() {
   const {phase, day, stats, adopted, served, history, cash, training, upgrades: owned} = cafe.state;
   const report = $('report');
-  report.hidden = !['shop', 'final', 'trained', 'results'].includes(phase) || isPaused();
+  // Between shifts the report stays up while a phone rejoins; the hint below says who is missing.
+  report.hidden = !['shop', 'final', 'trained', 'results'].includes(phase);
   if (report.hidden) return;
   const phonesReady = mode === 'practice' && localMode() === 'phones';
-  const key = JSON.stringify([phase, day, cash, training, stats, adopted, history, owned, cafe.state.decor, phonesReady, pairedPhones()]);
+  const key = JSON.stringify([phase, day, cash, training, stats, adopted, history, owned, cafe.state.decor, phonesReady, pairedPhones(), waiting]);
   if (key === reportKey) return;
   reportKey = key;
   // Repaints of the same screen (a purchase, a phone joining) must not replay the entrance animations.
@@ -1481,7 +1482,8 @@ function paintReport() {
     recap.append(nextShiftCard(next));
     const side = element('div', '', 'report-side');
     side.append(upgradeBoard(day, owned, cash));
-    const hint = element('p', mode === 'phones' || localMode() === 'phones'
+    const hint = element('p', waiting ? 'Waiting for a phone to rejoin with the same code. Your progress is saved.'
+      : mode === 'phones' || localMode() === 'phones'
       ? 'Buy upgrades on any phone, then tap Open next shift.' : 'Buy upgrades and open the next shift from either controller.', 'report-hint');
     side.append(hint);
     if (phonesReady) side.append(actionButton('Use phone controllers', () => {
