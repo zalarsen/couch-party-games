@@ -431,3 +431,7 @@ meter::-moz-meter-bar {background:#318273}
 .reset-dialog {max-width:min(29rem,calc(100% - 1rem))}
 .reset-dialog .notice-actions {justify-content:flex-end}
 #reset-error {color:#912f4a;font-weight:750}
+
+.worker-2 .worker-number {background:var(--player-accent,#2f6f9f)}
+.worker-3 .worker-number {background:var(--player-accent,#6a4bb0)}
+.party-results .report-stats strong {font-variant-numeric:tabular-nums}

@@ -556,3 +556,24 @@ test('star goals grow through each part of the campaign and stay above the old g
   assert.ok(expansion.at(-1) > expansion[0]);
   assert.ok(shifts.every(([, , , revenue, {orders}]) => revenue >= 50 && orders >= 2));
 });
+
+test('a party shift seats four baristas, hands off to any free teammate, and ends on unsaved results', () => {
+  const {partyGoals, partyDay} = globalThis.oscarCafe;
+  const cafe = createCafe({}, () => 0, false, {crewSize: 4, party: true});
+  cafe.start();
+  assert.equal(cafe.state.day, partyDay);
+  assert.equal(cafe.state.crew.length, 4);
+  assert.equal(cafe.state.hands.length, 4);
+  assert.equal(play(cafe, 4, 'travel', 'espresso'), false);
+  const ticket = cafe.state.orders[0].id;
+  assert.equal(play(cafe, 3, 'claim', ticket), true);
+  walk(cafe, 2, 'service');
+  walk(cafe, 3, 'service');
+  assert.equal(play(cafe, 3, 'handoff', ticket), true);
+  assert.equal(cafe.state.hands[2].id, ticket);
+  assert.equal(cafe.state.hands[3], null);
+  cafe.tick(400);
+  assert.equal(cafe.state.phase, 'results');
+  assert.equal(cafe.state.stats.stars, partyGoals(4, cafe.state.stats).filter(goal => goal.done).length);
+  assert.ok(partyGoals(4, {earned: 0, served: 0, cleaned: 0})[1].label.includes('Serve'));
+});

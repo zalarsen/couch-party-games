@@ -262,7 +262,7 @@
   const goal = 30;
   const mistakeSeconds = 3;
   const emptyStats = () => ({arrivals: 0, served: 0, adoptions: 0, earned: 0, missed: 0, flawless: 0, cleaned: 0, specials: 0, handoffs: 0, duets: 0});
-  const defaultCrew = () => [0, 1].map(() => ({
+  const defaultCrew = (size = 2) => Array.from({length: size}, () => ({
     x: stations.tickets.x, y: stations.tickets.y, station: 'tickets', destination: 'tickets',
   }));
 
@@ -373,12 +373,27 @@
         orders, crew, orderSerial, nextArrival}};
   }
 
-  function createCafe(saved = {}, random = Math.random, training = false) {
+  // Party shifts are one unsaved shift for 2-4 baristas. Arrivals speed up with each extra barista.
+  const partyDay = 9;
+  const partyCadence = [1, 1, 1, .78, .64];
+  function partyGoals(size, stats) {
+    const [, , , revenue, {orders}] = shiftFor(partyDay);
+    const scale = 1 + .45 * (size - 2);
+    const targets = [Math.round(revenue * scale / 5) * 5, Math.round(orders * scale), Math.round(6 * scale)];
+    return [
+      {label: 'Earn $' + targets[0], done: stats.earned >= targets[0]},
+      {label: 'Serve ' + targets[1] + ' orders', done: stats.served >= targets[1]},
+      {label: 'Clear ' + targets[2] + ' tables', done: stats.cleaned >= targets[2]},
+    ];
+  }
+
+  function createCafe(saved = {}, random = Math.random, training = false, {crewSize = 2, party = false} = {}) {
     const state = {
       day: 0, cash: 0, adopted: [], served: 0, catIndex: 0, cats: [], upgrades: [], history: [], endlessRecords: {}, ...saved,
-      training, dishes: 0,
-      phase: 'lobby', time: 0, orders: [], hands: [null, null], stats: null,
-      crew: defaultCrew(),
+      ...(party ? {day: partyDay} : {}),
+      training, dishes: 0, party, crewSize,
+      phase: 'lobby', time: 0, orders: [], hands: Array(crewSize).fill(null), stats: null,
+      crew: defaultCrew(crewSize),
       note: 'Pair two phones or try shared-screen practice.',
     };
     let id = 0;
@@ -433,7 +448,7 @@
       if (resume) {
         const {phase, time, stats, dishes, crew, orders, orderSerial, nextArrival: arrival} = resume;
         Object.assign(state, {phase, time, stats, dishes, crew, orders});
-        state.hands = [0, 1].map(player => orders.find(order => order.player === player) ?? null);
+        state.hands = crew.map((_, player) => orders.find(order => order.player === player) ?? null);
         id = orderSerial;
         nextArrival = arrival;
         state.note = phase === 'shop' ? 'The team can buy upgrades before the next shift.' : 'You’re back on shift.';
@@ -445,7 +460,7 @@
       fillFosters();
       for (const cat of state.cats) cat.careAt = {};
       state.orders = [];
-      state.hands = [null, null];
+      state.hands = Array(crewSize).fill(null);
       state.stats = emptyStats();
       nextArrival = 6;
       state.note = training ? 'Pick up your first espresso ticket.' : shiftFor(state.day)[4].briefing;
@@ -453,9 +468,15 @@
     }
 
     function close() {
-      state.hands = [null, null];
+      state.hands = Array(crewSize).fill(null);
       state.stats.missed += state.orders.length;
       state.orders = [];
+      if (party) {
+        state.stats.stars = partyGoals(crewSize, state.stats).filter(item => item.done).length;
+        state.phase = 'results';
+        state.note = 'Party shift complete.';
+        return;
+      }
       const stars = medals(state.day, state.stats).filter(item => item.done).length;
       state.history = [...state.history.filter(item => item.day !== state.day &&
         (item.day < totalShifts || item.day > state.day - 12)), {day: state.day, stars}];
@@ -585,7 +606,7 @@
       if (state.time >= length) return close();
       if (state.time >= nextArrival && length - state.time >= 9) {
         arrive();
-        nextArrival = state.time + cadence;
+        nextArrival = state.time + cadence * (party ? partyCadence[crewSize] : 1);
       }
     }
 
@@ -603,7 +624,7 @@
 
     function task(player, message) {
       const {action, target, value} = message;
-      if (![0, 1].includes(player)) return false;
+      if (!Number.isInteger(player) || player < 0 || player >= crewSize) return false;
       if (state.phase === 'final' && action === 'endless' && state.day === totalShifts - 1) {
         state.day = totalShifts;
         state.completed = false;
@@ -637,7 +658,7 @@
       }
       const order = state.orders.find(item => item.id === target);
       const held = state.hands[player];
-      if (action === 'assist' && order?.status === 'prep' && order.player === 1 - player) {
+      if (action === 'assist' && order?.status === 'prep' && Number.isInteger(order.player) && order.player !== player) {
         const work = workFor(order);
         if (worker.station !== work.partner || state.crew[order.player].station !== work.station ||
             value?.attempt !== order.attempt || chargeRemaining(order) > 0) return false;
@@ -687,9 +708,8 @@
           state.hands[player] = null;
           return true;
         }
-        const teammate = 1 - player;
-        if (action === 'handoff' && worker.station && worker.station === state.crew[teammate].station &&
-            !state.hands[teammate]) {
+        const teammate = state.crew.findIndex((other, index) => index !== player && other.station === worker.station && !state.hands[index]);
+        if (action === 'handoff' && worker.station && teammate >= 0) {
           state.hands[player] = null;
           state.hands[teammate] = order;
           state.stats.handoffs++;
@@ -818,7 +838,7 @@
     }
 
     function chargeRemaining(order) {
-      if (order.chargedBy !== 1 - order.player || !Number.isFinite(order.chargedAt)) return 0;
+      if (!Number.isInteger(order.chargedBy) || order.chargedBy === order.player || !Number.isFinite(order.chargedAt)) return 0;
       return Math.max(0, Math.ceil(order.chargedAt + chargeSeconds(state.upgrades, workFor(order).kind) - state.time));
     }
 
@@ -869,5 +889,5 @@
   }
 
   globalThis.oscarCafe = {createCafe, readCheckpoint, menu, shifts, shiftFor, chapterFor, baseCampaignSeconds, chapters,
-    shopItems, recipeIds, goal, stations, prepStation, workFor, medals, tableLimit, coatFor, adoptionReward, orbitPeriod, balanceWeights, signalNames, trailMaps};
+    shopItems, recipeIds, goal, stations, partyGoals, partyDay, prepStation, workFor, medals, tableLimit, coatFor, adoptionReward, orbitPeriod, balanceWeights, signalNames, trailMaps};
 })();
