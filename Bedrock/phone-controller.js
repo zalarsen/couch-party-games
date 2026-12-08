@@ -34,9 +34,9 @@ export function installBedrockPhone({actions, sticks, send, neutral, installStic
     body.bedrock-v2 .action[aria-disabled=true]{opacity:.5}
     @media(orientation:portrait){
       body.bedrock-v2 main{height:100dvh;grid-template-rows:minmax(64px,auto) auto minmax(200px,1fr) minmax(76px,auto)}
-      body.bedrock-v2 #controls{grid-template-columns:1fr 1fr;grid-template-rows:1fr 66px}
-      body.bedrock-v2 #movement{grid-area:1/1}body.bedrock-v2 #aim{grid-area:1/2}
-      body.bedrock-v2 #actions{grid-area:2/1/span 1/span 2}
+      body.bedrock-v2 #controls{grid-template-columns:1fr 1fr;grid-template-rows:66px auto;align-content:end;align-items:end}
+      body.bedrock-v2 #movement{grid-area:2/1}body.bedrock-v2 #aim{grid-area:2/2}
+      body.bedrock-v2 #actions{grid-area:1/1/span 1/span 2}
       body.bedrock-v2 #face-buttons{flex-direction:row}
       body.bedrock-v2 #face-buttons .action{flex:1}
       body.bedrock-v2 .stick{width:min(40vw,190px)}

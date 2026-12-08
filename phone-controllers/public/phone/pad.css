@@ -20,30 +20,8 @@ body { margin: 0; background: var(--base); }
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
 }
-@media (orientation: portrait) {
-  body[data-game] { overflow: hidden; }
-  body[data-game] .controller-viewport {
-    --pad-width: 100vh;
-    --pad-height: 100vw;
-    --safe-top: env(safe-area-inset-right, 0px);
-    --safe-right: env(safe-area-inset-bottom, 0px);
-    --safe-bottom: env(safe-area-inset-left, 0px);
-    --safe-left: env(safe-area-inset-top, 0px);
-    position: fixed;
-    top: 0;
-    left: 100%;
-    width: var(--pad-width);
-    height: var(--pad-height);
-    transform-origin: top left;
-    transform: rotate(90deg);
-    overflow: auto;
-  }
-}
 @supports (height: 100dvh) {
   .controller-viewport { --pad-height: 100dvh; }
-  @media (orientation: portrait) {
-    body[data-game] .controller-viewport { --pad-width: 100dvh; --pad-height: 100dvw; }
-  }
 }
 body[data-game="blitz"] { --base: #111c1a; --panel: #1b2e28; --edge: #49695b; --accent: #ffd07a; }
 body[data-game="hoops"] { --base: #221629; --panel: #382641; --edge: #755a80; --accent: #ffb978; }
@@ -440,3 +418,94 @@ body[data-game="track"] #track-plan {
 body[data-game="track"][data-track-phase="live"] #track-plan { display: none; }
 
 body[data-game="track"]:is([data-track-phase="desk"], [data-track-phase="draft"]) #system-buttons { top: 74%; }
+
+/* Upright phones get their own layout instead of a sideways quarter-turn.
+   Sticks and buttons sit along the bottom edge where thumbs rest; the space
+   above holds status, hints, and game panels. Bedrock, the café, and the
+   role-based games bring their own portrait layouts. */
+@media (orientation: portrait) {
+  body[data-game]:not(.bedrock-v2, [data-game="cafe"], [data-game="control"], [data-game="air"]) { overflow: hidden; }
+  body[data-game]:not(.bedrock-v2, [data-game="cafe"], [data-game="control"], [data-game="air"]) main {
+    --play-height: min(calc(var(--pad-height) * .34), 300px);
+    height: var(--pad-height);
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  body[data-game]:not(.bedrock-v2, [data-game="cafe"], [data-game="control"], [data-game="air"]) header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "identity utilities" "system system";
+    align-items: start;
+    row-gap: 6px;
+  }
+  body[data-game]:not(.bedrock-v2, [data-game="cafe"], [data-game="control"], [data-game="air"]) .identity { grid-area: identity; min-width: 0; }
+  body[data-game]:not(.bedrock-v2, [data-game="cafe"], [data-game="control"], [data-game="air"]) .utilities { grid-area: utilities; gap: 6px; }
+  body[data-game]:not(.bedrock-v2, [data-game="cafe"], [data-game="control"], [data-game="air"]) .utilities button { min-height: 40px; padding: 4px 9px; font-size: .8rem; }
+  body[data-game]:not(.bedrock-v2, [data-game="cafe"], [data-game="control"], [data-game="air"]) #system-buttons {
+    grid-area: system;
+    grid-auto-flow: column;
+    justify-content: center;
+    gap: 8px;
+  }
+  body[data-game]:not(.bedrock-v2, [data-game="cafe"], [data-game="control"], [data-game="air"]) #system-buttons:not(:has(.action:not([hidden]))) { display: none; }
+  body[data-game]:not(.bedrock-v2, [data-game="cafe"], [data-game="control"], [data-game="air"]) #system-buttons .action { min-width: 7rem; }
+  body[data-game]:not(.bedrock-v2, [data-game="cafe"], [data-game="control"], [data-game="air"]) #controls {
+    align-self: end;
+    align-items: end;
+    column-gap: 4px;
+    padding-bottom: 6px;
+  }
+  body[data-game]:not(.bedrock-v2, [data-game="cafe"], [data-game="control"], [data-game="air"]) #controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); }
+  body[data-game]:not(.bedrock-v2, [data-game="cafe"], [data-game="control"], [data-game="air"]) .stick { width: min(100%, 176px); }
+  body[data-game]:not(.bedrock-v2, [data-game="cafe"], [data-game="control"], [data-game="air"]) #actions {
+    --face-size: clamp(56px, 19.5cqw, 78px);
+    padding-bottom: 4px;
+  }
+  body[data-game]:not(.bedrock-v2, [data-game="cafe"], [data-game="control"], [data-game="air"]) .controller-footer {
+    flex-wrap: wrap;
+    padding-bottom: 2px;
+  }
+  body[data-game]:not(.bedrock-v2, [data-game="cafe"], [data-game="control"], [data-game="air"]) #hint { flex: 1 1 12rem; }
+  body[data-game]:not(.bedrock-v2, [data-game="cafe"], [data-game="control"], [data-game="air"]) #utility-buttons { width: min(100%, 15rem); }
+
+  /* Hoops and Track float their match buttons between the controls in landscape. */
+  body[data-game="hoops"] #system-buttons,
+  body[data-game="track"] #system-buttons {
+    position: static;
+    transform: none;
+    width: auto;
+    max-width: none;
+  }
+  body[data-game="hoops"] #utility-buttons {
+    position: static;
+    transform: none;
+    width: min(100%, 15rem);
+    margin-inline-start: auto;
+  }
+  body[data-game="hoops"] .controller-footer #hint { max-width: none; }
+  body[data-game="hoops"] header { grid-template-columns: minmax(0, 1fr) auto; }
+  body[data-game="track"] #track-plan {
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: calc(100% + 8px);
+    max-height: calc(var(--pad-height) * .34);
+  }
+
+  /* Ringout: face buttons above, move stick under the left thumb, aim under the right. */
+  body[data-game="ringout"]:not(.bedrock-v2, [data-game="cafe"], [data-game="control"], [data-game="air"]) #controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "actions actions" "move aim";
+    row-gap: 10px;
+  }
+  body[data-game="ringout"]:not(.bedrock-v2, [data-game="cafe"], [data-game="control"], [data-game="air"]) #controls:has(#aim[hidden]) { grid-template-areas: "move actions"; }
+  body[data-game="ringout"]:not(.bedrock-v2, [data-game="cafe"], [data-game="control"], [data-game="air"]) #controls:has(#aim[hidden]) #actions { --face-size: clamp(52px, 18.5cqw, 72px); }
+  body[data-game="ringout"]:not(.bedrock-v2, [data-game="cafe"], [data-game="control"], [data-game="air"]) #movement { grid-area: move; }
+  body[data-game="ringout"]:not(.bedrock-v2, [data-game="cafe"], [data-game="control"], [data-game="air"]) #aim { grid-area: aim; }
+  body[data-game="ringout"]:not(.bedrock-v2, [data-game="cafe"], [data-game="control"], [data-game="air"]) #actions { grid-area: actions; --face-size: clamp(60px, 18cqw, 74px); }
+  body[data-game="ringout"]:not(.bedrock-v2, [data-game="cafe"], [data-game="control"], [data-game="air"]) :is(#movement, #aim) .stick { width: min(100%, 180px); }
+  .ringout-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  #blitz-playbook { max-height: none; }
+  #hoops-break-panel { max-height: calc(var(--pad-height) * .4); }
+}

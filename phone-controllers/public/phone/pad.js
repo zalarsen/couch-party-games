@@ -183,9 +183,7 @@ function installStick(element) {
     const {left, top, width, height} = element.getBoundingClientRect();
     const screenX = (event.clientX - left - width / 2) / (width * .35);
     const screenY = (event.clientY - top - height / 2) / (height * .35);
-    // Undo the portrait viewport's clockwise quarter-turn before sending game axes.
-    const rotated=portrait.matches && gameKey !== 'cafe' && !(gameKey==='bedrock' && bedrockController);
-    if (setStick(stick, rotated ? screenY : screenX, rotated ? -screenX : screenY)) {
+    if (setStick(stick, screenX, screenY)) {
       publish(false, motion);
     }
   };
