@@ -127,6 +127,8 @@
       if (!room?.code) return null;
       return {code: room.code, inviteUrl: room.inviteUrl ?? null, qrImage: room.qrImage ?? null};
     },
+    // For a results card's "Next game" button: return everyone to the lobby plaza to vote again.
+    backToLobby() { room.backToLobby?.(); },
     get room() { return this.invite(); },
     get code() { return room?.code ?? null; },
     get inviteUrl() { return room?.inviteUrl ?? null; },
@@ -536,6 +538,7 @@ function setupLauncher(hostedPhone) {
         get inviteUrl() { return link.href || null; },
         get qrImage() { return qr.getAttribute('src') || null; },
         haptic: (slot, pattern) => current.send(slot, {couchHaptic: pattern}),
+        backToLobby: () => { if (frame?.contentWindow === child && current === room) history.back(); },
         connected: slot => ready.has(slot) && current.connected(slot),
         input: sampleInput,
         profile: slot => players.get(slot),
