@@ -1307,6 +1307,8 @@ function paintDispatch() {
   dispatchKey = key;
   const strip = rows.map(([name, location, job, reference], i) => {
     const card = element('article', '', 'dispatch-player');
+    const fur = colors[coat(i).choice || coat(i).automatic]?.[1];
+    if (fur) card.style.setProperty('border-inline-start', '6px solid ' + fur, 'important');
     card.append(element('strong', (i + 1) + ' · ' + name), element('span', location), element('small', job));
     if (reference?.kind === 'recipe') {
       const sequence = element('ol', '', 'shared-recipe');

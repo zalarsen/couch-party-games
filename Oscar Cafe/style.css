@@ -567,3 +567,9 @@ meter::-moz-meter-bar {background:#318273}
 .cafe:is([data-phase=shop],[data-phase=results]) .report h2 {font-size:clamp(2rem,4vw,3.4rem);text-align:center}
 .cafe:is([data-phase=shop],[data-phase=results]) .report .report-label {display:block;text-align:center}
 .cafe:is([data-phase=shop],[data-phase=results]) .medal-list {justify-content:center}
+
+/* Tighter in-shift header: the floor effects now carry the play-by-play. */
+.cafe[data-phase=active]:not(.paused,.training) #notice {display:none!important}
+.cafe[data-phase=active] .dispatch article {display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .6rem}
+.cafe[data-phase=active] .dispatch article>small {flex-basis:100%}
+.cafe[data-phase=active] .statusbar>div {display:flex;align-items:baseline;justify-content:space-between;gap:.5rem}
