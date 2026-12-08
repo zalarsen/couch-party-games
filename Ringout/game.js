@@ -18,8 +18,16 @@ const iceTime = 1.1;
 const dodgeDuration = .20;
 const parryDuration = .095;
 const dodgeCooldown = 1.65;
-const modeButtons = () => [...get('modeChoices').children];
+const modeButtons = () => [...get('modeChoices').children].filter(button => button.dataset.mode);
+let showAllModes = false;
 let connectedPads = new Map();
+// Seats that are not phones: CPU fighters use slots -101 and below, this computer's keyboard uses -50.
+const keyboardSlot = -50;
+const cpuSlotBase = -101;
+const isCpu = slot => slot <= cpuSlotBase;
+const humanSlots = () => slots.filter(slot => !isCpu(slot));
+let demoMatch = false;
+let fightNumber = 0;
 const warningTime = 3;
 const arenas = [
   {name:'Steel', color:'#222c39', grip:1, drag:4.6, speed:1, dash:1, effect:'Standard traction'},
@@ -238,6 +246,8 @@ function resetPlayers(randomize = false, walls = []) {
 }
 
 function show(next, eyebrow, title, subtitle, action) {
+  const upcoming = ['kineticDraft','draft','round'].includes(next) && !startingDraft && !sharedDraft && lessonFor(lessonLevel() + 1);
+  if (upcoming) subtitle = (subtitle ? subtitle + ' · ' : '') + (endless ? 'Next wave' : 'Next fight') + ' unlocks ' + upcoming.name + ' for everyone';
   state = next;
   transitionTime = performance.now() + (next === 'match' ? resultsDelay : next === 'draft' || next === 'round' ? 350 : 0);
   get('statTip').hidden = true;
@@ -247,6 +257,8 @@ function show(next, eyebrow, title, subtitle, action) {
   get('results').hidden = next !== 'match';
   get('resultsLobby').hidden = next !== 'match';
   get('resultsLobby').disabled = next === 'match';
+  get('nextGame').hidden = next !== 'match' || demoMatch;
+  get('nextGame').disabled = next === 'match';
   get('pauseMenu').hidden = next !== 'paused';
   get('overlay').classList.toggle('results-view', next === 'match');
   const choosingMode = !setup && next === 'menu';
@@ -274,6 +286,7 @@ function show(next, eyebrow, title, subtitle, action) {
   document.body.classList.toggle('character-setup', setup && isLobby());
   get('overlay').hidden = next === 'playing';
   get('pause').hidden = next !== 'playing';
+  get('moveGuide').hidden = !['playing','countdown','paused'].includes(next);
   get('eyebrow').textContent = eyebrow || '';
   get('title').textContent = title || '';
   get('title').dataset.beat = next === 'countdown' ? '3' : '';
@@ -285,8 +298,8 @@ function show(next, eyebrow, title, subtitle, action) {
   get('shortcut').hidden = !action || setup;
   if (next === 'round') get('shortcut').textContent = 'Get ready…';
   else if (next === 'match') updateResultsLock();
-  else if (isLobby()) get('shortcut').textContent = editingMode ? 'A Select · B Back' : 'A Select';
-  else if (next === 'paused') get('shortcut').textContent = 'Use your phone to browse and select · tap Resume';
+  else if (isLobby()) get('shortcut').textContent = editingMode ? 'Phones: move to browse, tap Select · tap Start to begin' : 'Phones: move to browse, tap Select';
+  else if (next === 'paused') get('shortcut').textContent = 'Tap Resume on your phone';
 }
 
 function scoreboard() {
@@ -319,7 +332,7 @@ function scoreboard() {
       drawCharacter(badge.getContext('2d'), lookFor(i), 0, 0, 64);
       const identity = gameElement('span', {className: 'score-identity'});
       identity.append(gameElement('strong', {text: deviceLabel(slots[i])}),
-        gameElement('small', {text: rules.teams ? 'Team ' + teamNames[i % 2] : deviceLabel(slots[i])}));
+        gameElement('small', {text: rules.teams ? 'Team ' + teamNames[i % 2] : isCpu(slots[i]) ? 'CPU fighter' : 'P' + (i + 1)}));
       entry.append(badge, identity);
       if (metric) {
         entry.append(gameElement('strong', {className: 'objective-score', text: value}));
@@ -358,6 +371,7 @@ function draftSettings() {
   return {...rules,walls:rules.walls && Boolean((upcomingWalls || obstacles).length)};
 }
 function begin() {
+  fightNumber++;
   kineticReset();
   buildEnd();
   buildStartedAt = matchTime;
@@ -386,6 +400,7 @@ function begin() {
   timer = rules.kinetic ? 1.18 : 2.35;
   countdown = 0;
   showEncounterCountdown();
+  moveGuide();
 }
 
 function primary() {
@@ -398,6 +413,19 @@ function primary() {
       const connected = slots.filter(slot => slot < 0 || connectedPads.has(slot));
       slots.splice(0,slots.length,...connected);
     }
+    if (state === 'menu') addCpuFighters(options.coop ? 0 : options.cpus || 0);
+    launchMatch(options);
+  } else if (state === 'round' && roundDelay <= 0 && performance.now() >= transitionTime) {
+    if (endless) advanceWave();
+    else begin();
+  } else if (state === 'paused') {
+    show('playing');
+  }
+}
+
+function launchMatch(options) {
+  {
+    fightNumber = 0;
     rules = {...options};
     endless = rules.coop;
     roundsMode = rules.cards && !endless;
@@ -422,12 +450,108 @@ function primary() {
       draftQueue = Array.from({length:humanCount},(_,i)=>i);
       nextDraft();
     } else begin();
-  } else if (state === 'round' && roundDelay <= 0 && performance.now() >= transitionTime) {
-    if (endless) advanceWave();
-    else begin();
-  } else if (state === 'paused') {
-    show('playing');
   }
+}
+
+// Attract mode: an empty setup screen plays a CPU match after a short wait, and any phone can take over.
+let demoIdleSince = 0;
+const demoDelay = 20000;
+function startDemo() {
+  setup = false;
+  editingMode = null;
+  readyPlayers.clear();
+  removeCpuFighters();
+  slots.splice(0, slots.length);
+  addCpuFighters(3);
+  demoMatch = true;
+  launchMatch({...modeSettings.versus, learn:false, cpus:0, wins:3, difficulty:1.1});
+}
+function stopDemo() {
+  if (!demoMatch) return;
+  demoMatch = false;
+  builds = [];
+  kineticReset();
+  buildEnd();
+  resetRoundCards();
+  peel = null;
+  effects = [];
+  arena = nextArena = 0;
+  knockouts = 0;
+  wave = 1;
+  waveEnemies = 0;
+  setSetup(true);
+  demoIdleSince = performance.now();
+}
+function tickDemo(now) {
+  get('demoBanner').hidden = !demoMatch;
+  renderJoinGuide();
+  if (demoMatch) {
+    if (state === 'round' && roundDelay === 0) primary();
+    else if (state === 'paused' || (state === 'match' && now >= transitionTime + 2500)) stopDemo();
+    return;
+  }
+  if (!setup || !isLobby() || slots.length) {
+    demoIdleSince = now;
+    return;
+  }
+  if (now - demoIdleSince >= demoDelay && !document.hidden) startDemo();
+}
+
+function renderJoinGuide() {
+  const guide = get('joinGuide');
+  const visible = setup && isLobby() && !demoMatch;
+  guide.hidden = !visible;
+  if (!visible) return;
+  const room = window.couchJoinstick?.room || null;
+  const key = [slots.length, room?.code, room?.inviteUrl, Boolean(room?.qrImage)].join('|');
+  if (guide.dataset.key === key) return;
+  guide.dataset.key = key;
+  const compact = slots.length > 0;
+  guide.classList.toggle('compact', compact);
+  const code = gameElement('div', {className: 'join-code'});
+  if (room?.qrImage) {
+    const qr = document.createElement('img');
+    qr.src = room.qrImage;
+    qr.alt = 'QR code to join this room';
+    code.append(qr);
+  }
+  const codeText = gameElement('div');
+  if (room?.code) {
+    let where = '';
+    try { const link = new URL(room.inviteUrl); where = link.host + link.pathname; } catch {}
+    codeText.append(gameElement('small', {text: 'Room code'}), gameElement('strong', {text: room.code}));
+    if (where) codeText.append(gameElement('span', {text: where}));
+  } else {
+    codeText.append(gameElement('small', {text: 'No phone room yet'}),
+      gameElement('span', {text: 'Start a room on the Couch Party Games home page, then open Ringout.'}));
+  }
+  code.append(codeText);
+  if (compact) {
+    const more = gameElement('p', {className: 'join-more'});
+    more.append(gameElement('b', {text: 'More players?'}), ' Scan or enter the code to join. Short on people? Add CPU fighters on the next screen.');
+    guide.replaceChildren(code, more);
+    return;
+  }
+  const steps = gameElement('ol', {className: 'join-steps'});
+  for (const [lead, rest] of [['Scan the code', ' with your phone camera, or type the room code'], ['Tap Join', ' on your phone'], ['Pick a look', ', then tap Ready']]) {
+    const item = document.createElement('li');
+    const text = gameElement('span');
+    text.append(gameElement('b', {text: lead}), rest);
+    item.append(text);
+    steps.append(item);
+  }
+  const card = gameElement('div', {className: 'join-card'});
+  card.append(code, steps);
+  const pitch = gameElement('p', {className: 'join-pitch'});
+  pitch.append(gameElement('b', {text: 'How to win:'}), ' shove everyone else off the platform. Fight 1 is just Push and Dash. New moves unlock as you play.');
+  const demo = gameElement('button', {text: 'Watch CPUs play'});
+  demo.id = 'watchDemo';
+  demo.addEventListener('click', startDemo);
+  const keyboard = gameElement('span');
+  keyboard.append('No phone? Press ', gameElement('kbd', {text: 'Enter'}), ' to play on this keyboard');
+  const actions = gameElement('div', {className: 'join-actions'});
+  actions.append(demo, keyboard);
+  guide.replaceChildren(card, pitch, actions);
 }
 
 function togglePause() {
@@ -436,26 +560,65 @@ function togglePause() {
 }
 
 const baseRules = {wins:2, coop:false, teams:false, friendlyPush:true, cards:false, walls:true, terrain:true, hazards:true,
-  bananas:true, superDash:true, dodge:true, difficulty:1, draftEvery:2};
+  bananas:true, superDash:true, dodge:true, difficulty:1, draftEvery:2, learn:false, cpus:0};
+// Party modes teach as they go: fight 1 is Push and Dash only, later fights unlock the rest.
+const partyRules = {learn:true};
+const learningModes = new Set(['versus','rounds','team','coop','hill','crown','stocks','crush','fuse']);
 const modeSettings = {
-  versus:{...baseRules},
-  rounds:{...baseRules,wins:5,cards:true,kinetic:true,terrain:false,bananas:false,hazards:false,superDash:false},
+  versus:{...baseRules,...partyRules},
+  rounds:{...baseRules,...partyRules,wins:5,cards:true,kinetic:true,terrain:false,bananas:false,hazards:false,superDash:false},
   tricks:{...baseRules,wins:3,cards:true,roundsPreset:true,divergence:true,mirrorTricks:false,minFights:4},
   classic:{...baseRules,wins:2,cards:true,radicalCards:true,roundsPreset:true},
   builds:{...baseRules,wins:2,cards:true,roundsPreset:true,divergence:true,mirrorTricks:false,minFights:3},
   story:{...baseRules,coop:true,story:true,chapter:1,cards:true,draftEvery:1,walls:false,friendlyPush:false},
-  coop:{...baseRules,coop:true,cards:true,walls:false},
-  team:{...baseRules,teams:true,friendlyPush:false},
-  custom:{...baseRules},
+  coop:{...baseRules,...partyRules,coop:true,cards:true,walls:false},
+  team:{...baseRules,...partyRules,teams:true,friendlyPush:false},
+  custom:{...baseRules,...partyRules},
   draft:{...baseRules,wins:3,preDraft:true,cardsPerPlayer:4},
-  hill:{...baseRules,objective:'hill',walls:false,goal:20},
-  crown:{...baseRules,objective:'crown',goal:24},
-  stocks:{...baseRules,objective:'stocks',stocks:3},
-  crush:{...baseRules,objective:'crush',walls:false,shrink:24},
-  fuse:{...baseRules,objective:'fuse',fuse:9},
+  hill:{...baseRules,...partyRules,objective:'hill',walls:false,goal:20},
+  crown:{...baseRules,...partyRules,objective:'crown',goal:24},
+  stocks:{...baseRules,...partyRules,objective:'stocks',stocks:3},
+  crush:{...baseRules,...partyRules,objective:'crush',walls:false,shrink:24},
+  fuse:{...baseRules,...partyRules,objective:'fuse',fuse:9},
 };
 let rules = {...baseRules};
 let editingMode = null;
+
+const moveLessons = [
+  {key:'parry', level:2, name:'Parry', how:'Tap Parry just before a push reaches you to bounce it back.'},
+  {key:'super', level:3, name:'Super Dash', how:'Tap Dash twice and keep holding to launch a long Super Dash.'},
+];
+function lessonLevel() {
+  return endless ? wave : fightNumber;
+}
+function moveUnlocked(key) {
+  if (!rules.learn) return true;
+  const level = lessonLevel();
+  if (key === 'parry' || key === 'emote') return level >= 2;
+  if (key === 'super' || key === 'overcharge') return level >= 3;
+  return true;
+}
+function lessonFor(level) {
+  if (!rules.learn) return null;
+  return moveLessons.find(lesson => lesson.level === level && (lesson.key !== 'super' || rules.superDash) &&
+    (lesson.key !== 'parry' || rules.dodge)) || null;
+}
+function moveGuide() {
+  const moves = [['Push','Hold, aim, let go'],['Dash','Tap to lunge']];
+  if (rules.dodge && moveUnlocked('parry')) moves.push(['Parry','Tap as a push arrives']);
+  if (rules.superDash && moveUnlocked('super')) moves.push(['Super Dash','Double-tap Dash, hold']);
+  if (rules.divergence) moves.push(['Trick','Your drafted move']);
+  else if (moveUnlocked('emote')) moves.push(['Emote','Show off']);
+  const fresh = lessonFor(lessonLevel());
+  const guide = get('moveGuide');
+  guide.replaceChildren(...moves.map(([name,how]) => {
+    const chip = gameElement('span', {className: 'move-chip' + (fresh && fresh.name === name ? ' new-move' : '')});
+    chip.append(gameElement('b', {text: name}), gameElement('small', {text: how}));
+    return chip;
+  }));
+  const upcoming = rules.learn && moveLessons.find(lesson => lesson.level > lessonLevel() && lessonFor(lesson.level));
+  if (upcoming) guide.append(gameElement('small', {className: 'move-next', text: (endless ? 'Next wave unlocks ' : 'Next fight unlocks ') + upcoming.name}));
+}
 const modeNames = {versus:'Versus',rounds:'Rounds',tricks:'Trick Draft',builds:'Rounds · Quick',classic:'Classic Rounds',team:'Team Battle',draft:'Draft Battle',coop:'Endless co-op',story:'Co-op Story',custom:'Custom',...Object.fromEntries(Object.entries(extraModes).map(([key,value])=>[key,value.name]))};
 const settingChoices = {
   radicalCards:['Radical cards',[false,true]],
@@ -470,6 +633,8 @@ const settingChoices = {
   wins:['Wins to finish',[1,2,3,4,5,7]],
   cards:['Card drafts',[false,true]],
   difficulty:['CPU difficulty',[.8,1,1.25],['Relaxed','Standard','Intense']],
+  cpus:['CPU fighters',[0,1,2,3,4,5],['None','1','2','3','4','5']],
+  learn:['Moves',[true,false],['Learn as you go','All moves now']],
   draftEvery:['Draft every',[1,2,3,4],['1 wave','2 waves','3 waves','4 waves']],
   friendlyPush:['Friendly pushes',[false,true]],
   walls:['Walls',[false,true]], terrain:['Terrain changes',[false,true]],
@@ -480,6 +645,13 @@ const settingChoices = {
 function editMode(mode) {
   if (setup || state !== 'menu') return;
   editingMode = mode;
+  const options = modeSettings[mode];
+  // A solo player or a lone pair still gets a full arena: fill empty seats with CPU fighters.
+  const humans = humanSlots().length;
+  if (!options.coop) {
+    const wanted = options.teams ? (humans % 2 ? 1 : 0) + (humans < 2 ? 2 : 0) : humans < 2 ? 2 : 0;
+    options.cpus = Math.min(6 - humans, Math.max(options.cpus || 0, wanted));
+  }
   show('menu', '', modeNames[mode], mode === 'story' ? storyChapters[modeSettings.story.chapter-1].intro : extraModes[mode]?.text || '', 'Start match');
   renderModeSettings();
   focusModeStart();
@@ -507,8 +679,11 @@ function renderModeSettings() {
     ? ['coop', ...(options.coop ? ['difficulty','draftEvery','friendlyPush'] : ['wins']), 'cards','walls','terrain','hazards','bananas','superDash','dodge']
     : options.objective ? ({hill:['goal'],crown:['goal','walls'],stocks:['stocks','walls'],crush:['shrink','wins'],fuse:['fuse','wins']})[options.objective]
     : options.story ? ['chapter','difficulty'] : options.coop ? ['difficulty','draftEvery','friendlyPush'] : options.preDraft ? ['cardsPerPlayer','wins','walls'] : options.kinetic ? ['wins'] : options.divergence ? ['wins','mirrorTricks'] : options.roundsPreset ? ['wins','walls','radicalCards'] : ['wins','walls'];
+  if (!options.coop && editingMode !== 'custom') fields.push('cpus', ...(options.cpus ? ['difficulty'] : []));
+  if (learningModes.has(editingMode)) fields.push('learn');
   const groups = editingMode === 'custom'
-    ? [['Match',fields.filter(key => ['coop','wins','difficulty','draftEvery','friendlyPush','cards'].includes(key))],
+    ? [['Match',[...fields.filter(key => ['coop','wins','difficulty','draftEvery','friendlyPush','cards'].includes(key)),
+        ...(options.coop ? [] : ['cpus', ...(options.cpus && !fields.includes('difficulty') ? ['difficulty'] : [])]), 'learn']],
        ['Arena', ['walls','terrain','hazards','bananas']],
        ['Abilities',['superDash','dodge']]]
     : [['Match settings',fields]];
@@ -526,6 +701,7 @@ function renderModeSettings() {
       const buttons = values.map((value,index) => {
         const button = gameElement('button');
         button.dataset.setting = key;
+        if (key === 'cpus' && humanSlots().length + value > 6) button.disabled = true;
         if (key === 'chapter' && value > storyProgress()+1) {
           button.disabled = true;
           button.title = 'Clear Chapter ' + (value-1) + ' to unlock';
@@ -536,14 +712,16 @@ function renderModeSettings() {
         button.setAttribute('aria-pressed',value === options[key]);
         button.addEventListener('click',() => {
           if (button.disabled || options[key] === value) return;
+          const before = options[key];
           options[key] = value;
           if (key === 'chapter') get('subtitle').textContent = storyChapters[value-1].intro;
-          if (key === 'coop') {
+          if (key === 'coop' || (key === 'cpus' && Boolean(value) !== Boolean(before))) {
             renderModeSettings();
-            get('modeSettings').querySelector(`[data-setting="coop"][data-option="${index}"]`)?.focus();
+            get('modeSettings').querySelector(`[data-setting="${key}"][data-option="${index}"]`)?.focus();
           } else {
             for (const [i,choice] of buttons.entries()) choice.setAttribute('aria-pressed', i === index);
           }
+          if (key === 'cpus') updateStart();
         });
         return button;
       });
@@ -557,6 +735,20 @@ function renderModeSettings() {
 }
 
 for (const button of modeButtons()) button.addEventListener('click', () => editMode(button.dataset.mode));
+function renderModeList() {
+  const more = get('modeChoices').querySelector('[data-more-modes]');
+  for (const button of modeButtons()) button.hidden = button.classList.contains('extra-mode') && !showAllModes;
+  if (!more) return;
+  more.querySelector('strong').textContent = showAllModes ? 'Fewer modes' : 'More modes';
+  more.querySelector('span').textContent = showAllModes ? 'Back to the four party picks' : 'King of the Hill, Hot Potato, drafts, story and custom rules';
+  more.querySelector('small').textContent = showAllModes ? '' : modeButtons().filter(button => button.classList.contains('extra-mode')).length + ' more';
+  get('modeChoices').classList.toggle('all-modes', showAllModes);
+}
+get('modeChoices').querySelector('[data-more-modes]')?.addEventListener('click', () => {
+  showAllModes = !showAllModes;
+  renderModeList();
+});
+renderModeList();
 
 function startDraftPass() {
   sharedDraft.pass++;
@@ -677,15 +869,20 @@ function pickCard(i, slot) {
 function updateStart() {
   const options = state === 'menu' && editingMode ? modeSettings[editingMode] : rules;
   const required = setup ? 1 : minimumPlayers(options);
-  get('action').disabled = isLobby() && slots.length < required;
-  for (const button of modeButtons()) button.disabled = slots.length < (['coop','story','custom'].includes(button.dataset.mode) ? 1 : 2);
+  const cpus = state === 'menu' && editingMode && !options.coop ? Math.min(options.cpus || 0, 6 - slots.length) : 0;
+  const people = humanSlots().length;
+  get('action').disabled = isLobby() && (people < 1 || people + cpus < required);
+  for (const button of modeButtons()) button.disabled = people < 1;
   get('joinCount').textContent = setup
-    ? slots.filter(slot => readyPlayers.has(slot)).length + ' / ' + slots.length + ' ready'
-    : slots.length + ' joined'
-    + (slots.length < required ? ' · ' + required + ' needed' : '');
+    ? slots.length ? slots.filter(slot => readyPlayers.has(slot)).length + ' / ' + slots.length + ' ready' : ''
+    : people + (people === 1 ? ' player' : ' players') + (cpus ? ' + ' + cpus + ' CPU' : '')
+    + (people + cpus < required ? ' · add a CPU or another phone to start' : '');
+  renderJoinGuide();
 }
 
 function setSetup(active) {
+  demoMatch = false;
+  removeCpuFighters();
   objective = storyTask = null;
   setup = active;
   editingMode = null;
@@ -693,7 +890,7 @@ function setSetup(active) {
   if (active) readyPlayers.clear();
   obstacles = [];
   show('menu', '', active ? 'Player setup' : 'Choose mode',
-    active ? 'Join on your phone. Customize your fighter, then tap Ready. Up to six players.' : '',
+    active ? 'Join on your phone, pick a look, then tap Ready. Up to six players.' : '',
     active ? '' : 'Start match');
   updateLobby();
 }
@@ -742,7 +939,7 @@ function renderLookMenu(slot, reveal = false) {
     tile.setAttribute('aria-pressed', look[field.key] === index);
     tile.setAttribute('aria-label', label);
     tile.disabled = locked;
-    tile.classList.toggle('browsing', slot >= 0 && cursor.tabCursor === undefined && cursor.option === index && !locked);
+    tile.classList.toggle('browsing', !isCpu(slot) && cursor.tabCursor === undefined && cursor.option === index && !locked);
     const icon = gameElement('span', {className: field.key === 'color' ? 'look-swatch' : 'look-icon'});
     if (field.key === 'color') icon.style.backgroundColor = palette[index];
     else if (field.key === 'emote') icon.textContent = emotes[index][1];
@@ -897,6 +1094,8 @@ function updateLobby() {
 }
 
 function deviceLabel(slot) {
+  if (isCpu(slot)) return 'CPU ' + cpuNames[(cpuSlotBase - slot) % cpuNames.length];
+  if (slot === keyboardSlot) return 'Keyboard';
   return window.couchJoinstick?.label(slot) || 'Player ' + (slots.indexOf(slot)+1);
 }
 function playerAccent(i) {
@@ -904,7 +1103,8 @@ function playerAccent(i) {
 }
 
 function join(slot) {
-  if (slots.includes(slot) || slots.length>=6 || !window.couchJoinstick?.reserved(slot)) return false;
+  if (demoMatch) stopDemo();
+  if (slots.includes(slot) || slots.length>=6 || (slot !== keyboardSlot && !window.couchJoinstick?.reserved(slot))) return false;
   if (!looks.has(slot)) {
     const saved = loadLook(slot);
     if (saved) looks.set(slot, saved);
@@ -920,9 +1120,48 @@ get('tryTrick').addEventListener('click',previewBuildTrick);
 get('pause').addEventListener('click', togglePause);
 window.addEventListener('blur', () => { if (state === 'playing') togglePause(); });
 
+// Keyboard fallback for a host without a phone: arrows or WASD move, Space pushes, Shift or K dashes,
+// L parries, E emotes, Enter selects or readies, Esc pauses.
+const keysDown = new Set();
+// A key tapped between two frames still counts as held for one frame.
+const keysTapped = new Set();
+let keyboardActive = false;
+const keyButtons = {0:['ShiftLeft','ShiftRight','KeyK','Enter'],1:['KeyL','Backspace'],2:['Space','KeyJ'],3:['KeyE','KeyI'],9:['Escape','KeyP']};
+window.addEventListener('keydown', event => {
+  if (event.target?.closest?.('input,textarea,select') || event.metaKey || event.ctrlKey || event.altKey) return;
+  const known = ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD',...Object.values(keyButtons).flat()];
+  if (!known.includes(event.code)) return;
+  // Mouse users keep normal button behavior until this keyboard joins as a player.
+  if (!keyboardActive && !['Enter','Space'].includes(event.code)) return;
+  keyboardActive = true;
+  keysDown.add(event.code);
+  keysTapped.add(event.code);
+  event.preventDefault();
+});
+window.addEventListener('keyup', event => keysDown.delete(event.code));
+window.addEventListener('blur', () => keysDown.clear());
+function keyboardPad() {
+  if (!keyboardActive) return null;
+  const tapped = new Set(keysTapped);
+  keysTapped.clear();
+  const down = code => keysDown.has(code) || tapped.has(code);
+  const axis = (minus, plus) => Number(plus.some(down)) - Number(minus.some(down));
+  const pressed = Array.from({length:17}, (_, n) => ({pressed:Boolean(keyButtons[n]?.some(down))}));
+  // In player setup Enter means Ready, everywhere else it selects.
+  if (setup && isLobby() && slots.includes(keyboardSlot) && down('Enter')) {
+    pressed[0] = {pressed:['ShiftLeft','ShiftRight','KeyK'].some(down)};
+    pressed[9] = {pressed:true};
+  }
+  return {index:keyboardSlot, phone:true, mapping:'standard', keyboard:true, buttons:pressed,
+    axes:[axis(['ArrowLeft','KeyA'],['ArrowRight','KeyD']), axis(['ArrowUp','KeyW'],['ArrowDown','KeyS']), 0, 0]};
+}
+
 function phoneInputs() {
-  const pads = (window.couchJoinstick?.sample() || []).filter(pad=>pad.phone);
+  const keyboard = keyboardPad();
+  const pads = [...(window.couchJoinstick?.sample() || []).filter(pad=>pad.phone), ...(keyboard ? [keyboard] : [])];
   connectedPads = new Map(pads.map(pad => [pad.index, pad]));
+  // Anyone pressing Join or Push during the CPU demo takes over the screen.
+  if (demoMatch && pads.some(pad => pad.buttons[0]?.pressed || pad.buttons[2]?.pressed)) stopDemo();
   for (const index of joinMotion) {
     if (!connectedPads.has(index)) joinMotion.delete(index);
   }
@@ -941,7 +1180,7 @@ function phoneInputs() {
   }
   for (const pad of pads) {
     if (pad.mapping !== 'standard') continue;
-    const active = pad.phone && !slots.includes(pad.index) ? Boolean(pad.buttons[0]?.pressed) : Math.hypot(pad.axes[0] || 0, pad.axes[1] || 0) > .48 ||
+    const active = pad.phone && !slots.includes(pad.index) ? Boolean(pad.buttons[0]?.pressed || (pad.keyboard && pad.buttons[2]?.pressed)) : Math.hypot(pad.axes[0] || 0, pad.axes[1] || 0) > .48 ||
       pad.buttons.some(button => button.pressed);
     if (active && !joinMotion.has(pad.index) && state === 'menu' && !editingMode && join(pad.index)) {
       // Consume the joining input so it cannot also activate a menu control.
@@ -1011,6 +1250,108 @@ function carryFerries(dt) {
     moveAxis(p,'y',after[index][1]-before[index][1]);
     p.wasFerryRider = true;
   }
+}
+
+const cpuNames = ['Bolt','Nudge','Shove','Tumble','Ricochet'];
+function addCpuFighters(count) {
+  removeCpuFighters();
+  const room = Math.max(0, 6 - slots.length);
+  for (let k = 0; k < Math.min(count, room); k++) {
+    const slot = cpuSlotBase - k;
+    const taken = new Set(slots.map((other,i) => lookFor(i).color));
+    const color = [...palette.keys()].find(index => !taken.has(index)) ?? k;
+    looks.set(slot, {color, shape:(k*3+2) % shapes.length, accessory:(k*2+1) % accessories.length, emote:k % emotes.length});
+    slots.push(slot);
+  }
+}
+function removeCpuFighters() {
+  for (let i = slots.length - 1; i >= 0; i--) if (isCpu(slots[i])) slots.splice(i, 1);
+}
+
+// CPU fighters for the free-for-all modes. They read the same inputs a phone sends.
+const aiDirections = Array.from({length:12}, (_, k) => [Math.cos(k * Math.PI / 6), Math.sin(k * Math.PI / 6)]);
+function nearestDrop(p, x, y, reach = 150) {
+  // The direction from (x, y) toward the closest ledge or hole, and how far away it is.
+  for (const distance of [30, 60, 90, 120, reach]) {
+    const open = aiDirections.filter(([dx, dy]) => !onPlatform(x + dx * distance, y + dy * distance, p));
+    if (open.length) {
+      const sx = open.reduce((sum, [dx]) => sum + dx, 0), sy = open.reduce((sum, [, dy]) => sum + dy, 0);
+      const length = Math.hypot(sx, sy);
+      // Drops on opposite sides (a narrow bridge) cancel out: report the first one but flag it as balanced.
+      return length > .3 * open.length ? {dx:sx / length, dy:sy / length, distance, balanced:false}
+        : {dx:open[0][0], dy:open[0][1], distance, balanced:true};
+    }
+  }
+  return null;
+}
+function fighterAI(i, dt) {
+  const idle = {x:0, y:0, charging:false, dash:false, dashHeld:false, dodge:false, inputLost:false};
+  const p = players?.[i];
+  if (!p || p.out || state !== 'playing') return idle;
+  const skill = rules.difficulty || 1;
+  const brain = p.ai ??= {think:0, holdFor:0, dodgeIn:-1, drift:Math.random()*Math.PI*2};
+  brain.think = Math.max(0, brain.think - dt);
+  const foes = players.filter((other, j) => j !== i && !other.out && !(rules.teams && other.team === p.team));
+  const dist = other => Math.hypot(other.x - p.x, other.y - p.y);
+  const target = foes.reduce((best, other) => !best || dist(other) < dist(best) ? other : best, null);
+  let mx = 0, my = 0, aimX, aimY, charging = false, dash = false, dodge = false;
+  const maxCharge = rules.kinetic ? kineticChargeTime : chargeMax;
+  if (target) {
+    const range = dist(target);
+    aimX = (target.x - p.x) / (range || 1);
+    aimY = (target.y - p.y) / (range || 1);
+    // Circle around to the far side of the target from its nearest ledge, then shove it over.
+    const drop = nearestDrop(target, target.x, target.y);
+    const lined = drop ? aimX * drop.dx + aimY * drop.dy : 0;
+    if (drop && lined < .55 && range < 160) {
+      const goalX = target.x - drop.dx * 56, goalY = target.y - drop.dy * 56;
+      if (onPlatform(goalX, goalY, p)) { mx = goalX - p.x; my = goalY - p.y; }
+      else { mx = target.x - p.x; my = target.y - p.y; }
+    } else {
+      mx = target.x - p.x; my = target.y - p.y;
+    }
+    if (p.charge > 0) {
+      charging = p.charge < brain.holdFor && range < 160;
+    } else if (range < 95 && p.pushCooldown <= 0 && brain.think === 0 && (lined > .2 || range < 55 || Math.random() < dt * 2)) {
+      charging = true;
+      // Shove harder when the target is close to falling.
+      const finisher = drop && drop.distance <= 90 && lined > .4;
+      const restless = matchTime - buildStartedAt > 18;
+      brain.holdFor = maxCharge * Math.min(.97, (finisher || restless ? .72 : .38) + Math.random() * .35 * skill);
+      brain.think = (.25 + Math.random() * .55) / skill;
+    }
+    let lane = true;
+    for (let step = 1; step <= 6 && lane; step++) lane = onPlatform(p.x + aimX * step * 26, p.y + aimY * step * 26, p);
+    if (lane && lined > .5 && range > 90 && range < 190 && p.dashCooldown <= 0 && p.charge === 0 && Math.random() < dt * 1.6 * skill) dash = true;
+    // Parry a charged push that is about to land.
+    const threat = foes.find(other => other.charge > .3 && dist(other) < 110 &&
+      (other.fx * (p.x - other.x) + other.fy * (p.y - other.y)) / (dist(other) || 1) > .7);
+    if (threat && rules.dodge && moveUnlocked('parry') && p.dodgeCooldown === 0 && brain.dodgeIn < 0 && Math.random() < .3 * skill) brain.dodgeIn = .1 + Math.random() * .25 / skill;
+    if (!threat) brain.dodgeIn = -1;
+  } else {
+    brain.drift += dt * .8;
+    mx = Math.cos(brain.drift); my = Math.sin(brain.drift);
+  }
+  if (brain.dodgeIn >= 0) {
+    brain.dodgeIn -= dt;
+    if (brain.dodgeIn < 0) { dodge = true; brain.dodgeIn = -1; }
+  }
+  let length = Math.hypot(mx, my) || 1;
+  mx /= length; my /= length;
+  // Back away from a nearby ledge or hole before chasing anyone.
+  const own = nearestDrop(p, p.x, p.y, 60);
+  if (own && !own.balanced && (own.distance <= 30 || (own.distance <= 60 && mx * own.dx + my * own.dy > .4))) {
+    const toward = mx * own.dx + my * own.dy;
+    if (toward > -.2) {
+      mx -= own.dx * (1.2 + toward);
+      my -= own.dy * (1.2 + toward);
+      length = Math.hypot(mx, my) || 1;
+      mx /= length; my /= length;
+    }
+    if (aimX !== undefined && aimX * own.dx + aimY * own.dy > .3) dash = false;
+  }
+  const pace = (target && dist(target) < 50 ? .4 : .85) * Math.min(1, .78 + skill * .18);
+  return {x:mx * pace, y:my * pace, aimX, aimY, charging, dash, dashHeld:dash, dodge, inputLost:false};
 }
 
 function cpuInput(cpu, dt) {
@@ -1629,8 +1970,16 @@ function storyMap(number = wave) {
 
 function showEncounterCountdown() {
   const encounter = rules.story && storyChapter().encounters[wave-1];
+  const lesson = lessonFor(lessonLevel());
   if (encounter) show('countdown','Chapter '+rules.chapter+' · '+encounter.name,'3',encounter.brief);
-  else show('countdown',currentMap.name,'3');
+  else if (lesson) {
+    // Give a new move a beat longer on screen so everyone can read it.
+    timer += 1.6;
+    show('countdown','New move unlocked · '+lesson.name,'3',lesson.how);
+  } else if (rules.learn && lessonLevel() === 1) {
+    timer += 1.2;
+    show('countdown',currentMap.name+' · Knock everyone off','3','Hold Push to charge, aim, and let go to shove. Tap Dash to lunge.');
+  } else show('countdown',currentMap.name,'3');
 }
 
 function windDrift(zone,x,y,time,resistant) {
@@ -1754,8 +2103,13 @@ function advanceWave() {
   get('respawn').textContent = '';
   timer = 2.35;
   countdown = 0;
+  const lesson = lessonFor(wave);
   if (rules.story) showEncounterCountdown();
-  else show('countdown', 'WAVE ' + wave, '3');
+  else if (lesson) {
+    timer += 1.6;
+    show('countdown', 'Wave ' + wave + ' · New move unlocked: ' + lesson.name, '3', lesson.how);
+  } else show('countdown', 'WAVE ' + wave, '3');
+  moveGuide();
 }
 
 function updateEndless(dt) {
@@ -1977,7 +2331,7 @@ function move(inputs, dt) {
       p.fy=aimY/magnitude;
     }
     input = inputs[i] = buildControl(p,input,dt);
-    if (input.emote && matchTime >= (p.emoteReady || 0)) {
+    if (input.emote && moveUnlocked('emote') && matchTime >= (p.emoteReady || 0)) {
       p.emoteUntil = matchTime + emoteDuration;
       p.emoteReady = matchTime + 2;
       if (p.recallPoint) {
@@ -2014,7 +2368,7 @@ function move(inputs, dt) {
       p.superCharge = 0;
       return;
     }
-    if (rules.dodge && input.dodge && p.dodgeCooldown === 0 && p.dash <= 0 && p.slide <= 0) {
+    if (rules.dodge && moveUnlocked('parry') && input.dodge && p.dodgeCooldown === 0 && p.dash <= 0 && p.slide <= 0) {
       cardOnDodge(p);
       if (rules.divergence || rules.kinetic) {p.vx*=.61;p.vy*=.61;}
 
@@ -2031,7 +2385,7 @@ function move(inputs, dt) {
     }
     const jammed = cardObjects.some(object=>object.kind==='jammer' && activeCardObject(object) && nearPoint(p,object,object.radius));
     if (jammed && p.superCharge>0) p.superCharge=0;
-    if (rules.superDash && !jammed && p.slide<=0 && input.dash && p.superWindow > 0) {
+    if (rules.superDash && moveUnlocked('super') && !jammed && p.slide<=0 && input.dash && p.superWindow > 0) {
       p.superWindow = 0;
       p.superCharge = superWindup;
     }
@@ -2128,7 +2482,7 @@ function move(inputs, dt) {
           p.chargeShieldUntil = matchTime + .6;
           flash('marker',p.x,p.y,'#93eaff',30,.6);
         }
-        if (!rules.kinetic && matchTime-p.fullSince >= fullChargeGrace) {
+        if (!rules.kinetic && moveUnlocked('overcharge') && matchTime-p.fullSince >= fullChargeGrace) {
           cardOvercharge(p);
           p.vx -= 680*p.fx;
           p.vy -= 680*p.fy;
@@ -2507,8 +2861,8 @@ function showResults(winner, chapterCleared = false) {
   resetRoundCards();
   show('match', rules.story ? storyChapter().title : endless ? 'CO-OP RUN COMPLETE' : 'VERSUS MATCH COMPLETE',
     rules.story ? chapterCleared ? 'Chapter cleared' : 'Chapter failed' : endless ? knockouts + ' CPU KOs' : rules.teams ? teamNames[winner] + ' wins' : deviceLabel(slots[winner]) + ' WINS',
-    (rules.story ? chapterCleared ? storyChapter().ending : 'Encounter ' + wave + ' of 3 · ' + knockouts + ' KOs' : endless ? 'Wave ' + wave + ' · Best for these rules: wave ' + record.wave + ', ' + record.knockouts + ' KOs' : rules.teams ? teamScore.join(' – ') : objective ? extraModes[rules.objective].name : rounds + ' scored rounds') + ' · ' + duration + ' played',
-    rules.story ? 'Replay chapter' : 'Play again');
+    (rules.story ? chapterCleared ? storyChapter().ending : 'Encounter ' + wave + ' of 3 · ' + knockouts + ' KOs' : endless ? 'Wave ' + wave + ' · Best for these rules: wave ' + record.wave + ', ' + record.knockouts + ' KOs' : rules.teams ? teamScore.join(' – ') : objective ? extraModes[rules.objective].name : rounds + (rounds === 1 ? ' fight' : ' fights')) + ' · ' + duration + ' played',
+    rules.story ? 'Replay chapter' : 'Rematch');
   const order = matchStats.map((_, i) => i);
   if (rules.teams) order.sort((a,b) => Number(b%2===winner)-Number(a%2===winner) || a-b);
   else if (!endless) order.sort((a, b) => score[b] - score[a] || a - b);
@@ -2543,20 +2897,28 @@ get('pauseMenu').addEventListener('click', () => {
 function canStart(options) {
   const count = slots.filter(slot => slot < 0 || connectedPads.has(slot) ||
     (state !== 'match' && !window.couchJoinstick?.reserved(slot))).length;
-  return count >= minimumPlayers(options);
+  const cpus = state === 'menu' && !options.coop ? Math.min(options.cpus || 0, 6 - slots.length) : 0;
+  return humanSlots().length > 0 && count + cpus >= minimumPlayers(options);
 }
 
 function updateResultsLock() {
   const remaining = Math.max(0, Math.ceil((transitionTime - performance.now()) / 1000));
   get('action').disabled = remaining > 0 || !canStart(rules);
   get('resultsLobby').disabled = remaining > 0;
+  get('nextGame').disabled = remaining > 0;
   const label = remaining ? 'Continue in ' + remaining + 's'
-    : 'Use your phone to browse and select';
+    : demoMatch ? 'Tap Join on your phone to play' : 'Tap Rematch on your phone, or move and tap Select';
   updateGameText(get('shortcut'), label);
 }
 
 get('resultsLobby').addEventListener('click', () => {
   if (state === 'match' && performance.now() >= transitionTime) setSetup(false);
+});
+// Next game: everyone heads back to the launcher together to pick another game.
+get('nextGame').addEventListener('click', () => {
+  if (state !== 'match' || performance.now() < transitionTime) return;
+  if (window.couchJoinstick?.backToLobby) window.couchJoinstick.backToLobby();
+  else document.querySelector('a[href="../"]')?.click();
 });
 
 function finishRound(winner, tiebreak = false) {
@@ -3088,15 +3450,15 @@ get('scores').addEventListener('pointerleave', () => { get('statTip').hidden = t
 get('scores').addEventListener('focusout', () => { get('statTip').hidden = true; });
 
 function menuRows() {
-  if (state === 'match') return [[get('action'),get('resultsLobby')]];
+  if (state === 'match') return [[get('action'),get('resultsLobby'),get('nextGame')]];
   if (state === 'paused') return [[get('action'),get('pauseMenu')]];
   if (editingMode) {
     const settings = [...get('modeSettings').querySelectorAll('.settings-options')]
       .map(group=>[...group.children]);
     return [[get('modeBack'),get('action')],...settings];
   }
-  const modes = modeButtons();
-  const columns = window.matchMedia?.('(max-width:480px)').matches ? 1 : window.matchMedia?.('(max-width:760px)').matches ? 2 : 3;
+  const modes = [...get('modeChoices').children].filter(button => !button.hidden);
+  const columns = window.matchMedia?.('(max-width:480px)').matches ? 1 : window.matchMedia?.('(max-width:760px)').matches || !showAllModes ? 2 : 3;
   const rows = [];
   for (let i=0;i<modes.length;i+=columns) rows.push(modes.slice(i,i+columns));
   const themeMenu = get('themeMenu');
@@ -3176,24 +3538,33 @@ function describeRingoutPhones() {
   for(const [slot] of connectedPads) {
     const i=slots.indexOf(slot);
     if(i<0) {
-      const canJoin=state==='menu' && !editingMode && slots.length<6;
-      describe(slot,canJoin?{0:'Join'}:{},slots.length>=6?'All six seats are taken.':'Join from the player setup screen.');
+      const canJoin=(demoMatch || (state==='menu' && !editingMode)) && humanSlots().length<6;
+      describe(slot,canJoin?{0:'Join'}:{},humanSlots().length>=6?'All six seats are taken.':canJoin?'Tap Join to grab a fighter.':'You can join when this match ends.');
     } else if(setup && isLobby()) {
       describe(slot,{0:'Select',1:'Next tab',9:readyPlayers.has(slot)?'Unready':'Ready'},
-        'Look at the shared screen. Move to choose shape, accessory and emote. Your profile supplies your name and outline color.');
+        'Look at the TV. Move to browse, tap Select to choose, Next tab for more. Tap Ready when you like your fighter.');
     } else if(state==='kineticDraft' || state==='draft') {
       const draft=phoneDraftView(i);
       describe(slot,draft?.unlocked?{0:'Pick',...(startingDraft && rules.divergence?{3:'Try Trick'}:{})}:{},
-        draft?'Look at your phone. Choose one upgrade, then return to the arena.':'Pick accepted or waiting for your turn. Watch the shared screen.',{draft});
+        draft?'Look at your phone. Choose one upgrade, then return to the arena.':'Pick accepted or waiting for your turn. Watch the TV.',{draft});
     } else if(state==='playing') {
       const p=players[i];
       const ghost=p.out && p.ghost;
-      describe(slot,ghost?{2:'Last Word'}:p.out?{}:{0:'Dash',1:'Parry',2:'Push',3:rules.divergence?'Trick':'Emote',9:'Pause'},
-        ghost?'Watch your ghost. Aim and tap Last Word after its windup.':p.out?'You are out. Watch the arena.':'Watch the arena. Hold Push, aim, then release.',{active:true});
-    } else if(state==='countdown') describe(slot,{},'Watch the arena. Get ready.',{active:true});
-    else if(state==='round') describe(slot,roundDelay===0?{0:'Continue'}:{},'Watch the shared screen for the next round.');
+      const moves={0:'Dash',2:'Push',9:'Pause'};
+      if(rules.dodge && moveUnlocked('parry')) moves[1]='Parry';
+      if(rules.divergence) moves[3]='Trick';
+      else if(moveUnlocked('emote')) moves[3]='Emote';
+      const fresh=lessonFor(lessonLevel());
+      describe(slot,ghost?{2:'Last Word'}:p.out?{}:moves,
+        ghost?'Watch your ghost. Aim and tap Last Word after its windup.':p.out?'You are out. Watch the arena.':
+        fresh?'New move: '+fresh.name+'. '+fresh.how:'Hold Push, aim, and let go to shove. Tap Dash to lunge.',{active:true});
+    } else if(state==='countdown') {
+      const fresh=lessonFor(lessonLevel());
+      describe(slot,{},fresh?'New move: '+fresh.name+'. '+fresh.how:'Get ready. Hold Push, aim, and let go to shove.',{active:true});
+    }
+    else if(state==='round') describe(slot,roundDelay===0?{0:'Continue'}:{},'Watch the TV for the next round.');
     else describe(slot,{0:'Select',...(state==='menu'?{1:editingMode?'Back':'All games'}:{}),
-      ...(state==='paused'?{9:'Resume'}:state==='match'?{9:'Rematch'}:editingMode?{9:'Start'}:{})},'Move to browse the shared screen.');
+      ...(state==='paused'?{9:'Resume'}:state==='match'?{9:'Rematch'}:editingMode?{9:'Start'}:{})},'Move to browse the TV menu, then tap Select.');
   }
   return descriptions;
 }
@@ -3204,10 +3575,17 @@ function frame(now) {
   last = now;
   drawLobbyEmotes(now);
   const inputs = phoneInputs().map((pad, i) => readInput(i, pad));
+  if (state === 'playing') slots.forEach((slot, i) => { if (isCpu(slot)) inputs[i] = fighterAI(i, dt); });
   for(let i=0;i<humanCount;i++) if(players?.[i]) players[i].color=playerAccent(i);
-  if(state==='playing' && slots.length && slots.every(slot=>!connectedPads.has(slot))) togglePause();
+  const people = humanSlots();
+  if(state==='playing' && people.length && people.every(slot=>!connectedPads.has(slot))) togglePause();
+  tickDemo(now);
   if (state === 'match') updateResultsLock();
   if (state === 'kineticDraft') {
+    // CPU fighters take a moment, then pick like a person would.
+    kineticDraft.picks.forEach((pick,i) => {
+      if (pick && !pick.done && isCpu(slots[i]) && now >= kineticDraft.lockedUntil + 600 + i*250) kineticPick(i,Math.floor(Math.random()*pick.offers.length));
+    });
     tickKineticDraft(inputs,now);
     draw();
     requestAnimationFrame(frame);
@@ -3222,13 +3600,15 @@ function frame(now) {
   if (state === 'draft') {
     const player = draftQueue[0];
     const slot = slots[player];
-    if (slot >= 0 && !connectedPads.has(slot)) {
+    if (isCpu(slot)) {
+      if (now >= transitionTime + 900) pickCard(Math.floor(Math.random()*choices.length),slot);
+    } else if (slot >= 0 && !connectedPads.has(slot)) {
       if (draftDisconnectedAt === null) {
         draftDisconnectedAt = now;
         get('subtitle').textContent = 'Reconnect ' + deviceLabel(slots[player]) + '’s phone. An automatic pick follows in a moment.';
       }
       if (now-draftDisconnectedAt >= 4500) pickCard(selected,slot);
-    } else if (slot >= 0) {
+    } else {
       if (draftDisconnectedAt !== null) {
         draftDisconnectedAt = null;
         get('subtitle').textContent = 'Choose on your phone';
@@ -3254,10 +3634,10 @@ function frame(now) {
     }
   } else if (isLobby() && setup) {
     inputs.forEach((input, i) => {
-      if (setup && slots[i] >= 0) browseLook(slots[i], input);
+      if (setup && !isCpu(slots[i])) browseLook(slots[i], input);
     });
   } else if (isLobby() || state === 'paused') {
-    const navigation = inputs.find((input, i) => slots[i] >= 0 &&
+    const navigation = inputs.find((input, i) => !isCpu(slots[i]) &&
       (input.left || input.right || input.up || input.down || input.dash || input.accessory));
     if (navigation) navigateMenu(navigation);
   }

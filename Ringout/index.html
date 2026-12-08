@@ -30,14 +30,16 @@
 <summary aria-label="Game help">?</summary>
 <div class="help-panel">
 <h2>How to play</h2>
-<p>Stay on the platform and knock opponents off. Hold and release Push to charge it, even while dashing. Hold past the red full-charge timer to launch yourself backward. Ferry riders are protected while off the dock. Double-tap Dash, hold to aim, and keep holding until Super Dash launches. Release early to cancel. Dodge just before a push to parry it.</p>
-<p>On your phone, move with the left stick and aim with the middle stick. X holds Push, A dashes, B parries, and Y uses Trick or Emote. The center button starts, pauses, or resumes. Release Push to launch. Return to the launcher to pair phones.</p>
+<p>Shove everyone else off the platform. Last fighter standing wins the fight.</p>
+<p><b>Push</b> Hold it, aim with the aiming stick, and let go to shove. Longer holds shove harder.<br><b>Dash</b> Tap to lunge. Running into someone knocks them back.<br><b>Parry</b> Unlocks in fight 2. Tap it just before a push reaches you.<br><b>Super Dash</b> Unlocks in fight 3 in Versus. Tap Dash twice and keep holding.<br><b>Emote</b> Unlocks in fight 2. Pure showing off.</p>
+<p>Move with the left stick. Tap Pause in the middle of your phone to stop the match. Pick Moves · All moves now in a mode's settings to skip the lessons.</p>
+<p><b>No phone?</b> Press Enter to join on this keyboard. Arrows or WASD move, Space pushes, Shift dashes, L parries, E emotes, Esc pauses.</p>
 <button id="haptics" type="button" aria-pressed="true">Phone feedback · On</button>
 <h3>Modes</h3>
-<p><b>Versus</b> First to two round wins.<br><b>Rounds</b> Everyone starts with the same moves. Hold and release to launch nearby fighters. Upgrades change the shove’s reach, shape, or what happens when it lands. After a fight, everyone except the winner picks an upgrade at the same time. First to five with the outright lead wins. Trick Draft and Classic Rounds keep their original card pools.<br><b>Endless co-op</b> Fight CPU waves and draft every two clears.</p>
-<p>During drafts, check your build and look for offers marked <b>Combos with</b>. Aim with the phone’s aiming stick. Tap push to bat arrows or move mines. A colored ring or countdown marks an incoming effect. A ghost with <b>Last Word</b> can aim and tap push once after the windup.</p>
+<p><b>Rounds</b> After each fight, everyone except the winner picks an upgrade on their phone. First to five with the outright lead wins.<br><b>Versus</b> A quick brawl. First to two fight wins.<br><b>Team Battle</b> Two teams, and you can't shove your own side.<br><b>Endless co-op</b> Everyone against CPU waves.<br>Short on people? Add CPU fighters in any mode's settings.</p>
+<p>During drafts, read the cards on your phone and look for <b>Combos with</b>. A colored ring or countdown on the floor marks an incoming effect. A ghost with <b>Last Word</b> can aim and tap Push once after the windup.</p>
 <h3>Player setup</h3>
-<p>Join and Ready on your phone. Use Move and A to customize your shape and accessory on the shared screen. Your saved profile controls your nickname and outline color.</p>
+<p>Tap Join on your phone. Move to browse looks on the TV, tap Select to choose, and tap Ready. Your phone profile sets your name and outline color.</p>
 </div></details></div></header>
 <section class="scoreboard" aria-label="Scoreboard">
 <div class="round"><strong id="round">ROUND 01</strong><small id="format">BEST OF THREE</small></div>
@@ -46,30 +48,33 @@
 <section class="arena" aria-label="Ringout arena">
 <canvas id="field" width="1000" height="480" aria-label="Ringout game arena"></canvas>
 <div id="arenaNotice" hidden aria-live="polite"></div>
+<div id="demoBanner" hidden><strong>CPU demo</strong><span>Tap Join on your phone or press Enter to play</span></div>
 <div class="overlay" id="overlay">
 <small id="eyebrow">FIRST TO TWO WINS</small>
 <h1 id="title">RINGOUT</h1>
 <p id="subtitle">Push your opponent off the platform.</p>
 <div id="results" tabindex="0" hidden></div>
-<div class="actions"><button id="modeBack" type="button" hidden>‹ All modes</button><button id="action" type="button">Start match</button><button id="pauseMenu" hidden>Main menu</button><button id="resultsLobby" hidden>Back to lobby</button><button id="customize" hidden>Customize</button></div>
+<div class="actions"><button id="modeBack" type="button" hidden>‹ All modes</button><button id="action" type="button">Start match</button><button id="pauseMenu" hidden>Main menu</button><button id="resultsLobby" hidden>Change mode</button><button id="nextGame" hidden>Next game</button><button id="customize" hidden>Customize</button></div>
 <div id="modeChoices" hidden aria-label="Choose a game mode">
-<button data-mode="versus"><i class="mode-icon" style="--icon:0" aria-hidden="true"></i><strong>Versus</strong><span>First to 2 wins</span><small>2+ players</small></button>
-<button data-mode="rounds"><i class="mode-icon" style="--icon:1" aria-hidden="true"></i><strong>Rounds</strong><span>Lose the fight · Build your comeback</span><small>2+ players</small></button>
-<button data-mode="tricks"><i class="mode-icon" style="--icon:1" aria-hidden="true"></i><strong>Trick Draft</strong><span>Pick a special move first</span><small>2+ players</small></button>
-<button data-mode="builds"><i class="mode-icon" style="--icon:1" aria-hidden="true"></i><strong>Rounds · Quick</strong><span>Three-fight minimum</span><small>2+ players</small></button>
-<button data-mode="classic"><i class="mode-icon" style="--icon:1" aria-hidden="true"></i><strong>Classic Rounds</strong><span>Original upgrade deck</span><small>2+ players</small></button>
-<button data-mode="draft"><i class="mode-icon" style="--icon:2" aria-hidden="true"></i><strong>Draft Battle</strong><span>Build from a shared deck</span><small>2+ players</small></button>
-<button data-mode="team"><i class="mode-icon" style="--icon:3" aria-hidden="true"></i><strong>Team Battle</strong><span>Two teams · No friendly pushes</span><small>2+ players</small></button>
-<button data-mode="coop"><i class="mode-icon" style="--icon:4" aria-hidden="true"></i><strong>Endless co-op</strong><span>Survive CPU waves</span><small>1+ players</small></button>
-<button data-mode="hill"><i class="mode-icon" style="--icon:5" aria-hidden="true"></i><strong>King of the Hill</strong><span>Hold the zone alone</span><small>2+ players</small></button>
-<button data-mode="crown"><i class="mode-icon" style="--icon:6" aria-hidden="true"></i><strong>Crown Chase</strong><span>Steal the crown with a push</span><small>2+ players</small></button>
-<button data-mode="stocks"><i class="mode-icon" style="--icon:7" aria-hidden="true"></i><strong>Last Stock</strong><span>Outlast the other players</span><small>2+ players</small></button>
-<button data-mode="crush"><i class="mode-icon" style="--icon:8" aria-hidden="true"></i><strong>Closing Ring</strong><span>Fight as the boundary shrinks</span><small>2+ players</small></button>
-<button data-mode="fuse"><i class="mode-icon" style="--icon:9" aria-hidden="true"></i><strong>Hot Potato</strong><span>Pass the fuse with a push</span><small>2+ players</small></button>
-<button data-mode="story"><i class="mode-icon" style="--icon:2" aria-hidden="true"></i><strong>Co-op Story</strong><span>Three chapters · One connected story</span><small>1+ players</small></button>
-<button data-mode="custom"><i class="mode-icon" style="--icon:10" aria-hidden="true"></i><strong>Custom</strong><span>Choose your rules</span><small>1+ players</small></button>
+<button data-mode="rounds" class="featured"><i class="mode-icon" style="--icon:1" aria-hidden="true"></i><strong>Rounds</strong><span>Lose a fight, pick an upgrade, come back stronger</span><small>Best first game · 1–6 · 8 min</small></button>
+<button data-mode="versus" class="featured"><i class="mode-icon" style="--icon:0" aria-hidden="true"></i><strong>Versus</strong><span>Quick brawl · first to 2 wins</span><small>1–6 · 3 min</small></button>
+<button data-mode="team" class="featured"><i class="mode-icon" style="--icon:3" aria-hidden="true"></i><strong>Team Battle</strong><span>Two teams · No friendly pushes</span><small>1–6 · 4 min</small></button>
+<button data-mode="coop" class="featured"><i class="mode-icon" style="--icon:4" aria-hidden="true"></i><strong>Endless co-op</strong><span>Everyone vs CPU waves</span><small>1–6 · until you fall</small></button>
+<button data-more-modes type="button"><strong>More modes</strong><span>King of the Hill, Hot Potato, drafts, story and custom rules</span><small>11 more</small></button>
+<button class="extra-mode" data-mode="hill"><i class="mode-icon" style="--icon:5" aria-hidden="true"></i><strong>King of the Hill</strong><span>Hold the zone alone</span><small>1–6 players</small></button>
+<button class="extra-mode" data-mode="fuse"><i class="mode-icon" style="--icon:9" aria-hidden="true"></i><strong>Hot Potato</strong><span>Pass the fuse with a push</span><small>1–6 players</small></button>
+<button class="extra-mode" data-mode="stocks"><i class="mode-icon" style="--icon:7" aria-hidden="true"></i><strong>Last Stock</strong><span>Outlast the other players</span><small>1–6 players</small></button>
+<button class="extra-mode" data-mode="crush"><i class="mode-icon" style="--icon:8" aria-hidden="true"></i><strong>Closing Ring</strong><span>Fight as the boundary shrinks</span><small>1–6 players</small></button>
+<button class="extra-mode" data-mode="crown"><i class="mode-icon" style="--icon:6" aria-hidden="true"></i><strong>Crown Chase</strong><span>Steal the crown with a push</span><small>1–6 players</small></button>
+<button class="extra-mode" data-mode="draft"><i class="mode-icon" style="--icon:2" aria-hidden="true"></i><strong>Draft Battle</strong><span>Build from a shared deck</span><small>1–6 players</small></button>
+<button class="extra-mode" data-mode="tricks"><i class="mode-icon" style="--icon:1" aria-hidden="true"></i><strong>Trick Draft</strong><span>Pick a special move first</span><small>1–6 players</small></button>
+<button class="extra-mode" data-mode="builds"><i class="mode-icon" style="--icon:1" aria-hidden="true"></i><strong>Rounds · Quick</strong><span>Three-fight minimum</span><small>1–6 players</small></button>
+<button class="extra-mode" data-mode="classic"><i class="mode-icon" style="--icon:1" aria-hidden="true"></i><strong>Classic Rounds</strong><span>Original upgrade deck</span><small>1–6 players</small></button>
+<button class="extra-mode" data-mode="story"><i class="mode-icon" style="--icon:2" aria-hidden="true"></i><strong>Co-op Story</strong><span>Three chapters · One connected story</span><small>1–6 players</small></button>
+<button class="extra-mode" data-mode="custom"><i class="mode-icon" style="--icon:10" aria-hidden="true"></i><strong>Custom</strong><span>Choose your rules</span><small>1–6 players</small></button>
 </div>
 <div id="modeSettings" hidden aria-label="Mode settings"></div>
+<div id="joinGuide" hidden></div>
 <div id="lobby" tabindex="-1"><small id="joinCount" aria-live="polite"></small><div id="roster" aria-label="Joined players"></div></div>
 <div id="draftSpotlight" hidden aria-hidden="true"></div>
 <p id="draftBuild" hidden></p>
@@ -82,7 +87,7 @@
 </div>
 </section>
 
-<footer><span id="respawn" hidden aria-label="Respawn timers"></span><button id="pause" hidden>Pause <kbd>Esc</kbd></button></footer>
+<footer><span id="moveGuide" aria-label="Your moves"></span><span id="respawn" hidden aria-label="Respawn timers"></span><button id="pause" hidden>Pause <kbd>Esc</kbd></button></footer>
 </main>
 <div id="statTip" role="tooltip" hidden></div>
 </body>
