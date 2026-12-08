@@ -96,3 +96,6 @@ canvas[hidden],.postgame[hidden]{display:none}
 .join-card{display:flex;gap:10px;align-items:center;background:#f9d466;color:#1a1e22;padding:8px;margin-bottom:10px}
 .join-card[hidden]{display:none}.join-card img{background:#fff;padding:4px;image-rendering:pixelated;flex:none}
 .join-card small{color:#3b3a2c;font-size:11px}.join-card strong{display:block;font:bold clamp(26px,3vw,40px)/1 Menlo,monospace;letter-spacing:.12em}
+
+/* Fit the whole game on one TV screen: let the field shrink instead of the page scrolling. */
+@media (min-aspect-ratio: 4/3){.arena canvas{max-height:calc(100dvh - 420px);object-fit:contain}}
