@@ -768,3 +768,31 @@ test('achievements unlock once, celebrate new ones, credit old saves quietly, an
   assert.equal(play(training, 0, 'serve', order.id), true);
   assert.deepEqual(training.state.achievements, []);
 });
+
+test('a pastry party serves only dessert-rush recipes, tallies each barista, and trims its order goals', () => {
+  const {partyGoals, partyMenus, workFor} = globalThis.oscarCafe;
+  const cafe = createCafe({}, () => .3, false, {crewSize: 3, party: true, partyMenu: 'pastry'});
+  cafe.start();
+  for (let i = 0; i < 30; i++) cafe.tick(5);
+  assert.ok(cafe.state.stats.arrivals > 3);
+  const seen = new Set();
+  const fresh = createCafe({}, () => .7, false, {crewSize: 2, party: true, partyMenu: 'pastry'});
+  fresh.start();
+  for (let i = 0; i < 25; i++) {
+    fresh.state.orders.forEach(order => seen.add(order.recipe));
+    fresh.tick(4);
+  }
+  for (const recipe of seen) assert.ok(partyMenus.pastry.includes(recipe), 'recipe ' + recipe);
+  const order = fresh.state.orders.find(item => item.status === 'new');
+  assert.equal(play(fresh, 1, 'claim', order.id), true);
+  order.status = 'ready';
+  walk(fresh, 1, 'service');
+  assert.equal(play(fresh, 1, 'serve', order.id), true);
+  assert.deepEqual(fresh.state.stats.servedBy, [0, 1]);
+  const stats = {earned: 0, served: 0, cleaned: 0};
+  const rushOrders = Number(partyGoals(2, stats, 'rush')[1].label.match(/\d+/)[0]);
+  const pastryOrders = Number(partyGoals(2, stats, 'pastry')[1].label.match(/\d+/)[0]);
+  assert.ok(pastryOrders < rushOrders);
+  assert.equal(workFor({recipe: 16, stage: 0}).kind, 'knead');
+  assert.equal(createCafe().state.partyMenu, undefined);
+});

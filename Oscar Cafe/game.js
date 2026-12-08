@@ -374,7 +374,7 @@ function hud(player) {
   const fur = colors[coat(player).choice || coat(player).automatic]?.[1];
   const base = {seat: player + 1, fur, name: label(player), hat: hatFor(player)?.icon ?? ''};
   if (phase !== 'active' || !stats) return {...base, cash: ['lobby', 'shop'].includes(phase) ? cash : undefined};
-  const goals = training ? [] : party ? partyGoals(crewSize, stats) : medals(day, stats, cafe.state.pace);
+  const goals = training ? [] : party ? partyGoals(crewSize, stats, cafe.state.partyMenu) : medals(day, stats, cafe.state.pace);
   const remaining = Math.max(0, Math.ceil(shiftFor(day)[1] - time));
   return {...base, clock: training ? null : remaining, earned: stats.earned,
     stars: goals.filter(item => item.done).length, goals: goals.map(item => [item.label, item.done])};
@@ -512,7 +512,7 @@ function actionButton(title, fn, primary = false) {
 
 const localMode = () => relay && seats.slice(0, 2).every(id => connected.has(id)) ? 'phones' : 'practice';
 
-function startParty() {
+function startParty(menuStyle = 'rush') {
   const size = Math.min(4, pairedPhones());
   if (size < 2) return;
   audio.unlock();
@@ -520,7 +520,7 @@ function startParty() {
   // Seat the connected phones first so a party of three never waits on an empty seat.
   const phones = seats.filter(id => id !== null && connected.has(id));
   seats.splice(0, seats.length, ...phones, ...Array(4 - phones.length).fill(null));
-  cafe = createCafe({}, Math.random, false, {crewSize: size, party: true});
+  cafe = createCafe({}, Math.random, false, {crewSize: size, party: true, partyMenu: menuStyle});
   mode = 'phones';
   waiting = manualPause = false;
   cafe.start();
@@ -580,10 +580,13 @@ function paintNotice() {
       pair.href = new URL('#phone-room', shell.querySelector('.top>a').href);
       row.append(pair, actionButton(title + ' on this screen', () => start('practice')));
     }
-    const party = actionButton(phones >= 2 ? 'Party shift · ' + Math.min(4, phones) + ' players' : 'Party shift · needs 2–4 phones', startParty, !ready && phones >= 2);
+    const party = actionButton(phones >= 2 ? 'Party shift · ' + Math.min(4, phones) + ' players' : 'Party shift · needs 2–4 phones', () => startParty('rush'), !ready && phones >= 2);
     party.disabled = phones < 2;
     party.title = 'One 3-minute rush for 2 to 4 phones. It does not touch your campaign save.';
-    row.append(party, actionButton(relay && !ready ? 'Learn on this screen' : 'Learn the café', () => start(localMode(), true)));
+    const pastry = actionButton('Pastry party', () => startParty('pastry'));
+    pastry.disabled = phones < 2;
+    pastry.title = 'A 3-minute dessert rush: knead, stack and bake. It does not touch your campaign save.';
+    row.append(party, pastry, actionButton(relay && !ready ? 'Learn on this screen' : 'Learn the café', () => start(localMode(), true)));
   } else if (isPaused() && !countingDown()) {
     $('notice').hidden = true;
     return;
@@ -694,7 +697,7 @@ function menuOptions(forPhone = false) {
   const previewDay = day + Number(resume?.phase === 'shop');
   if (phase === 'results') {
     return [
-      {id: 'again', label: 'Play again', detail: 'Another 3-minute rush', primary: true, disabled: phones < 2},
+      {id: 'again', label: 'Play again', detail: cafe.state.partyMenu === 'pastry' ? 'Another pastry party' : 'Another 3-minute rush', primary: true, disabled: phones < 2},
       {id: 'campaign', label: 'Back to the café', detail: 'Story and menu'},
       ...(relay?.backToLobby ? [{id: 'lobby', label: 'Pick another game', detail: 'Back to the plaza'}] : []),
     ];
@@ -710,6 +713,8 @@ function menuOptions(forPhone = false) {
   }
   options.push({id: 'party', label: 'Party shift', detail: phones >= 2 ? '3-minute rush · ' + Math.min(4, phones) + ' players'
     : 'A 3-minute rush for 2 to 4 phones', primary: !ready && phones >= 2, disabled: phones < 2});
+  options.push({id: 'pastry-party', label: 'Pastry party', detail: phones >= 2 ? 'Knead, stack and bake · ' + Math.min(4, phones) + ' players'
+    : 'A dessert rush for 2 to 4 phones', disabled: phones < 2});
   options.push({id: 'learn', label: 'Learn the café', detail: 'A short, untimed tutorial'});
   if (!forPhone) {
     options.push({id: 'screen', label: relay ? 'Play on this screen' : storyTitle(),
@@ -725,7 +730,7 @@ function menuOptions(forPhone = false) {
 function chooseMenu(id) {
   const {phase} = cafe.state;
   if (phase === 'results') {
-    if (id === 'again') startParty();
+    if (id === 'again') startParty(cafe.state.partyMenu);
     if (id === 'campaign') leaveParty();
     if (id === 'lobby') relay?.backToLobby?.();
     return;
@@ -734,7 +739,8 @@ function chooseMenu(id) {
   if (phase !== 'lobby' || cafe.state.training) return;
   if (id === 'story' && localMode() === 'phones') start('phones');
   if (id === 'screen') start('practice');
-  if (id === 'party') startParty();
+  if (id === 'party') startParty('rush');
+  if (id === 'pastry-party') startParty('pastry');
   if (id === 'learn') start(localMode(), true);
   if (id === 'journal') $('journal-open').click();
   if (id === 'pace') {
@@ -756,7 +762,7 @@ function paintTitle() {
   }
   const invite = relay?.invite?.() ?? null;
   const crew = seats.map((id, player) => id !== null && connected.has(id)
-    ? {name: label(player), fur: colors[coat(player).choice || coat(player).automatic]?.[1]} : null);
+    ? {name: label(player), fur: colors[coat(player).choice || coat(player).automatic]?.[1], hat: hatFor(player)?.icon ?? ''} : null);
   const options = menuOptions();
   const key = JSON.stringify([day, resume?.phase, crew, options, invite?.code, history.length, gamepads.length]);
   if (key === titleKey) return;
@@ -802,7 +808,9 @@ function paintTitle() {
     use.setAttribute('href', 'staff.svg#staff');
     art.append(use);
     if (member?.fur) seat.style.setProperty('--cat-fur', member.fur);
-    seat.append(art, element('strong', member ? member.name : relay ? 'Open seat' : 'Player ' + (player + 1)),
+    seat.append(art);
+    if (member?.hat) seat.append(element('span', member.hat, 'seat-hat'));
+    seat.append(element('strong', member ? member.name : relay ? 'Open seat' : 'Player ' + (player + 1)),
       element('small', member ? 'Ready' : player < 2 ? 'Story and party' : 'Party shifts'));
     seatList.append(seat);
   });
@@ -1039,7 +1047,7 @@ function starRow(stars) {
 }
 
 function paintPartyResults(report, stats) {
-  const goals = partyGoals(cafe.state.crewSize, stats);
+  const goals = partyGoals(cafe.state.crewSize, stats, cafe.state.partyMenu);
   const stars = goals.filter(item => item.done).length;
   const headline = ['Rough rush, cozy crew', 'Nice teamwork', 'Smooth service', 'Perfect party shift'][stars];
   const title = element('h2', headline);
@@ -1059,14 +1067,22 @@ function paintPartyResults(report, stats) {
     item.classList.toggle('earned', objective.done);
     objectives.append(item);
   }
-  const crew = element('p', 'Crew · ' + activeSeats().map((_, player) => label(player)).join(' · '));
+  const tally = stats.servedBy ?? [];
+  const best = Math.max(0, ...tally);
+  const crew = element('ul', '', 'party-crew');
+  for (const [player] of activeSeats().entries()) {
+    const served = tally[player] ?? 0;
+    const row = element('li', label(player) + ' · ' + served + (served === 1 ? ' order' : ' orders'), best && served === best ? 'mvp' : '');
+    if (best && served === best) row.prepend(element('b', '★ Top barista '));
+    crew.append(row);
+  }
   const actions = element('div', '', 'notice-actions');
-  const again = actionButton('Play again', startParty, true);
+  const again = actionButton('Play again', () => startParty(cafe.state.partyMenu), true);
   again.disabled = pairedPhones() < 2;
   actions.append(again, actionButton('Back to the campaign', leaveParty));
   if (relay?.backToLobby) actions.append(actionButton('Next game', () => relay.backToLobby()));
   body.append(starRow(stars), summary, objectives, crew, actions);
-  report.replaceChildren(element('span', 'Party shift · ' + cafe.state.crewSize + ' baristas', 'report-label'), title, body);
+  report.replaceChildren(element('span', (cafe.state.partyMenu === 'pastry' ? 'Pastry party · ' : 'Party shift · ') + cafe.state.crewSize + ' baristas', 'report-label'), title, body);
   again.focus({preventScroll: true});
 }
 
@@ -1380,7 +1396,7 @@ function startCountdown() {
   countdownEnd = performance.now() + 3000;
   const resumed = time > 0;
   stopCountdown = countdown(shell.querySelector('.arena'), {
-    kicker: party ? 'Party shift · ' + crewSize + ' baristas' : resumed ? 'Back on shift'
+    kicker: party ? (cafe.state.partyMenu === 'pastry' ? 'Pastry party · ' : 'Party shift · ') + crewSize + ' baristas' : resumed ? 'Back on shift'
       : day >= shifts.length ? 'Open café' : 'Shift ' + (day + 1) + ' · ' + chapterFor(day).name,
     title: party ? 'Three-minute rush' : title,
     detail: party ? 'Serve, clear tables, and keep the crowd happy.' : meta.briefing,
@@ -1402,7 +1418,7 @@ function startCountdown() {
 let watched;
 function watchEvents() {
   const {phase, stats, orders, day, training, party, crewSize, time, history} = cafe.state;
-  const goalsDone = !stats || training ? 0 : (party ? partyGoals(crewSize, stats) : medals(day, stats, cafe.state.pace)).filter(item => item.done).length;
+  const goalsDone = !stats || training ? 0 : (party ? partyGoals(crewSize, stats, cafe.state.partyMenu) : medals(day, stats, cafe.state.pace)).filter(item => item.done).length;
   const remaining = shiftFor(day)[1] - time;
   const now = {phase, day, served: stats?.served ?? 0, missed: stats?.missed ?? 0, earned: stats?.earned ?? 0,
     adoptions: stats?.adoptions ?? 0, cleaned: stats?.cleaned ?? 0, ids: orders.map(order => order.id), goalsDone, remaining};
@@ -1515,15 +1531,15 @@ function render() {
       return tag;
     }));
   }
-  setText($('clock-label'), training ? 'Training' : phase === 'shop' || phase === 'final' ? 'Closed' : name);
+  setText($('clock-label'), training ? 'Training' : phase === 'shop' || phase === 'final' ? 'Closed' : cafe.state.partyMenu === 'pastry' ? 'Pastry party' : name);
   $('cash').textContent = '$' + cash;
   $('homes').textContent = adopted.length + ' / ' + goal;
-  const earningsGoal = (cafe.state.party ? partyGoals(cafe.state.crewSize, stats ?? {earned: 0, served: 0, cleaned: 0})
+  const earningsGoal = (cafe.state.party ? partyGoals(cafe.state.crewSize, stats ?? {earned: 0, served: 0, cleaned: 0}, cafe.state.partyMenu)
     : medals(day, stats ?? {earned: 0, served: 0}, cafe.state.pace))[0].label.replace('Earn ', '');
   setText($('sales'), training ? 'Training orders' : 'Earnings · $' + (stats?.earned ?? 0) + ' / ' + earningsGoal);
   const emptyGoals = {earned: 0, served: 0, adoptions: 0, flawless: 0, specials: 0, handoffs: 0, cleaned: 0};
   const goals = !training && ['lobby', 'active'].includes(phase)
-    ? cafe.state.party ? partyGoals(cafe.state.crewSize, stats ?? emptyGoals) : medals(day, stats ?? emptyGoals, cafe.state.pace) : [];
+    ? cafe.state.party ? partyGoals(cafe.state.crewSize, stats ?? emptyGoals, cafe.state.partyMenu) : medals(day, stats ?? emptyGoals, cafe.state.pace) : [];
   const nextGoals = JSON.stringify(goals);
   if (goalsKey !== nextGoals) {
     goalsKey = nextGoals;

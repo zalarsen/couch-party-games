@@ -810,3 +810,10 @@ meter::-moz-meter-bar {background:#318273}
 .decor-chip.locked {opacity:.5;border-style:dashed}
 @media (prefers-reduced-motion:reduce) {.achievement-toast {transition:none}}
 .journal-nav .cafe-button[aria-pressed=true],.journal-nav .cafe-button[aria-pressed=true]:hover {background:#246f63;border-color:#246f63;color:#fff6ec}
+.party-crew {list-style:none;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem .8rem;font-weight:800}
+.party-crew li {padding:.3rem .8rem;border-radius:99px;background:#f4ebe4}
+.party-crew li.mvp {background:#ffe39c;color:#5b3a12}
+.crew-seat {position:relative}
+.seat-hat {position:absolute;left:60%;top:.35rem;font-size:clamp(1.1rem,1.8vw,1.8rem);transform:rotate(14deg);pointer-events:none}
+.title-menu {gap:.45rem}
+.title-option {padding:.6rem 1.15rem}

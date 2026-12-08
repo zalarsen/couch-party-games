@@ -455,10 +455,12 @@
   // Party shifts are one unsaved shift for 2-4 baristas. Arrivals speed up with each extra barista.
   const partyDay = 9;
   const partyCadence = [1, 1, 1, .78, .64];
-  function partyGoals(size, stats) {
+  function partyGoals(size, stats, menu = 'rush') {
     const [, , , revenue, {orders}] = shiftFor(partyDay);
     const scale = 1 + .45 * (size - 2);
-    const targets = [Math.round(revenue * scale / 5) * 5, Math.round(orders * scale), Math.round(6 * scale)];
+    // Pastry orders take more steps but pay more: fewer orders and tables, the same earnings.
+    const pastry = menu === 'pastry';
+    const targets = [Math.round(revenue * scale / 5) * 5, Math.round(orders * scale * (pastry ? .7 : 1)), Math.round(6 * scale * (pastry ? .7 : 1))];
     return [
       {label: 'Earn $' + targets[0], done: stats.earned >= targets[0]},
       {label: 'Serve ' + targets[1] + ' orders', done: stats.served >= targets[1]},
@@ -466,12 +468,15 @@
     ];
   }
 
-  function createCafe(saved = {}, random = Math.random, training = false, {crewSize = 2, party = false} = {}) {
+  // Party menus: the classic rush, or a dessert rush built on the Pastry Cart minigames.
+  const partyMenus = {rush: null, pastry: [2, 18, 16, 5, 17]};
+  function createCafe(saved = {}, random = Math.random, training = false, {crewSize = 2, party = false, partyMenu = 'rush'} = {}) {
+    const partyRecipes = party ? partyMenus[partyMenu] ?? null : null;
     const state = {
       day: 0, cash: 0, adopted: [], served: 0, catIndex: 0, cats: [], upgrades: [], history: [], endlessRecords: {}, pace: 'classic',
       achievements: [], decor: [], ...saved, fresh: [],
       ...(party ? {day: partyDay} : {}),
-      training, dishes: 0, party, crewSize,
+      training, dishes: 0, party, crewSize, partyMenu: party ? partyMenu : undefined,
       phase: 'lobby', time: 0, orders: [], hands: Array(crewSize).fill(null), stats: null,
       crew: defaultCrew(crewSize),
       note: 'Pair two phones or try shared-screen practice.',
@@ -498,7 +503,7 @@
       const event = shiftFor(state.day)[4];
       const capacity = state.day >= 2 ? tableLimit(state.day, state.upgrades) - state.dishes : 5;
       if (state.orders.length >= capacity) return;
-      const available = recipeIds(state.day, state.upgrades);
+      const available = partyRecipes ?? recipeIds(state.day, state.upgrades);
       const openings = state.stats.arrivals++;
       const features = available.filter(recipe => recipe >= 3);
       const featured = available.includes(event.featured) ? event.featured : features.at(-1) ?? available.at(-1);
@@ -558,7 +563,7 @@
       state.stats.missed += state.orders.length;
       state.orders = [];
       if (party) {
-        state.stats.stars = partyGoals(crewSize, state.stats).filter(item => item.done).length;
+        state.stats.stars = partyGoals(crewSize, state.stats, partyMenu).filter(item => item.done).length;
         state.phase = 'results';
         state.note = 'Party shift complete.';
         return;
@@ -978,6 +983,10 @@
           state.orders = state.orders.filter(item => item !== order);
           state.hands[player] = null;
           state.stats.served++;
+          if (party) {
+            state.stats.servedBy ??= Array(crewSize).fill(0);
+            state.stats.servedBy[player]++;
+          }
           if (order.errors === 0) state.stats.flawless++;
           if (state.day >= 2) state.dishes++;
           state.served++;
@@ -1066,6 +1075,6 @@
   }
 
   globalThis.oscarCafe = {createCafe, readCheckpoint, menu, shifts, shiftFor, chapterFor, baseCampaignSeconds, chapters,
-    expansionRecipe, fosterTraits, fosterTrait, kneadWindow, stackPeriod, stackTolerance, stackPosition, decor, achievements,
+    expansionRecipe, partyMenus, fosterTraits, fosterTrait, kneadWindow, stackPeriod, stackTolerance, stackPosition, decor, achievements,
     shopItems, recipeIds, goal, stations, partyGoals, partyDay, prepStation, workFor, medals, tableLimit, coatFor, adoptionReward, orbitPeriod, balanceWeights, signalNames, trailMaps};
 })();
