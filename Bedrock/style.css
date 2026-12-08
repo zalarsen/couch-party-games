@@ -35,3 +35,8 @@ footer b {color:#7ce9d2;font-size:.85rem}
 #brief {max-width:72cqw;margin-inline:auto}
 .menu:has(#eyebrow:not(:empty)) {max-width:90cqw}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+
+.overlay.demo{background:linear-gradient(#130f1c00 45%,#130f1cd9 80%);place-items:end center}
+.overlay.demo h1{font-size:5cqw}
+.overlay.demo #brief{display:none}
+.overlay.demo .menu{padding-bottom:2cqw}

@@ -47,6 +47,9 @@ let teams, players=[], units=[], shots=[], particles=[], time=0, breachAt=null, 
 let message='', messageUntil=0, audio;
 let terrain, rock, ore, terrainImage, dirty=true, tunnelChanged=true, previousScan=0;
 let round=0, caches=[], relay=null;
+// Team format: 2 means 2v2 with CPUs in empty seats. More phones on a side grow both teams.
+let teamFormat=2, demo=false, lobbyIdleAt=performance.now();
+const DEMO_DELAY=6000;
 ground.width=NX;
 ground.height=NY;
 
@@ -181,7 +184,7 @@ function enableSound() {
 document.addEventListener('pointerdown',enableSound);
 document.addEventListener('keydown',event=>{
   if (event.altKey || event.metaKey || event.ctrlKey) return;
-  if (!['Enter','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyZ','KeyX','KeyC','KeyV','Space','KeyA','KeyS','KeyD'].includes(event.code)) return;
+  if (!['Enter','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyZ','KeyX','KeyC','KeyV','Space','KeyA','KeyS','KeyD','KeyF'].includes(event.code)) return;
   if (event.code==='Enter' && document.activeElement?.tagName==='A') return;
   event.preventDefault();
   keys.add(event.code);
@@ -194,11 +197,12 @@ window.addEventListener('gamepadconnected',enableSound);
 function input() {
   const current=new Map();
   const has=key=>Number(keys.has(key));
-  if (developerControls) current.set('keyboard',{
+  current.set('keyboard',{
     x:has('ArrowRight')-has('ArrowLeft'), y:has('ArrowDown')-has('ArrowUp'),
     b:['KeyZ','KeyX','KeyC','KeyV','Space','KeyA','KeyD', 'KeyS'].map(key=>keys.has(key)),
     autoJet:keys.has('ArrowUp'),
-    join:keys.has('Enter')
+    join:keys.has('Enter'),
+    format:keys.has('KeyF')
   });
   for (const pad of gameControllerInputs()) {
     if (!pad?.connected || pad.axes.length<2 || pad.buttons.length<4) continue;
@@ -214,14 +218,15 @@ function input() {
 }
 
 function overlay() {
-  ui.overlay.hidden=mode==='play' || mode==='practice';
-  if (mode==='play' || mode==='practice') return;
+  ui.overlay.hidden=(mode==='play' || mode==='practice') && !demo;
+  ui.overlay.classList.toggle('demo',demo);
+  if ((mode==='play' || mode==='practice') && !demo) return;
   const won=mode==='result';
-  ui.eyebrow.textContent=won ? 'CRYSTAL RUN COMPLETE' : mode==='loadout' ? 'PICK A GADGET ON YOUR PHONE' : 'STEAL · ESCAPE · DELIVER';
+  ui.eyebrow.textContent=demo ? 'CPU DEMO · '+teamSize()+'v'+teamSize() : won ? 'CRYSTAL RUN COMPLETE' : mode==='loadout' ? 'PICK A GADGET ON YOUR PHONE' : 'STEAL · ESCAPE · DELIVER';
   ui.title.innerHTML=won ? (result===null ? 'ROUND<span>DRAW</span>' : names[result]+'<span>WINS</span>') : 'BEDROCK<span>RIVALS</span>';
   ui.brief.innerHTML=won ? resultSummary()
     : mode==='loadout' ? 'Choose your gadget · '+Math.ceil(phaseTime)+'s<br>'+maps[(mapIndex+1)%maps.length].name+' · '+maps[(mapIndex+1)%maps.length].detail
-    : 'Mine a route. Steal their crystal. Bring it home.<br>Pair your phone to join. Up jets automatically.';
+    : 'Mine a route. Steal their crystal. Bring it home.<br>'+(teamSize()>1 ? 'Teams of '+teamSize()+'. CPUs take any empty seat, so 1 to 8 can play.' : 'One-on-one duel. CPUs take any empty seat.');
   ui.roster.replaceChildren();
   function badge(label,side) {
     const item = gameElement('span', {text: label});
@@ -237,14 +242,39 @@ function overlay() {
   const hostOnPhone=roster.some(p=>p.id===host && p.phone);
   const action=won ? 'Rematch' : 'Start';
   const confirm=host==='keyboard' ? 'Enter / Z' : 'A / ✕';
-  ui.prompt.textContent=!host ? 'Press any face button to join'
-    : hostOnPhone ? 'Host · '+action+' on phone' : 'Host · '+confirm+' '+action.toLowerCase();
-  ui.hint.textContent=developerControls ? 'Developer controls · arrows / Z dig / X fire / D gadget / C team'
-    : 'Ready on your phone · '+size+'v'+size+' · CPUs fill empty seats';
+  ui.prompt.textContent=!host ? 'Tap Join on your phone to play'
+    : hostOnPhone ? 'Host · tap '+(won ? 'Next mine' : 'Start')+' on your phone' : 'Host · '+confirm+' '+action.toLowerCase();
+  ui.hint.textContent=(host ? 'Others tap Ready · Switch team picks a side · Host changes 1v1 or 2v2 in Options · ' : '')+
+    'No phone? Keyboard: Enter joins and starts · arrows move · Space jets · Z dig · X fire · D gadget · C switch team · F team size';
 
 }
 function teamSize() {
-  return Math.max(1,...[0,1].map(side=>roster.filter(p=>p.side===side).length));
+  return Math.max(teamFormat,...[0,1].map(side=>roster.filter(p=>p.side===side).length));
+}
+function toggleFormat() {
+  teamFormat=teamFormat===2 ? 1 : 2;
+  announce(teamFormat===2 ? '2V2 · CPUS FILL EMPTY SEATS' : '1V1 DUEL',2);
+  overlay();
+}
+function startDemo() {
+  demo=true;
+  practiceSeen=practiceSeen || false;
+  const saved={wins:[...wins],round};
+  startMatch();
+  wins.splice(0,2,...saved.wins);
+  round=saved.round;
+  mode='play';
+  overlay();
+}
+function stopDemo() {
+  if (!demo) return;
+  demo=false;
+  mode='lobby';
+  players=[];units=[];shots=[];particles=[];bombs=[];crystals=[];teams=null;
+  mapIndex=-1;
+  makeTerrain();
+  lobbyIdleAt=performance.now();
+  overlay();
 }
 function smallerSide() {
   return Number(roster.filter(p=>p.side===0).length>roster.length/2);
@@ -283,6 +313,7 @@ function menu(current) {
     const known=roster.some(p=>p.id===id);
     if (!known && control.join && !was.join && roster.length<8) {
       if (!previous.has(id) && id!=='keyboard' && control.b[0] && performance.now()<400 && document.referrer) continue;
+      stopDemo();
       if (!roster.length) sequence=0;
       const index=id==='keyboard' ? null : Number(id.slice(4));
       roster.push({id,index,phone:Boolean(window.couchJoinstick?.label(index)),number:++sequence,side:smallerSide(),ready:false,gadget:0});
@@ -293,6 +324,8 @@ function menu(current) {
         unseat(id);
       } else if (pressed(control,2,was)) {
         switchTeam(roster.find(p=>p.id===id));
+      } else if (id==='keyboard' && id===host && keys.has('KeyF') && !was.format) {
+        toggleFormat();
       } else if ((id===host || !current.has(host)) &&
           (pressed(control,0,was) || (id==='keyboard' && control.join && !was.join))) {
         host=id;
@@ -779,6 +812,7 @@ function returnCrystal(c,defender=null) {
 }
 function finish(side) {
   if (mode!=='play') return;
+  if (demo) {startDemo();return;}
   result=side;
   if (side!==null) wins[side]++;
   mode='result';
@@ -1078,6 +1112,11 @@ function frame(now) {
   const dt=clamp((now-last)/1000,0,.1);
   last=now;
   const current=input();
+  const demoed=demo;
+  if (demo) menu(current);
+  else if (mode==='lobby' && !roster.length) {
+    if (performance.now()-lobbyIdleAt>DEMO_DELAY) startDemo();
+  } else lobbyIdleAt=performance.now();
   if (mode==='play' || mode==='practice') {
     accumulator+=dt;
     let prior=previous;
@@ -1097,7 +1136,7 @@ function frame(now) {
       phaseTime-=dt;
       if (phaseTime<=0) startMatch();
       else overlay();
-    } else menu(current);
+    } else if (!demoed) menu(current);
     previous=current;
   }
   scene(now/1000);
@@ -1238,6 +1277,7 @@ function phoneCommand(index,data) {
   if(data.command==='gadgetChoice' && mode==='loadout' && Number.isInteger(data.choice) && gadgets[data.choice]) {
     seat.gadget=data.choice;return;
   }
+  if(seat.id===host && data.command==='format' && (mode==='lobby' || mode==='result')) {toggleFormat();return;}
   if(seat.id===host && data.command==='practice' && (mode==='lobby' || mode==='result')) {
     practiceSeen=true;startMatch(true);return;
   }
@@ -1265,13 +1305,13 @@ function phoneCommand(index,data) {
   p.receipt={id:data.request,ok:Boolean(success),text:p.note};
 }
 function describePhones() {
-  const descriptions={_default:{version:2,phase:mode}};
+  const descriptions={_default:{version:2,phase:demo ? 'lobby' : mode}};
   for (const seat of roster) {
     if(!seat.phone) continue;
     const p=(mode==='play' || mode==='practice') && players.find(p=>p.id===seat.id);
     const info={version:2,player:window.couchJoinstick?.profile?.(seat.index)?.name || 'P'+seat.number,
       team:names[seat.side],color:colors[seat.side],phase:mode,host:seat.id===host,
-      ready:seat.ready,allReady:roster.every(s=>s.id===host || s.ready || s.offlineAt!=null),size:teamSize(),
+      ready:seat.ready,allReady:roster.every(s=>s.id===host || s.ready || s.offlineAt!=null),size:teamSize(),format:teamFormat,
       gadgets,gadget:seat.gadget ?? 0,remaining:Math.ceil(phaseTime),muted,reducedMotion,
       map:maps[(mode==='loadout' ? mapIndex+1 : Math.max(0,mapIndex))%maps.length].name};
     if(p) {

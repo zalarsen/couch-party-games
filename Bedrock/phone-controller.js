@@ -111,6 +111,7 @@ export function installBedrockPhone({actions, sticks, send, neutral, installStic
       title.textContent='Match options';back.hidden=false;
       option(state.muted ? 'Sound off' : 'Sound on','Toggle game sound',()=>command('settings',{muted:!state.muted}));
       option(state.reducedMotion ? 'Motion reduced' : 'Full effects','Toggle particle effects',()=>command('settings',{reducedMotion:!state.reducedMotion}));
+      option(state.format===1 ? 'Team size · 1v1' : 'Team size · 2v2',state.format===1 ? 'Switch to teams of two. CPUs fill empty seats.' : 'Switch to a one-on-one duel.',()=>command('format'));
       option('Practice','20 seconds to learn movement and tools',()=>{close();command('practice');});
     } else {
       title.textContent=(kind==='minion' ? 'Crew' : 'Upgrades')+' · '+state.ore+' ore';
@@ -172,7 +173,7 @@ export function installBedrockPhone({actions, sticks, send, neutral, installStic
       objective.textContent=info.phase==='loadout' ? info.map : !info.player ? 'STEAL THEIR CRYSTAL · BRING IT HOME' : info.ready ? 'READY' : 'PICK YOUR TEAM';
       resources.textContent=info.player ? info.size+'v'+info.size : '';
       $('hint').textContent=info.phase==='loadout' ? 'Pick a gadget. Watch the shared screen when the round starts.'
-        : info.player ? info.host && !info.allReady ? 'Waiting for everyone to tap Ready.' : 'Mine a route. Steal their crystal. Carry it home.'
+        : info.player ? info.host && !info.allReady ? 'Waiting for everyone to tap Ready.' : info.host ? 'Tap Start when your crew is in. Options changes 1v1 or 2v2.' : 'Mine a route. Steal their crystal. Carry it home.'
         : info.phase==='play' ? 'Join the next round from here.' : 'Tap Join. Your phone becomes your controller.';
     }
     for(const [number,action] of actions) {
@@ -192,7 +193,7 @@ export function installBedrockPhone({actions, sticks, send, neutral, installStic
         close();
       }
     }
-    const next=JSON.stringify([info.ore,info.crew,info.hp>0,info.upgrades,info.gadget,info.muted,info.reducedMotion]);
+    const next=JSON.stringify([info.ore,info.crew,info.hp>0,info.upgrades,info.gadget,info.muted,info.reducedMotion,info.format]);
     if(panelKind && signature!==next) renderPanel();
     signature=next;
   }
