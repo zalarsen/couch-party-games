@@ -5,7 +5,8 @@ import {createCafeAudio} from './audio.js';
 import {floatText, burst, banner, countdown} from './fx.js';
 import {createFloor} from './floor.js';
 
-const {createCafe, readCheckpoint, menu, shifts, shiftFor, chapterFor, shopItems, recipeIds, goal, stations, workFor, medals, partyGoals, tableLimit, adoptionReward, coatFor, baseCampaignSeconds, orbitPeriod, balanceWeights, signalNames, trailMaps} = globalThis.oscarCafe;
+const {createCafe, readCheckpoint, menu, shifts, shiftFor, chapterFor, shopItems, recipeIds, goal, stations, workFor, medals, partyGoals, tableLimit, adoptionReward, coatFor, baseCampaignSeconds, orbitPeriod, balanceWeights, signalNames, trailMaps,
+  expansionRecipe, fosterTrait, kneadWindow, stackPeriod, stackTolerance, decor, achievements} = globalThis.oscarCafe;
 const $ = id => document.getElementById(id);
 const setText = (node, text) => {
   if (node.textContent !== text) node.textContent = text;
@@ -13,6 +14,29 @@ const setText = (node, text) => {
 const relay = window.couchJoinstick;
 const colors = window.couchProfiles.colors;
 const sharedCoats = [null, null];
+// Hats are earned with achievements and remembered per barista name on this screen.
+const hats = [
+  {id: 'bow', name: 'Bow', icon: '🎀', need: 1}, {id: 'flower', name: 'Flower', icon: '🌸', need: 3},
+  {id: 'cap', name: 'Cap', icon: '🧢', need: 5}, {id: 'berry', name: 'Berry clip', icon: '🍓', need: 7},
+  {id: 'tophat', name: 'Top hat', icon: '🎩', need: 9}, {id: 'mortar', name: 'Scholar', icon: '🎓', need: 11},
+  {id: 'pumpkin', name: 'Pumpkin', icon: '🎃', need: 13}, {id: 'crown', name: 'Crown', icon: '👑', need: 16},
+];
+const hatStore = 'couch-oscar-cafe-hats';
+const sharedHats = ['', ''];
+function readHats() {
+  try {
+    return JSON.parse(localStorage.getItem(hatStore)) ?? {};
+  } catch {
+    return {};
+  }
+}
+const hatsEarned = () => (cafe.state.training && campaign ? campaign.state : cafe.state).achievements?.length ?? 0;
+function hatFor(player) {
+  const shared = mode === 'practice' || !relay;
+  const chosen = shared ? sharedHats[player] : readHats()[label(player)] ?? '';
+  const hat = hats.find(item => item.id === chosen);
+  return hat && hat.need <= hatsEarned() ? hat : null;
+}
 const fallbackCoats = ['pink', 'orange', 'teal', 'violet'];
 const phoneCoats = new Map();
 function coat(player) {
@@ -156,6 +180,22 @@ function handle(player, command) {
     render();
     return;
   }
+  if (command?.action === 'hat') {
+    const hat = hats.find(item => item.id === command.value);
+    if (command.value !== '' && (!hat || hat.need > hatsEarned())) return;
+    if (mode === 'practice' || !relay) sharedHats[player] = command.value;
+    else {
+      const stored = readHats();
+      stored[label(player)] = command.value;
+      try {
+        localStorage.setItem(hatStore, JSON.stringify(stored));
+      } catch {
+        // Hats are only cosmetic.
+      }
+    }
+    render();
+    return;
+  }
   if (isPaused() || !command) return;
   if (command.action === 'peek') {
     showPeek(player, command);
@@ -167,10 +207,10 @@ function handle(player, command) {
   const work = held && workFor(held);
   const brewCenter = work?.kind === 'brew' ? held.pattern?.[held.step] : undefined;
   if (!cafe.task(player, command)) return;
-  if (['buy', 'next', 'adopt', 'serve', 'endless', 'sync', 'signal'].includes(command.action)) save();
+  if (['buy', 'decor', 'next', 'adopt', 'serve', 'endless', 'sync', 'signal'].includes(command.action)) save();
   const after = cafe.state.hands[player];
   if (before && after?.id === before.id && command.action !== 'travel') {
-    if (after.errors > before.errors || (after.lastMiss && ['orbit', 'signal', 'brew', 'fizz', 'measure', 'balance', 'trail', 'decorate', 'ingredient', 'pack', 'pour'].includes(command.action))) {
+    if (after.errors > before.errors || (after.lastMiss && ['orbit', 'signal', 'brew', 'fizz', 'measure', 'balance', 'trail', 'decorate', 'ingredient', 'pack', 'pour', 'knead', 'stack'].includes(command.action))) {
       audio.play('miss');
       buzz(player, [55, 45, 55]);
       floorView.emote(player, missWords[work?.kind] ?? 'Oops!', 'miss');
@@ -189,7 +229,7 @@ function handle(player, command) {
     audio.play('ticket');
     buzz(player, 14);
   }
-  if (command.action === 'buy') audio.play('buy');
+  if (command.action === 'buy' || command.action === 'decor') audio.play('buy');
   if (command.action === 'next') audio.play('page');
   if (command.action === 'feed') audio.play('tap');
   if (command.action === 'serve') {
@@ -226,6 +266,7 @@ function showPeek(player, {target, value}) {
   if (Number.isFinite(value.run) && value.run > 100 && value.run < 10000) {
     clean.run = value.run;
     clean.loop = value.loop === true;
+    clean.bounce = value.bounce === true;
     clean.offset = Number.isFinite(value.offset) ? Math.max(0, Math.min(value.run, value.offset)) : 0;
   }
   if (tiles(value.cells, 9)) clean.cells = value.cells;
@@ -237,7 +278,8 @@ function showPeek(player, {target, value}) {
 }
 
 const missWords = {pour: 'Spilled!', fizz: 'Fizzled!', brew: 'Too bitter!', measure: 'Not quite!', decorate: 'Smudged!',
-  orbit: 'Missed it!', balance: 'Tipped!', trail: 'Lost the trail!', signal: 'Wrong signal!', pack: 'Wrong slot!'};
+  orbit: 'Missed it!', balance: 'Tipped!', trail: 'Lost the trail!', signal: 'Wrong signal!', pack: 'Wrong slot!',
+  knead: 'Too slow!', stack: 'Wobbly!'};
 const timingCenters = {pour: () => 945, fizz: step => [530, 930, 1240][step]};
 // How close a timing minigame landed: "Perfect!" for the middle of the window.
 function timingRating(work, step, command, brewCenter) {
@@ -330,7 +372,7 @@ const sharedReferences = new Set(['recipe', 'decorate']);
 function hud(player) {
   const {phase, day, time, stats, training, party, crewSize, cash} = cafe.state;
   const fur = colors[coat(player).choice || coat(player).automatic]?.[1];
-  const base = {seat: player + 1, fur, name: label(player)};
+  const base = {seat: player + 1, fur, name: label(player), hat: hatFor(player)?.icon ?? ''};
   if (phase !== 'active' || !stats) return {...base, cash: ['lobby', 'shop'].includes(phase) ? cash : undefined};
   const goals = training ? [] : party ? partyGoals(crewSize, stats) : medals(day, stats, cafe.state.pace);
   const remaining = Math.max(0, Math.ceil(shiftFor(day)[1] - time));
@@ -363,6 +405,8 @@ function describe(ids = activeSeats()) {
       phase: isPaused() ? 'paused' : phase === 'results' ? 'trained' : phase,
       name: label(player),
       color: coat(player),
+      hat: hatFor(player)?.id ?? '',
+      hats: hats.map(({id, name, icon, need}) => ({id, name, icon, need, locked: need > hatsEarned()})),
       note: countingDown() ? 'Get ready… the café opens in a moment.'
         : waiting ? 'Waiting for the other controller. Your shift is paused.'
         : manualPause ? 'The shared screen paused the shift.' : phase === 'final' || phase === 'trained' || phase === 'results'
@@ -393,6 +437,10 @@ function describe(ids = activeSeats()) {
         orbitPeriod: work.kind === 'orbit' ? orbitPeriod : undefined,
         weights: work.kind === 'balance' ? balanceWeights : undefined,
         trail: trail ? {start: trail.path[0], end: trail.path.at(-1), walls: trail.walls} : undefined,
+        kneadWindow: work.kind === 'knead' ? kneadWindow : undefined,
+        stackPeriod: work.kind === 'stack' ? stackPeriod : undefined,
+        stackTolerance: work.kind === 'stack' ? (training ? .4 : stackTolerance[order.step]) : undefined,
+        vip: order.vip === true,
       } : null,
       assist: assist && {
         id: assist.order.id, recipe: menu[assist.order.recipe].name, icon: menu[assist.order.recipe].icon,
@@ -407,6 +455,7 @@ function describe(ids = activeSeats()) {
         steps: menu[order.recipe].stages?.length ?? 1, value: menu[order.recipe].value,
         patience: training ? 1 : Math.max(0, Math.min(1, (order.expires - cafe.state.time) / order.patience)),
         seconds: training ? null : Math.max(0, Math.ceil(order.expires - cafe.state.time)),
+        vip: order.vip === true,
       })),
       guide: nextStop(player)?.station ?? null,
       coach: coachFor(player),
@@ -414,7 +463,8 @@ function describe(ids = activeSeats()) {
       cats: hands[player] || crew[player].station !== 'fosters' ? [] : cats.map(cat => ({
         id: cat.id, name: cat.name, coat: cat.coat, trust: cat.trust, adopt: cafe.canAdopt(cat),
         food: Math.round(cat.food), joy: Math.round(cat.joy),
-        adoptionFee: adoptionReward(day, owned),
+        adoptionFee: adoptionReward(day, owned) + (fosterTrait(cat.id).fee ?? 0),
+        trait: (({name, icon, blurb}) => ({name, icon, blurb}))(fosterTrait(cat.id)),
         hungry: cat.food < 48, bored: cat.joy < 48,
         feed: cafe.canCare(cat, 'feed', cafe.state.time), play: cafe.canCare(cat, 'play', cafe.state.time),
       })),
@@ -423,6 +473,7 @@ function describe(ids = activeSeats()) {
         overdone: cafe.state.time > oven.bakeAt + 8,
       } : undefined,
       shop: phase === 'shop' ? shopItems(day, owned) : undefined,
+      decor: phase === 'shop' ? decor.map(piece => ({...piece, owned: cafe.state.decor.includes(piece.id), locked: day < piece.unlock})) : undefined,
       menu: menuOptions(true).map(({id, label, detail, primary, disabled}) => ({id, label, detail, primary, disabled})),
       canPause: mode === 'phones' && phase === 'active' && !training && !waiting && !countingDown(),
       paused: manualPause,
@@ -449,7 +500,7 @@ relay?.onCafeMessage?.((id, command) => {
   }
   if (!mode && command?.action === 'endless' && cafe.state.phase === 'final' && localMode() === 'phones') {
     openEndless('phones');
-  } else if (mode === 'phones' || (!mode && command?.action === 'coat')) handle(player, command);
+  } else if (mode === 'phones' || (!mode && ['coat', 'hat'].includes(command?.action))) handle(player, command);
 });
 
 function actionButton(title, fn, primary = false) {
@@ -868,12 +919,32 @@ function paintJournal() {
   const state = cafe.state.training && campaign ? campaign.state : cafe.state;
   const {day, history, adopted, upgrades: owned, endlessRecords} = state;
   const page = $('journal-page');
-  const pages = {menu: 'Recipe book', cats: 'Forever homes', journey: 'Campaign route', story: 'Oscar’s story'};
+  const pages = {menu: 'Recipe book', cats: 'Forever homes', journey: 'Campaign route', story: 'Oscar’s story', awards: 'Achievements'};
   page.replaceChildren(element('h3', pages[journalPage]));
   for (const button of journal.querySelectorAll('button[data-page]')) {
     button.setAttribute('aria-pressed', String(button.dataset.page === journalPage));
   }
   if (journalPage === 'story') return paintStory(state, page);
+  if (journalPage === 'awards') {
+    const earned = new Set(state.achievements ?? []);
+    page.append(element('p', earned.size + ' of ' + achievements.length + ' unlocked. Achievements unlock hats. Pick one on your phone before a shift.'));
+    const grid = element('ul', '', 'award-grid');
+    for (const item of achievements) {
+      const got = earned.has(item.id);
+      const card = element('li', '', 'award' + (got ? ' earned' : ''));
+      card.append(element('b', got ? '🏆' : '🔒'), element('strong', item.name), element('small', item.blurb));
+      grid.append(card);
+    }
+    const wardrobe = element('ul', '', 'hat-row');
+    for (const hat of hats) {
+      const got = hat.need <= earned.size;
+      const item = element('li', hat.icon + ' ' + hat.name, got ? 'earned' : '');
+      item.append(element('small', got ? 'Unlocked' : hat.need + ' achievements'));
+      wardrobe.append(item);
+    }
+    page.append(grid, element('h3', 'Hat wardrobe'), wardrobe);
+    return;
+  }
   if (journalPage === 'journey') {
     const progress = new Map(history.map(shift => [shift.day, shift.stars]));
     const completed = history.filter(shift => shift.day < shifts.length);
@@ -932,7 +1003,7 @@ function paintJournal() {
       const steps = recipe.stages?.map(stage => stage.label).join(' · ') ?? workFor({recipe: id}).label;
       const heading = element('strong', recipe.name, 'recipe-heading');
       heading.prepend(recipeArt(recipe.icon));
-      const debut = id >= 10 ? shifts.findIndex(shift => shift[4].featured === id) : -1;
+      const debut = expansionRecipe(id) ? shifts.findIndex(shift => shift[4].featured === id) : -1;
       const availability = active.has(id) ? 'On the menu' : debut >= 0
         ? chapterFor(debut).name + ' · Shift ' + (debut + 1) : 'Unlock in the campaign';
       card.append(heading, element('p', steps),
@@ -1011,7 +1082,7 @@ function upgradeBoard(day, owned, cash) {
   boardOwned = {day, count: owned.length};
   const grid = element('div', '', 'board-grid');
   const items = shopItems(day, owned);
-  const visible = items.filter(item => item.level || !item.locked || item.id < 10);
+  const visible = items.filter(item => item.level || !item.locked || item.id < 10 || item.id === 13);
   for (const item of visible) {
     const maxed = item.level >= item.max;
     const state = maxed ? 'maxed' : item.locked ? 'locked' : cash >= item.cost ? 'affordable' : 'pricey';
@@ -1027,6 +1098,18 @@ function upgradeBoard(day, owned, cash) {
     grid.append(card);
   }
   board.append(head, grid);
+  const room = element('div', '', 'board-decor');
+  const row = element('div', '', 'decor-row');
+  for (const piece of decor) {
+    const owned = cafe.state.decor.includes(piece.id);
+    const locked = day < piece.unlock;
+    const chip = element('span', piece.name + (owned ? ' ✓' : locked ? ' · after shift ' + (piece.unlock + 1) : ' · $' + piece.cost),
+      'decor-chip' + (owned ? ' owned' : locked ? ' locked' : cash >= piece.cost ? ' affordable' : ''));
+    chip.prepend(element('b', piece.icon));
+    row.append(chip);
+  }
+  room.append(element('h4', 'Café decor · +1s guest patience each'), row);
+  board.append(room);
   if (fresh !== null) funds.classList.add('spent');
   return board;
 }
@@ -1053,7 +1136,7 @@ function paintReport() {
   report.hidden = !['shop', 'final', 'trained', 'results'].includes(phase) || isPaused();
   if (report.hidden) return;
   const phonesReady = mode === 'practice' && localMode() === 'phones';
-  const key = JSON.stringify([phase, day, cash, training, stats, adopted, history, owned, phonesReady, pairedPhones()]);
+  const key = JSON.stringify([phase, day, cash, training, stats, adopted, history, owned, cafe.state.decor, phonesReady, pairedPhones()]);
   if (key === reportKey) return;
   reportKey = key;
   // Repaints of the same screen (a purchase, a phone joining) must not replay the entrance animations.
@@ -1151,7 +1234,7 @@ const markerTop = id => id === 'fosters' ? 63 : id === 'dining' ? 79 : 23;
 const floorView = createFloor({
   floor, stations, markerTop, recipeArt, catArt,
   crewLayer: $('floor-crew'), guestLayer: $('floor-guests'), fosterLayer: $('floor-fosters'), guideLayer: $('floor-guides'),
-  staffHref: 'staff.svg#staff',
+  staffHref: 'staff.svg#staff', decor,
 });
 
 // Where a barista should head next. Drives the guide arrows on the floor and the glowing
@@ -1195,6 +1278,7 @@ const coachKinds = {
   recipe: 'Tap the ingredients in order.', memory: 'Peek at the toppings, then tap them from memory.',
   pack: 'Pack the box in the order shown.', decorate: 'Copy the stencil dots, then plate it.',
   bake: 'Load the oven. Anyone can collect it when it rings.',
+  knead: 'Tap the dough as fast as you can before the timer runs out.', stack: 'Drop each layer when it slides over the plate.',
 };
 function coachFor(player) {
   const {phase, hands, crew, day, training, orders, stats} = cafe.state;
@@ -1241,7 +1325,7 @@ function paintFloor(state) {
       return {
         label: label(player) + ' · ' + (worker.station ? stations[worker.station].name
           : worker.destination ? 'Walking to ' + stations[worker.destination].name : 'On the floor'),
-        fur, moving: !!worker.moving, facing: worker.facing ?? 1,
+        fur, moving: !!worker.moving, facing: worker.facing ?? 1, hat: hatFor(player)?.icon ?? '',
         carried: held ? (held.status === 'ready' ? menu[held.recipe].icon : '🧾') : '',
         ready: held?.status === 'ready',
         working, step: working ? held.step : 0, steps: working ? held.pattern?.length ?? 0 : 0,
@@ -1251,11 +1335,12 @@ function paintFloor(state) {
     }),
     guests: state.orders.map(order => {
       const left = state.training ? 1 : Math.max(0, (order.expires - state.time) / order.patience);
-      return {id: order.id, coat: ['ginger', 'plum', 'cream'][order.id % 3], icon: menu[order.recipe].icon,
+      return {id: order.id, coat: ['ginger', 'plum', 'cream'][order.id % 3], icon: menu[order.recipe].icon, vip: order.vip === true,
         patience: left, urgent: !state.training && order.expires - state.time <= 8, claimed: order.status !== 'new'};
     }),
     fosters: state.cats.map(cat => ({id: cat.id, name: cat.name, coat: cat.coat, trust: cat.trust,
       ready: cafe.canAdopt(cat), ...fosterNeeds(cat)})),
+    decor: (cafe.state.party && campaign ? campaign.state : cafe.state).decor ?? [],
   };
   floorView.sync(view);
 }
@@ -1364,7 +1449,36 @@ function celebrate(stars) {
   buzzAll(stars >= 3 ? [40, 50, 40, 50, 160] : [40, 60, 90]);
 }
 
+// Achievement toasts on the shared screen, one at a time.
+const toastQueue = [];
+let toastBusy = false;
+function celebrateAchievements() {
+  const fresh = cafe.state.fresh;
+  while (fresh?.length) {
+    const item = achievements.find(entry => entry.id === fresh.shift());
+    if (item) toastQueue.push(item);
+  }
+  if (toastBusy || !toastQueue.length) return;
+  toastBusy = true;
+  const item = toastQueue.shift();
+  const toast = element('div', '', 'achievement-toast');
+  toast.setAttribute('role', 'status');
+  const hat = hats.find(entry => entry.need === (cafe.state.achievements?.indexOf(item.id) ?? -2) + 1);
+  toast.append(element('b', '🏆'), element('small', 'Achievement unlocked'),
+    element('strong', item.name + (hat ? ' · New hat: ' + hat.icon : '')));
+  document.body.append(toast);
+  audio.play('star', .8);
+  requestAnimationFrame(() => toast.classList.add('show'));
+  setTimeout(() => toast.classList.remove('show'), 3600);
+  setTimeout(() => {
+    toast.remove();
+    toastBusy = false;
+    celebrateAchievements();
+  }, 4200);
+}
+
 function render() {
+  celebrateAchievements();
   const {phase, day, time, cash, adopted, orders, cats, stats, dishes, history, training} = cafe.state;
   const [name, duration, , target, shiftMeta] = shiftFor(day);
   const chapter = chapterFor(day);
@@ -1452,14 +1566,16 @@ function render() {
 function paintBoards(orders, cats, training, time) {
   const tickets = orders.map(order => {
     const recipe = menu[order.recipe];
-    const row = element('article', '', 'ticket');
+    const row = element('article', '', 'ticket' + (order.vip ? ' vip' : ''));
     const body = element('div');
     const meter = document.createElement('meter');
     meter.max = training ? 1 : order.patience;
     meter.value = training ? 1 : Math.max(0, Math.ceil(order.expires - time));
     meter.classList.toggle('urgent', !training && order.expires - time <= 8);
     meter.setAttribute('aria-label', recipe.name + ' patience');
-    body.append(element('strong', recipe.name), meter);
+    const name = element('strong', recipe.name);
+    if (order.vip) name.prepend(element('span', '★ VIP ', 'vip-tag'));
+    body.append(name, meter);
     const ovenSeconds = Math.ceil(order.bakeAt - time);
     const step = order.status === 'oven' ? ovenSeconds > 0 ? 'Oven · ' + ovenSeconds + 's' : 'Oven · Collect'
       : order.status === 'new' ? 'Unclaimed' : order.status === 'ready' ? label(order.player) + ' · Serve'
@@ -1478,6 +1594,8 @@ function paintBoards(orders, cats, training, time) {
     art.alt = '';
     const body = element('div');
     const title = element('strong', cat.name + ' ');
+    const trait = fosterTrait(cat.id);
+    title.append(element('small', trait.icon + ' ' + trait.name, 'trait'));
     if (cafe.canAdopt(cat)) title.append(element('small', 'Ready to adopt', 'ready'));
     const stats = element('dl');
     for (const [label, value] of [['Fullness', Math.floor(cat.food) + '%'],

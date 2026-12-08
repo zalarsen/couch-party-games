@@ -24,7 +24,11 @@ function staffSprite(href) {
   return sprite;
 }
 
-export function createFloor({floor, crewLayer, guestLayer, fosterLayer, guideLayer, stations, markerTop, recipeArt, catArt, staffHref}) {
+// Where each piece of café decor sits on the floor, in percent of the floor box.
+// Anchored at the bottom centre of each piece.
+const decorSpots = [[3.5, 54], [52.5, 97], [96.5, 74], [27, 21], [29, 14], [53.5, 21], [57, 80], [96.5, 50]];
+
+export function createFloor({floor, crewLayer, guestLayer, fosterLayer, guideLayer, stations, markerTop, recipeArt, catArt, staffHref, decor = []}) {
   let width = floor.clientWidth || 1;
   let height = floor.clientHeight || 1;
   let pawnWidth = 60;
@@ -43,6 +47,8 @@ export function createFloor({floor, crewLayer, guestLayer, fosterLayer, guideLay
     face.append(staffSprite(staffHref));
     bob.append(face);
     const badge = node('span', 'worker-number', String(player + 1));
+    const hat = node('span', 'worker-hat');
+    face.append(hat);
     const carried = node('span', 'carried');
     const pips = node('span', 'work-pips');
     const emote = node('span', 'worker-emote');
@@ -58,7 +64,7 @@ export function createFloor({floor, crewLayer, guestLayer, fosterLayer, guideLay
     peek.hidden = true;
     pawn.append(bob, badge, carried, pips, emote, peek);
     crewLayer.append(pawn);
-    return {pawn, bob, face, carried, pips, emote, peek, bar, zone, fill, grid, marks, peekData: null, working: false,
+    return {pawn, bob, face, hat, carried, pips, emote, peek, bar, zone, fill, grid, marks, peekData: null, working: false,
       x: null, y: null, prevX: null, prevY: null,
       phase: 0, amp: 0, facing: 1, faceNow: 1, z: -1, moving: false, emoteTimer: 0};
   });
@@ -123,7 +129,8 @@ export function createFloor({floor, crewLayer, guestLayer, fosterLayer, guideLay
       else if (actor.peekData?.run) {
         const data = actor.peekData;
         const elapsed = now - data.received + (data.offset ?? 0);
-        const progress = data.loop ? (elapsed % data.run) / data.run : Math.min(1, elapsed / data.run);
+        const cycle = data.loop ? (elapsed % data.run) / data.run : Math.min(1, elapsed / data.run);
+        const progress = data.bounce ? (cycle < .5 ? cycle * 2 : 2 - cycle * 2) : cycle;
         actor.fill.style.transform = `scaleX(${progress.toFixed(4)})`;
         const inside = progress >= data.zone[0] && progress <= data.zone[1];
         actor.bar.classList.toggle('in-zone', inside);
@@ -198,6 +205,7 @@ export function createFloor({floor, crewLayer, guestLayer, fosterLayer, guideLay
       actor.pawn.classList.toggle('walking', actor.moving);
       actor.pawn.classList.toggle('working', !!member.working);
       actor.pawn.setAttribute('aria-label', member.label);
+      if (actor.hat.textContent !== (member.hat ?? '')) actor.hat.textContent = member.hat ?? '';
       const carried = member.carried ?? '';
       if (actor.carried.dataset.icon !== carried) {
         actor.carried.dataset.icon = carried;
@@ -230,6 +238,27 @@ export function createFloor({floor, crewLayer, guestLayer, fosterLayer, guideLay
     }
     syncGuests(view.guests);
     syncFosters(view.fosters);
+    syncDecor(view.decor ?? []);
+  }
+
+  const decorLayer = node('div', 'floor-decor');
+  decorLayer.setAttribute('aria-hidden', 'true');
+  floor.append(decorLayer);
+  let decorKey = '';
+  function syncDecor(placed) {
+    const key = placed.join(',');
+    if (key === decorKey) return;
+    const fresh = decorKey !== '' || placed.length === 0 ? placed.filter(id => !decorKey.split(',').includes(String(id))) : [];
+    decorKey = key;
+    decorLayer.replaceChildren(...placed.filter(id => decor[id]).map(id => {
+      const [x, y] = decorSpots[id] ?? [50, 50];
+      const piece = node('span', 'decor-piece' + (fresh.includes(id) ? ' placed' : ''), decor[id].icon);
+      piece.title = decor[id].name;
+      piece.style.left = x + '%';
+      piece.style.top = y + '%';
+      piece.style.zIndex = String(10 + Math.round(y));
+      return piece;
+    }));
   }
 
   function syncGuests(list) {
@@ -238,7 +267,7 @@ export function createFloor({floor, crewLayer, guestLayer, fosterLayer, guideLay
       seen.add(guest.id);
       let entry = guests.get(guest.id);
       if (!entry) {
-        const el = node('div', 'floor-guest ' + guest.coat);
+        const el = node('div', 'floor-guest ' + guest.coat + (guest.vip ? ' vip' : ''));
         const sprite = document.createElement('img');
         sprite.src = catArt(guest.coat);
         sprite.alt = '';

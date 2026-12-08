@@ -13,7 +13,7 @@ const iconNames = new Map([
   ['☕', 'recipe-0'], ['🍓', 'recipe-1'], ['🍑', 'recipe-2'], ['🍵', 'recipe-3'],
   ['🧊', 'recipe-4'], ['🥐', 'recipe-5'], ['🫐', 'recipe-6'], ['🫖', 'recipe-7'],
   ['🥮', 'recipe-8'], ['🍨', 'recipe-9'], ['☄', 'recipe-10'], ['👻', 'recipe-11'], ['🌰', 'recipe-12'],
-  ['⚡', 'recipe-13'], ['🐚', 'recipe-14'], ['🎈', 'recipe-15'], ['🧾', 'ticket'], ['🍽', 'dishes'],
+  ['⚡', 'recipe-13'], ['🐚', 'recipe-14'], ['🎈', 'recipe-15'], ['🥞', 'recipe-16'], ['🥨', 'recipe-17'], ['🌅', 'recipe-18'], ['🧾', 'ticket'], ['🍽', 'dishes'],
 ]);
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const recipesArt = new URL('./menu-icons.svg', import.meta.url);
@@ -38,7 +38,7 @@ const ingredientIcons = {
   Espresso: '☕', Milk: '🥛', Strawberry: '🍓', Foam: '☁️', Peach: '🍑', Honey: '🍯', Cream: '🍦', Berries: '🍇',
   Butter: '🧈', Sugar: '🍬', Plate: '🍽️', Blueberry: '🫐', Lemon: '🍋', Mint: '🌿', Ice: '🧊', Lotus: '🪷',
   Sesame: '🌾', 'Red bean': '🫘', Custard: '🍮', Chocolate: '🍫', 'Berry sauce': '🍒', Wafer: '🧇', Spoon: '🥄',
-  Napkin: '🧻', Ribbon: '🎀', Cinnamon: '🪵', Caramel: '🍯', Oats: '🌾', Banana: '🍌', Apple: '🍎', Pumpkin: '🎃',
+  Napkin: '🧻', Ribbon: '🎀', Icing: '🧁', Cinnamon: '🪵', Caramel: '🍯', Oats: '🌾', Banana: '🍌', Apple: '🍎', Pumpkin: '🎃',
   Marshmallow: '☁️', Sprinkles: '✨', Cherry: '🍒', Vanilla: '🌼', Rose: '🌹', Lavender: '💜', Coconut: '🥥',
   Mango: '🥭', Kiwi: '🥝', Toast: '🍞', Egg: '🥚', Cheese: '🧀', Basil: '🌿', Tomato: '🍅', Sprig: '🌱',
 };
@@ -215,7 +215,7 @@ export function createCafeController(root, send, {haptics = true} = {}) {
     const {phase} = info;
     const offShift = ['lobby', 'spectator', 'paused', 'final', 'trained'].includes(phase);
     if (!offShift) return region('meta', null);
-    const key = JSON.stringify([phase, info.color, info.menu, info.note, info.shift, info.closingStory, info.training, info.paused,
+    const key = JSON.stringify([phase, info.color, info.hat, info.hats, info.menu, info.note, info.shift, info.closingStory, info.training, info.paused,
       info.gamepad, info.endless]);
     const r = region('meta', key);
     if (!r) return;
@@ -242,6 +242,26 @@ export function createCafeController(root, send, {haptics = true} = {}) {
         row.append(swatch);
       }
       r.el.append(row);
+      if (info.hats?.some(hat => !hat.locked)) {
+        const wardrobe = make('div', '', 'cafe-coat cafe-hats');
+        wardrobe.setAttribute('role', 'group');
+        wardrobe.setAttribute('aria-label', 'Hat');
+        wardrobe.append(make('small', 'Your hat'));
+        for (const hat of [{id: '', name: 'No hat', icon: '∅'}, ...info.hats]) {
+          const pick = make('button', hat.locked ? '🔒' : hat.icon, 'hat-swatch');
+          pick.type = 'button';
+          pick.disabled = !!hat.locked;
+          pick.setAttribute('aria-label', hat.locked ? hat.name + ' · unlock with ' + hat.need + ' achievements' : hat.name);
+          pick.setAttribute('aria-pressed', String((info.hat ?? '') === hat.id));
+          pick.dataset.choice = 'hat/' + hat.id;
+          pick.onclick = () => {
+            tap(10);
+            send({action: 'hat', value: hat.id});
+          };
+          wardrobe.append(pick);
+        }
+        r.el.append(wardrobe);
+      }
     }
     if (info.menu?.length) {
       const menu = make('div', '', 'cafe-menu');
@@ -277,7 +297,7 @@ export function createCafeController(root, send, {haptics = true} = {}) {
 
   function paintShop() {
     if (info.phase !== 'shop') return region('shop', null);
-    const key = JSON.stringify([info.cash, info.shop, info.day, info.closingStory, info.shift, shopCategory]);
+    const key = JSON.stringify([info.cash, info.shop, info.decor, info.day, info.closingStory, info.shift, shopCategory]);
     const r = region('shop', key);
     if (!r) return;
     const {cash, day, shop, closingStory, shift} = info;
@@ -291,15 +311,17 @@ export function createCafeController(root, send, {haptics = true} = {}) {
     showStory(r.el, closingStory, 'After closing');
     showShift(r.el, shift);
     const items = shop ?? [];
-    const categories = [...new Set(items.map(item => item.category || 'Upgrades'))];
+    const pieces = info.decor ?? [];
+    const categories = [...new Set(items.map(item => item.category || 'Upgrades')), ...(pieces.length ? ['Decor'] : [])];
     if (!categories.includes(shopCategory)) shopCategory = categories[0];
     if (categories.length > 1) {
       const picker = make('div', '', 'cafe-shop-categories');
       picker.setAttribute('role', 'tablist');
       picker.setAttribute('aria-label', 'Upgrade categories');
       for (const category of categories) {
-        const affordable = items.filter(item => (item.category || 'Upgrades') === category && !item.locked &&
-          item.cost !== undefined && item.cost <= cash).length;
+        const affordable = category === 'Decor' ? pieces.filter(piece => !piece.owned && !piece.locked && piece.cost <= cash).length
+          : items.filter(item => (item.category || 'Upgrades') === category && !item.locked &&
+            item.cost !== undefined && item.cost <= cash).length;
         const option = make('button', category, 'cafe-tab');
         option.type = 'button';
         option.setAttribute('role', 'tab');
@@ -341,6 +363,25 @@ export function createCafeController(root, send, {haptics = true} = {}) {
         card.classList.toggle('affordable', cash >= item.cost);
       }
       list.append(card);
+    }
+    if (shopCategory === 'Decor') {
+      list.append(make('p', 'Decor shows up on the café floor. Each piece gives guests 1 more second of patience.', 'cafe-idle'));
+      for (const piece of pieces) {
+        const card = make('article', '', 'cafe-upgrade decor-card');
+        const details = make('div', '', 'cafe-upgrade-details');
+        const title = make('strong', piece.name);
+        title.prepend(make('span', piece.icon + ' ', 'decor-icon'));
+        details.append(title, make('small', piece.owned ? '✓ In the café' : piece.locked ? 'Available after shift ' + (piece.unlock + 1) + '.' : '+1s guest patience'));
+        card.append(details);
+        if (piece.owned) card.append(make('span', 'Placed', 'cafe-shop-state'));
+        else if (piece.locked) card.append(make('span', '🔒 Locked', 'cafe-shop-state'));
+        else {
+          const purchase = button(card, '$' + piece.cost, 'decor', day, {id: piece.id}, {disabled: cash < piece.cost, className: 'buy-button'});
+          purchase.setAttribute('aria-label', 'Place ' + piece.name + ' for $' + piece.cost);
+          card.classList.toggle('affordable', cash >= piece.cost);
+        }
+        list.append(card);
+      }
     }
     r.el.append(list);
     r.restoreFocus();
@@ -496,9 +537,11 @@ export function createCafeController(root, send, {haptics = true} = {}) {
       if (!orders.length) card.append(make('p', 'No open tickets. Check on the fosters!', 'cafe-idle'));
       const list = make('div', '', 'ticket-list');
       for (const order of orders) {
-        const ticket = button(list, '', 'claim', order.id, undefined, {className: 'ticket-button'});
+        const ticket = button(list, '', 'claim', order.id, undefined, {className: 'ticket-button' + (order.vip ? ' vip' : '')});
         const body = make('span', '', 'ticket-body');
-        body.append(make('strong', order.name), make('small', (order.steps > 1 ? order.steps + ' steps · ' : '') + '$' + order.value));
+        const name = make('strong', order.name);
+        if (order.vip) name.prepend(make('span', '★ VIP ', 'vip-tag'));
+        body.append(name, make('small', (order.steps > 1 ? order.steps + ' steps · ' : '') + '$' + order.value + (order.vip ? ' + critic tip' : '')));
         ticket.append(recipeArt(order.icon), body, make('i', '', 'ticket-patience'));
         ticket.dataset.order = String(order.id);
       }
@@ -528,6 +571,10 @@ export function createCafeController(root, send, {haptics = true} = {}) {
         row.dataset.cat = String(cat.id);
         const profile = make('div', '', 'care-profile');
         profile.append(make('strong', cat.name), make('span', '', 'care-hearts'));
+        if (cat.trait) {
+          const trait = make('small', cat.trait.icon + ' ' + cat.trait.name + ' · ' + cat.trait.blurb, 'care-trait');
+          profile.append(trait);
+        }
         const meters = make('div', '', 'care-meters');
         for (const [kind, label] of [['food', 'Food'], ['joy', 'Play']]) {
           const meter = make('span', '', 'care-meter ' + kind);
@@ -624,6 +671,7 @@ export function createCafeController(root, send, {haptics = true} = {}) {
     const area = make('div', '', 'minigame-area');
     card.append(area);
     const builders = {
+      knead: buildKnead, stack: buildStack,
       bake: buildBake, signal: buildTeam, sync: buildTeam, orbit: buildOrbit, balance: buildPuzzle, trail: buildPuzzle,
       measure: buildMeasure, whisk: buildWhisk, pack: buildPack, decorate: buildDecorate, pour: buildTiming, fizz: buildTiming,
       brew: buildTiming, recipe: buildIngredients, memory: buildIngredients,
@@ -648,6 +696,111 @@ export function createCafeController(root, send, {haptics = true} = {}) {
     elements.forEach(el => { el.disabled = true; });
     const timer = setTimeout(() => elements.forEach(el => { if (el.isConnected) el.disabled = false; }), 1400);
     r.onCleanup(() => clearTimeout(timer));
+  }
+
+  // Knead: tap the dough fast enough to hit the count before the timer runs out.
+  function buildKnead(area, r, {id, pattern, step, attempt, held}) {
+    const target = info.training ? 6 : pattern[step];
+    const window = held.kneadWindow ?? 4000;
+    area.append(make('p', 'Round ' + (step + 1) + ' of ' + pattern.length + ' · Tap the dough ' + target + ' times before the timer runs out.', 'minigame-hint'));
+    if (held.lastMiss) area.append(make('p', 'Too slow. The dough needs more work. Try again!', 'miss-note'));
+    const bowl = make('div', '', 'knead-bowl');
+    const dough = make('span', '', 'knead-dough');
+    const count = make('b', '0 / ' + target, 'knead-count');
+    bowl.append(dough, count);
+    const timer = make('div', '', 'knead-timer');
+    const sand = make('i');
+    timer.append(sand);
+    area.append(bowl, timer);
+    const pad = button(area, 'Knead!', 'knead', id, {attempt}, {primary: true, className: 'big-action knead-button'});
+    let taps = 0;
+    let started = null;
+    let frame;
+    let done = false;
+    r.onCleanup(() => cancelAnimationFrame(frame));
+    const finish = () => {
+      if (done) return;
+      done = true;
+      cancelAnimationFrame(frame);
+      const ms = Math.round(performance.now() - started);
+      const good = taps >= target && ms <= window + 250;
+      feedback(good, good ? (ms < window * .6 ? '★ Speedy!' : '✓ Smooth dough!') : '✗ Too slow');
+      peek(id, {kind: 'knead', fill: Math.min(1, taps / target), zone: [.97, 1]}, true);
+      lockUntilReply(r, [pad]);
+      send({action: 'knead', target: id, value: {attempt, taps, ms}});
+    };
+    const tick = now => {
+      const left = Math.max(0, 1 - (now - started) / window);
+      sand.style.transform = `scaleX(${left.toFixed(4)})`;
+      if (left <= 0) finish();
+      else frame = requestAnimationFrame(tick);
+    };
+    pad.onclick = () => {
+      if (done || pad.disabled) return;
+      if (started === null) {
+        started = performance.now();
+        frame = requestAnimationFrame(tick);
+      }
+      taps++;
+      tap(8);
+      count.textContent = taps + ' / ' + target;
+      dough.style.setProperty('--knead', String(Math.min(1, taps / target)));
+      bowl.classList.remove('squish');
+      void bowl.offsetWidth;
+      bowl.classList.add('squish');
+      peek(id, {kind: 'knead', fill: Math.min(1, taps / target), zone: [.97, 1]});
+      if (taps >= target) finish();
+    };
+  }
+
+  // Stack: a layer glides back and forth over the plate. Drop it when it is centred.
+  function buildStack(area, r, {id, pattern, step, attempt, held}) {
+    const period = held.stackPeriod ?? 1500;
+    const tolerance = held.stackTolerance ?? .2;
+    area.append(make('p', 'Layer ' + (step + 1) + ' of ' + pattern.length + ' · Drop it when it slides over the plate.', 'minigame-hint'));
+    if (held.lastMiss) area.append(make('p', 'It wobbled off. Try that layer again.', 'miss-note'));
+    const rig = make('div', '', 'stack-rig');
+    const lane = make('div', '', 'stack-lane');
+    const zone = make('span', '', 'stack-zone');
+    zone.style.left = ((.5 - tolerance) * 100) + '%';
+    zone.style.width = (tolerance * 200) + '%';
+    const mover = make('b', '', 'stack-layer moving');
+    lane.append(zone, mover);
+    const tower = make('div', '', 'stack-tower');
+    for (let i = 0; i < step; i++) tower.append(make('b', '', 'stack-layer placed'));
+    tower.append(make('span', '', 'stack-plate'));
+    rig.append(lane, tower);
+    area.append(rig);
+    const drop = button(area, 'Drop!', 'stack', id, {attempt}, {primary: true, className: 'big-action'});
+    const draftKey = [id, held.stage, step, attempt].join('/');
+    const run = drafts.get('stack')?.key === draftKey ? drafts.get('stack') : {key: draftKey, start: performance.now()};
+    drafts.set('stack', run);
+    const position = elapsed => {
+      const phase = (elapsed % period) / period;
+      return phase < .5 ? phase * 2 : 2 - phase * 2;
+    };
+    let frame;
+    const animate = now => {
+      const spot = position(now - run.start);
+      mover.style.left = (spot * 100) + '%';
+      const inside = Math.abs(spot - .5) <= tolerance;
+      if (inside !== lane.classList.contains('in-zone')) lane.classList.toggle('in-zone', inside);
+      frame = requestAnimationFrame(animate);
+    };
+    frame = requestAnimationFrame(animate);
+    r.onCleanup(() => cancelAnimationFrame(frame));
+    peek(id, {kind: 'stack', run: period, loop: true, bounce: true, zone: [.5 - tolerance, .5 + tolerance], offset: (performance.now() - run.start) % period}, true);
+    drop.onclick = () => {
+      const elapsed = (performance.now() - run.start) % period;
+      cancelAnimationFrame(frame);
+      const miss = Math.abs(position(elapsed) - .5);
+      const good = miss <= tolerance;
+      feedback(good, good ? (miss < tolerance * .35 ? '★ Perfect stack!' : '✓ Stacked!') : '✗ Wobbly');
+      peek(id, {kind: 'stack', fill: position(elapsed), zone: [.5 - tolerance, .5 + tolerance]}, true);
+      drafts.delete('stack');
+      lockUntilReply(r, [drop]);
+      send({action: 'stack', target: id, value: {attempt, elapsed}});
+    };
   }
 
   function buildBake(area, r, {id}) {
@@ -1261,7 +1414,8 @@ function createHud(send) {
   use.setAttribute('href', staff.href + '#staff');
   art.append(use);
   const seat = make('b', '', 'hud-seat');
-  badge.append(art, seat);
+  const hatIcon = make('span', '', 'hud-hat');
+  badge.append(art, seat, hatIcon);
   const who = make('div', '', 'hud-who');
   const name = make('strong');
   const role = make('small');
@@ -1286,6 +1440,7 @@ function createHud(send) {
     if (!data) return;
     hud.style.setProperty('--cat-fur', data.fur ?? '#ffd79d');
     seat.textContent = String(data.seat);
+    hatIcon.textContent = data.hat ?? '';
     name.textContent = data.name ?? 'Barista ' + data.seat;
     role.textContent = info.phase === 'active' ? info.station ? 'At ' + place(info.station, info.stationNames ?? {})
       : info.destination ? 'Walking…' : 'On the floor' : info.phase === 'shop' ? 'Between shifts' : 'Barista ' + data.seat;

@@ -772,3 +772,41 @@ meter::-moz-meter-bar {background:#318273}
 .peek-grid i.dot {background:radial-gradient(circle,#d4547b 45%,#efe1d3 50%)}
 .peek-marks {font-weight:900;font-size:clamp(.62rem,.9vw,.95rem);color:#4b2a3d;white-space:nowrap}
 @media (prefers-reduced-motion:reduce) {.work-peek {animation:none}}
+
+/* ---- Content update: VIP critics, foster personalities, decor, hats, achievements ---- */
+.floor-decor {position:absolute;inset:0;pointer-events:none;z-index:auto}
+.decor-piece {position:absolute;transform:translate(-50%,-100%);font-size:clamp(1.4rem,3.2vw,3.4rem);line-height:1;
+  filter:drop-shadow(0 4px 2px #3b201833)}
+.floor-guest.vip .guest-bubble {box-shadow:0 0 0 3px #f2c24b,0 0 14px #f6cf5a;background:#fff6d6}
+.floor-guest.vip::before {content:'★';position:absolute;left:50%;top:-6%;transform:translateX(-50%);z-index:3;color:#d79a12;
+  font-size:clamp(.8rem,1.4vw,1.4rem);text-shadow:0 1px 0 #fff}
+.ticket.vip {border-color:#e2b23f;background:linear-gradient(90deg,#fff6d8,#fffaf1)}
+.vip-tag {color:#a8730f;font-weight:900}
+.cat .trait {display:inline-block;margin-right:.35rem;padding:.05rem .4rem;border-radius:99px;background:#f2e5f5;color:#5d3c67;font-weight:800}
+.worker-hat {position:absolute;left:72%;top:-4%;transform:translate(-50%,-40%) rotate(14deg);font-size:clamp(.9rem,2vw,2rem);line-height:1;pointer-events:none}
+.worker-hat:empty {display:none}
+.award-grid {list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(13rem,1fr));gap:.5rem}
+.award {display:grid;grid-template-columns:auto 1fr;gap:0 .5rem;align-items:center;padding:.5rem .65rem;border-radius:.7rem;
+  background:#f4ebe4;border:1px solid #e3cfc2;opacity:.75}
+.award b {grid-row:span 2;font-size:1.4rem}
+.award small {color:#6b5060}
+.award.earned {background:#fff3cf;border-color:#e4bb59;opacity:1}
+.hat-row {list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:.4rem}
+.hat-row li {display:grid;padding:.35rem .6rem;border-radius:.6rem;background:#f4ebe4;font-weight:800;opacity:.65}
+.hat-row li.earned {background:#e8f6ef;opacity:1}
+.hat-row small {font-weight:700;color:#6b5060}
+.achievement-toast {position:fixed;right:clamp(.6rem,2vw,1.6rem);top:clamp(.6rem,2vw,1.6rem);z-index:1000;display:grid;grid-template-columns:auto 1fr;
+  gap:0 .7rem;align-items:center;max-width:min(26rem,80vw);padding:.7rem 1rem;border-radius:1rem;background:#fff6dc;color:#4b2a3d;
+  border:2px solid #e2b23f;box-shadow:0 8px 24px #4b273d40;transform:translateY(-140%);transition:transform .45s cubic-bezier(.3,1.4,.5,1)}
+.achievement-toast.show {transform:none}
+.achievement-toast b {grid-row:span 2;font-size:2rem}
+.achievement-toast small {font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#a8730f}
+.board-decor {margin-top:.7rem}
+.board-decor h4 {margin:.2rem 0 .4rem;font:800 1.05rem Georgia,serif;color:#573149}
+.decor-row {display:flex;flex-wrap:wrap;gap:.35rem}
+.decor-chip {display:inline-flex;align-items:center;gap:.3rem;padding:.2rem .6rem;border-radius:99px;border:1.5px solid #e2cfc2;background:#fff;font-weight:800;font-size:.82rem}
+.decor-chip.owned {background:#e8f6ef;border-color:#62b08e}
+.decor-chip.affordable {border-color:#5aa58f}
+.decor-chip.locked {opacity:.5;border-style:dashed}
+@media (prefers-reduced-motion:reduce) {.achievement-toast {transition:none}}
+.journal-nav .cafe-button[aria-pressed=true],.journal-nav .cafe-button[aria-pressed=true]:hover {background:#246f63;border-color:#246f63;color:#fff6ec}

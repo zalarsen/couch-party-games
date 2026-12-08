@@ -18,7 +18,7 @@ const profiles = {
 };
 const profile = profiles[process.argv[3] ?? 'average'];
 const seeds = Number(process.argv[4] ?? 4);
-const shopOrder = [4, 0, 1, 2, 5, 3, 8, 9, 6, 7, 10, 11, 12];
+const shopOrder = [4, 0, 1, 2, 13, 5, 3, 8, 9, 6, 7, 10, 11, 12];
 
 function rng(seed) {
   let s = seed >>> 0;
@@ -26,7 +26,7 @@ function rng(seed) {
 }
 
 const baseCost = {ingredient: 1.1, pack: 1.2, pour: 2.2, fizz: 1.6, brew: 1.8, measure: 2.4, whisk: 3.2,
-  decorate: 4.5, orbit: 1.9, balance: 3.2, trail: 5.5, signal: 2.4, sync: 1.6, bake: .8, serve: .6, claim: .9};
+  decorate: 4.5, orbit: 1.9, balance: 3.2, trail: 5.5, signal: 2.4, sync: 1.6, bake: .8, serve: .6, claim: .9, knead: 3.4, stack: 1.9};
 const balancePairs = {3: [1, 2], 5: [2, 3], 7: [2, 5], 9: [1, 8], 10: [2, 8], 11: [3, 8], 13: [5, 8]};
 
 function correctValue(order, kind) {
@@ -44,12 +44,16 @@ function correctValue(order, kind) {
     case 'trail': return {cells: [...trailMaps[order.id % trailMaps.length].path]};
     case 'signal': return {choice: p[s]};
     case 'sync': return {};
+    case 'knead': return {taps: p[s], ms: 3200};
+    case 'stack': return {elapsed: 375};
     default: return {choice: p[s]};
   }
 }
 function wrongValue(order, kind) {
   const v = correctValue(order, kind);
   if (kind === 'whisk') return null; // whisk errors just cost time
+  if (kind === 'stack') return {elapsed: 20};
+  if (kind === 'knead') return {taps: v.taps - 3, ms: 4000};
   if ('elapsed' in v) return {elapsed: Math.min(1799, v.elapsed + 600)};
   if ('amount' in v) return {amount: Math.min(100, v.amount + 15)};
   if ('cells' in v) return {cells: v.cells.slice(0, -1)};
@@ -148,6 +152,12 @@ function buy(cafe) {
       const item = items[id];
       if (!item.locked && item.cost !== undefined && cafe.state.cash >= item.cost &&
           cafe.task(0, {action: 'buy', target: cafe.state.day, value: {id, level: item.level}})) { bought = true; break; }
+    }
+    // Decor is a late money sink: only once the useful upgrades are bought.
+    if (!bought && process.env.DECOR !== '0' && cafe.state.cash > 900) {
+      for (const piece of globalThis.oscarCafe.decor) {
+        if (cafe.task(0, {action: 'decor', target: cafe.state.day, value: {id: piece.id}})) { bought = true; break; }
+      }
     }
   }
 }

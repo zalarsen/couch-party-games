@@ -60,6 +60,70 @@
       {kind: 'signal', label: 'Read the flight flags', station: 'espresso', partner: 'tickets'},
       {kind: 'sync', label: 'Land the soufflé together', station: 'kitchen', partner: 'service'},
     ]},
+    // The Pastry Cart (upgrade 13) adds three everyday specials built on kneading and stacking.
+    {name: 'Cloud Pancake Stack', icon: '🥞', value: 30, extraTime: 20, stages: [
+      {kind: 'knead', label: 'Whip the pancake batter', station: 'kitchen'},
+      {kind: 'stack', label: 'Stack the fluffy pancakes', station: 'espresso'},
+    ]},
+    {name: 'Cinnamon Purr Knots', icon: '🥨', value: 36, extraTime: 30, bakeSeconds: 8, stages: [
+      {kind: 'knead', label: 'Knead and twist the knots', station: 'kitchen'},
+      {kind: 'bake', label: 'Bake the cinnamon knots', station: 'kitchen'},
+      {kind: 'recipe', label: 'Glaze and plate', station: 'espresso', ingredients: ['Cinnamon', 'Sugar', 'Icing', 'Plate']},
+    ]},
+    {name: 'Sunset Layer Latte', icon: '🌅', value: 24, extraTime: 14, stages: [
+      {kind: 'stack', label: 'Layer the sunset syrups', station: 'espresso'},
+      {kind: 'pour', label: 'Float the cold foam', station: 'espresso'},
+    ]},
+  ];
+  const expansionRecipe = recipe => recipe >= 10 && recipe <= 15;
+  // Foster personalities change how quickly needs drain and what an adoption takes.
+  const fosterTraits = [
+    {id: 'snacky', name: 'Snacky', icon: '🐟', blurb: 'Gets hungry fast.', food: 1.35, joy: 1},
+    {id: 'playful', name: 'Playful', icon: '🧶', blurb: 'Bored quickly. Loves the feather toy.', food: 1, joy: 1.35},
+    {id: 'shy', name: 'Shy', icon: '🌙', blurb: 'Needs full meters to go home. Adopters donate $10 extra.', food: 1, joy: 1, adoptAt: 62, fee: 10},
+    {id: 'sleepy', name: 'Sleepy', icon: '💤', blurb: 'Naps a lot. Needs drain slowly.', food: .72, joy: .72},
+    {id: 'cuddly', name: 'Cuddly', icon: '💗', blurb: 'Warms up fast. Trust grows on the first visit.', food: 1, joy: 1.1, bond: true},
+  ];
+  const fosterTrait = id => fosterTraits[(id * 3 + 1) % fosterTraits.length];
+  // Pastry Cart minigames.
+  const kneadWindow = 4000;
+  const stackPeriod = 1500;
+  const stackTolerance = [.2, .16, .13];
+  const stackPosition = elapsed => {
+    const phase = (elapsed % stackPeriod) / stackPeriod;
+    return phase < .5 ? phase * 2 : 2 - phase * 2;
+  };
+  // Café decor: bought between shifts, shown on the floor, and each piece gives guests 1 more second of patience.
+  const decor = [
+    {id: 0, name: 'Window Ferns', icon: '🪴', cost: 160, unlock: 1},
+    {id: 1, name: 'Reading Armchair', icon: '🛋️', cost: 240, unlock: 3},
+    {id: 2, name: 'Tropical Fish Tank', icon: '🐠', cost: 320, unlock: 5},
+    {id: 3, name: 'Record Player', icon: '📻', cost: 420, unlock: 8},
+    {id: 4, name: 'Paper Lanterns', icon: '🏮', cost: 520, unlock: 11},
+    {id: 5, name: 'Brass Cat Statue', icon: '🐈', cost: 640, unlock: 14},
+    {id: 6, name: 'Upright Piano', icon: '🎹', cost: 820, unlock: 18},
+    {id: 7, name: 'Moon Telescope', icon: '🔭', cost: 1000, unlock: 24},
+  ];
+  // Achievements are checked by the simulation so they work the same on every screen.
+  const achievements = [
+    {id: 'first-order', name: 'Open for Business', blurb: 'Serve your first order.', test: s => s.served >= 1},
+    {id: 'regulars', name: 'Neighborhood Regulars', blurb: 'Serve 100 orders.', test: s => s.served >= 100},
+    {id: 'five-hundred', name: 'Bean Counter', blurb: 'Serve 500 orders.', test: s => s.served >= 500},
+    {id: 'first-home', name: 'First Forever Home', blurb: 'Find a home for a foster.', test: s => s.adopted.length >= 1},
+    {id: 'matchmaker', name: 'Matchmaker', blurb: 'Find homes for 10 fosters.', test: s => s.adopted.length >= 10},
+    {id: 'thirty-homes', name: 'Every Cat Counts', blurb: 'Find 30 forever homes.', test: s => s.adopted.length >= 30},
+    {id: 'three-stars', name: 'Gold Star Shift', blurb: 'Earn 3 stars in one shift.', test: s => s.history.some(item => item.stars === 3)},
+    {id: 'fifty-stars', name: 'Constellation', blurb: 'Earn 50 campaign stars.', test: s => s.history.filter(item => item.day < totalShifts).reduce((sum, item) => sum + item.stars, 0) >= 50},
+    {id: 'perfectionist', name: 'Perfectionist', blurb: 'Make 6 perfect orders in one shift.', test: (s, stats) => stats?.flawless >= 6},
+    {id: 'team-player', name: 'Two Paws, One Plan', blurb: 'Complete 5 team tasks in one shift.', test: (s, stats) => stats?.duets >= 5},
+    {id: 'vip', name: 'The Critic Smiled', blurb: 'Serve a VIP guest.', test: (s, stats) => stats?.vips >= 1},
+    {id: 'vip-three', name: 'Five-Star Review', blurb: 'Serve 3 VIP guests in one shift.', test: (s, stats) => stats?.vips >= 3},
+    {id: 'tidy', name: 'Spotless', blurb: 'Clear 10 tables in one shift.', test: (s, stats) => stats?.cleaned >= 10},
+    {id: 'upgrades', name: 'Renovator', blurb: 'Install 12 upgrade tiers.', test: s => s.upgrades.length >= 12},
+    {id: 'pastry', name: 'Pastry Cart Pro', blurb: 'Unlock every Pastry Cart recipe.', test: s => rank(s.upgrades, 13) >= 3},
+    {id: 'cozy', name: 'Cozy Corner', blurb: 'Place 4 pieces of café decor.', test: s => (s.decor?.length ?? 0) >= 4},
+    {id: 'decorator', name: 'Interior Designer', blurb: 'Place every piece of café decor.', test: s => (s.decor?.length ?? 0) >= decor.length},
+    {id: 'after-hours', name: 'Night Owls', blurb: 'Finish an After Hours shift.', test: s => s.history.some(item => item.day >= totalShifts)},
   ];
   const roster = [
     ['Miso', 'ginger'], ['Plum', 'plum'], ['Sesame', 'cream'], ['Biscuit', 'ginger'],
@@ -212,13 +276,14 @@
     {name: 'Crew Intercom', tiers: [[720, '+$7 for each team task'], [1380, '+$12 for each team task']]},
     {name: 'Insulated Trays', tiers: [[900, '+10 seconds on expedition orders'], [1600, '+18 seconds on expedition orders']]},
     {name: 'Signal Lanterns', tiers: [[1050, 'Team charge lasts 4 seconds longer'], [1800, 'Team charge lasts 8 seconds longer']]},
+    {name: 'Pastry Cart', tiers: [[240, 'Unlock Sunset Layer Latte'], [420, 'Unlock Cloud Pancake Stack'], [640, 'Unlock Cinnamon Purr Knots']]},
   ];
   const rank = (owned, id) => Math.min(upgrades[id].tiers.length, owned.filter(item => item === id).length);
   const recipeIds = (day, owned) => [...Array.from({length: Math.min(3, day + 1)}, (_, i) => i),
-    ...(day >= 4 ? [4] : []), ...[3, 5, 6, 7, 8, 9].slice(0, rank(owned, 4)),
+    ...(day >= 4 ? [4] : []), ...[18, 16, 17].slice(0, rank(owned, 13)), ...[3, 5, 6, 7, 8, 9].slice(0, rank(owned, 4)),
     ...Array.from({length: Math.max(0, Math.min(6, Math.floor((day - expansionStart) / 4) + 1))}, (_, i) => 10 + i)];
   const unlockDays = [[0, 0, 5], [0, 2, 6], [0, 2, 7], [0, 0, 6], [0, 1, 2, 6, 11, 16],
-    [1, 7, 11], [4, 13], [7, 15], [8, 13, 19], [6, 12, 18], [24, 35], [25, 38], [36, 43]];
+    [1, 7, 11], [4, 13], [7, 15], [8, 13, 19], [6, 12, 18], [24, 35], [25, 38], [36, 43], [3, 7, 12]];
   const tableLimit = (day, owned) => Math.min(5, shiftFor(day)[4].tableBase + rank(owned, 6));
   const adoptionReward = (day, owned) => shiftFor(day)[4].adoptionFee + [0, 4, 9, 14][rank(owned, 9)];
   function shopItems(day, owned) {
@@ -230,7 +295,7 @@
       const requirement = prerequisite ? 'Requires Recipe Book tier 2.' : minDay > day ? 'Available after shift ' + (minDay + 1) + '.' : '';
       return {id, name, level, max: tiers.length, cost: tier?.[0], description: tier?.[1] ?? tiers.at(-1)[1],
         installed: level ? tiers[level - 1][1] : '',
-        category: ['Service', 'Fosters', 'Service', 'Service', 'Menu', 'Kitchen', 'Service', 'Fosters', 'Menu', 'Fosters', 'Crew', 'Crew', 'Crew'][id],
+        category: ['Service', 'Fosters', 'Service', 'Service', 'Menu', 'Kitchen', 'Service', 'Fosters', 'Menu', 'Fosters', 'Crew', 'Crew', 'Crew', 'Menu'][id],
         locked: !!tier && !!requirement, requirement};
     });
   }
@@ -266,7 +331,7 @@
   const accelRate = 16;
   const stopRate = 26;
   const mistakeSeconds = 3;
-  const emptyStats = () => ({arrivals: 0, served: 0, adoptions: 0, earned: 0, missed: 0, flawless: 0, cleaned: 0, specials: 0, handoffs: 0, duets: 0});
+  const emptyStats = () => ({arrivals: 0, served: 0, adoptions: 0, earned: 0, missed: 0, flawless: 0, cleaned: 0, specials: 0, handoffs: 0, duets: 0, vips: 0});
   const defaultCrew = (size = 2) => Array.from({length: size}, () => ({
     x: stations.tickets.x, y: stations.tickets.y, station: 'tickets', destination: 'tickets',
   }));
@@ -331,7 +396,9 @@
         key => Number.isFinite(resume.stats?.[key]) && resume.stats[key] >= 0) &&
       Number.isInteger(resume.dishes) && resume.dishes >= 0 && resume.dishes <= tableLimit(day, owned);
     const pace = raw.pace === 'cozy' ? 'cozy' : 'classic';
-    if (!validShift) return {day, cash, adopted, served, catIndex, cats, upgrades: owned, history, completed, endlessRecords, pace};
+    const earned = Array.isArray(raw.achievements) ? [...new Set(raw.achievements.filter(id => achievements.some(item => item.id === id)))] : [];
+    const placed = Array.isArray(raw.decor) ? [...new Set(raw.decor.filter(id => Number.isInteger(id) && decor[id]))] : [];
+    if (!validShift) return {day, cash, adopted, served, catIndex, cats, upgrades: owned, history, completed, endlessRecords, pace, achievements: earned, decor: placed};
     const validStation = station => typeof station === 'string' && Object.hasOwn(stations, station);
     const crew = Array.isArray(resume.crew) && resume.crew.length === 2 && resume.crew.every(worker =>
       worker && [worker.x, worker.y].every(v => Number.isFinite(v) && v >= 0 && v <= 100) &&
@@ -354,7 +421,7 @@
       if (order.status === 'oven' && (!Number.isFinite(order.bakeAt) || work.kind !== 'bake')) return false;
       const initialized = order.status !== 'new' || order.pattern !== undefined;
       if (initialized) {
-        const limit = {measure: 100, brew: 1800, decorate: 8, trail: 15, balance: 12, orbit: 7, sync: 7}[work.kind] ??
+        const limit = {measure: 100, brew: 1800, decorate: 8, trail: 15, balance: 12, orbit: 7, sync: 7, knead: 30}[work.kind] ??
           (work.ingredients ? work.ingredients.length - 1 : 3);
         if (!Array.isArray(order.pattern) || order.pattern.length > 8 ||
             !order.pattern.every(choice => Number.isInteger(choice) && choice >= 0 && choice <= limit) ||
@@ -370,8 +437,8 @@
       }
       orderIds.add(order.id);
       return true;
-    }).map(({id, recipe, expires, patience, status, player, pattern, step, errors, attempt, lastMiss, stage, bakeAt, chargedAt, chargedBy}) =>
-      ({id, recipe, expires, patience, status, player: ['new', 'oven'].includes(status) ? undefined : player,
+    }).map(({id, recipe, expires, patience, status, player, pattern, step, errors, attempt, lastMiss, stage, bakeAt, chargedAt, chargedBy, vip}) =>
+      ({id, recipe, expires, patience, status, player: ['new', 'oven'].includes(status) ? undefined : player, ...(vip === true ? {vip} : {}),
         ...(Number.isFinite(chargedAt) && chargedAt >= 0 && chargedAt <= resume.time && [0, 1].includes(chargedBy)
           ? {chargedAt, chargedBy} : {}),
         stage: Number.isInteger(stage) && stage >= 0 && stage < (menu[recipe].stages?.length ?? 1) ? stage : 0, bakeAt,
@@ -380,7 +447,7 @@
     const orderSerial = Math.max(0, ...orders.map(order => order.id),
       Number.isInteger(resume.orderSerial) ? resume.orderSerial : 0);
     const nextArrival = Number.isFinite(resume.nextArrival) ? Math.max(resume.time, resume.nextArrival) : resume.time + 6;
-    return {day, cash, adopted, served, catIndex, cats, upgrades: owned, history, completed, endlessRecords, pace,
+    return {day, cash, adopted, served, catIndex, cats, upgrades: owned, history, completed, endlessRecords, pace, achievements: earned, decor: placed,
       resume: {phase: resume.phase, time: resume.time, stats: {...emptyStats(), ...resume.stats}, dishes: resume.dishes,
         orders, crew, orderSerial, nextArrival}};
   }
@@ -401,7 +468,8 @@
 
   function createCafe(saved = {}, random = Math.random, training = false, {crewSize = 2, party = false} = {}) {
     const state = {
-      day: 0, cash: 0, adopted: [], served: 0, catIndex: 0, cats: [], upgrades: [], history: [], endlessRecords: {}, pace: 'classic', ...saved,
+      day: 0, cash: 0, adopted: [], served: 0, catIndex: 0, cats: [], upgrades: [], history: [], endlessRecords: {}, pace: 'classic',
+      achievements: [], decor: [], ...saved, fresh: [],
       ...(party ? {day: partyDay} : {}),
       training, dishes: 0, party, crewSize,
       phase: 'lobby', time: 0, orders: [], hands: Array(crewSize).fill(null), stats: null,
@@ -423,6 +491,8 @@
       for (let slot = 0; slot < vacancies; slot++) addCat();
     }
     if (!state.resume && !state.completed) fillFosters();
+    // Saves from before achievements existed get credit for what they already did, without fanfare.
+    unlockAchievements(null, true);
 
     function arrive() {
       const event = shiftFor(state.day)[4];
@@ -432,8 +502,8 @@
       const openings = state.stats.arrivals++;
       const features = available.filter(recipe => recipe >= 3);
       const featured = available.includes(event.featured) ? event.featured : features.at(-1) ?? available.at(-1);
-      const expansion = featured >= 10;
-      const everyday = available.filter(recipe => recipe < 10);
+      const expansion = expansionRecipe(featured);
+      const everyday = available.filter(recipe => !expansionRecipe(recipe));
       let recipe = available[Math.floor(random() * available.length)];
       if (expansion) {
         const neighbor = featured > 10 ? featured - 1 : 0;
@@ -449,8 +519,12 @@
       }
       const patience = (training ? Infinity : Math.max(24, 32 - state.day) + event.patience + (party ? 0 : paceOf(state.pace).patience)) +
         [0, 8, 13, 18][rank(state.upgrades, 0)] + (menu[recipe].extraTime ?? (menu[recipe].stages ? 13 : 0)) +
-        (recipe >= 10 ? [0, 10, 18][rank(state.upgrades, 11)] : 0);
-      state.orders.push({id: ++id, recipe, patience, expires: state.time + patience, status: 'new', stage: 0});
+        (expansionRecipe(recipe) ? [0, 10, 18][rank(state.upgrades, 11)] : 0) +
+        (party ? 0 : Math.min(decor.length, state.decor?.length ?? 0));
+      // About one guest in eight from shift 3 on is a VIP food critic: a little less patient, a much bigger tip.
+      const vip = !training && state.day >= 2 && (id * 5 + state.day) % 8 === 3;
+      const wait = vip ? Math.max(20, patience - 4) : patience;
+      state.orders.push({id: ++id, recipe, patience: wait, expires: state.time + wait, status: 'new', stage: 0, ...(vip ? {vip: true} : {})});
     }
 
     function start() {
@@ -512,7 +586,18 @@
           state.stats.record = true;
         }
       }
+      unlockAchievements(state.stats);
       state.phase = state.day === totalShifts - 1 ? 'final' : 'shop';
+    }
+
+    // New achievements go to state.achievements (saved) and state.fresh (for the screens to celebrate).
+    function unlockAchievements(stats = state.stats, quiet = false) {
+      if (training || party) return;
+      for (const item of achievements) {
+        if (state.achievements.includes(item.id) || !item.test(state, stats)) continue;
+        state.achievements.push(item.id);
+        if (!quiet) state.fresh.push(item.id);
+      }
     }
 
     // Movement runs in small fixed sub-steps so it is smooth and deterministic at any tick size.
@@ -628,6 +713,8 @@
         signal: () => Array.from({length: 3}, () => Math.floor(random() * signalNames.length)),
         sync: () => [0],
         measure: () => [20, 35, 65].map(base => base + Math.floor(random() * 5) * 5),
+        knead: () => [10, 14],
+        stack: () => [0, 1, 2],
       };
       order.pattern = patterns[work.kind]?.() ?? (work.ingredients ?? []).map((_, i) => i);
       order.step = 0;
@@ -652,8 +739,9 @@
       if (training) return;
       const decay = [1, .57, .44, .32][rank(state.upgrades, 1)];
       for (const cat of state.cats) {
-        cat.food = Math.max(0, cat.food - seconds * 1.3 * decay);
-        cat.joy = Math.max(0, cat.joy - seconds * 1.1 * decay);
+        const trait = fosterTrait(cat.id);
+        cat.food = Math.max(0, cat.food - seconds * 1.3 * decay * trait.food);
+        cat.joy = Math.max(0, cat.joy - seconds * 1.1 * decay * trait.joy);
       }
       for (const order of state.orders) {
         if (order.expires > state.time) continue;
@@ -699,6 +787,15 @@
           state.cash -= upgrade.cost;
           state.upgrades.push(upgrade.id);
           state.note = upgrade.name + ' · Tier ' + (upgrade.level + 1) + ' installed.';
+          unlockAchievements();
+          return true;
+        }
+        const piece = action === 'decor' && Number.isInteger(shopId) ? decor[shopId] : undefined;
+        if (piece && !state.decor.includes(piece.id) && state.day >= piece.unlock && state.cash >= piece.cost) {
+          state.cash -= piece.cost;
+          state.decor.push(piece.id);
+          state.note = piece.name + ' placed in the café.';
+          unlockAchievements();
           return true;
         }
         if (action === 'next') {
@@ -834,6 +931,21 @@
               if (order.step === order.pattern.length) advance(order);
               return true;
             }
+            if (action === 'knead' && work.kind === 'knead' && Number.isInteger(value.taps) && value.taps >= 0 && value.taps <= 80 &&
+                Number.isFinite(value.ms) && value.ms >= 0) {
+              order.attempt++;
+              order.lastMiss = value.taps < (training ? 6 : order.pattern[order.step]) || value.ms > kneadWindow + 250;
+              if (order.lastMiss) fumble(order);
+              else if (++order.step === order.pattern.length) advance(order);
+              return true;
+            }
+            if (action === 'stack' && work.kind === 'stack' && Number.isFinite(value.elapsed) && value.elapsed >= 0 && value.elapsed < stackPeriod) {
+              order.attempt++;
+              order.lastMiss = Math.abs(stackPosition(value.elapsed) - .5) > (training ? .4 : stackTolerance[order.step]);
+              if (order.lastMiss) fumble(order);
+              else if (++order.step === order.pattern.length) advance(order);
+              return true;
+            }
             if (action === 'decorate' && work.kind === 'decorate' && Array.isArray(value.cells) &&
                 value.cells.length <= 9 && value.cells.every(cell => Number.isInteger(cell) && cell >= 0 && cell <= 8)) {
               order.attempt++;
@@ -858,16 +970,19 @@
           const tip = (order.errors === 0 ? 2 : 0) + [0, 3, 5, 8][rank(state.upgrades, 2)];
           const specialty = order.recipe >= 3;
           const featureTip = specialty ? [0, 4, 7, 11][rank(state.upgrades, 8)] : 0;
-          const payout = recipe.value + tip + featureTip;
+          const critic = order.vip ? Math.round(recipe.value * .5) : 0;
+          const payout = recipe.value + tip + featureTip + critic;
           earn(payout);
           if (specialty) state.stats.specials++;
+          if (order.vip) state.stats.vips = (state.stats.vips ?? 0) + 1;
           state.orders = state.orders.filter(item => item !== order);
           state.hands[player] = null;
           state.stats.served++;
           if (order.errors === 0) state.stats.flawless++;
           if (state.day >= 2) state.dishes++;
           state.served++;
-          state.note = recipe.name + ' served · $' + payout;
+          state.note = recipe.name + ' served · $' + payout + (critic ? ' · The critic loved it!' : '');
+          unlockAchievements();
           if (training && state.stats.adoptions) state.phase = 'trained';
           return true;
         }
@@ -879,10 +994,11 @@
         state.adopted.push(cat.name);
         state.cats = state.cats.filter(item => item !== cat);
         state.stats.adoptions++;
-        const reward = adoptionReward(state.day, state.upgrades);
+        const reward = adoptionReward(state.day, state.upgrades) + (fosterTrait(cat.id).fee ?? 0);
         earn(reward);
         state.note = cat.name + ' went home! The adoption raised $' + reward + ' for the café.';
         addCat();
+        unlockAchievements();
         if (training && state.stats.served) state.phase = 'trained';
         return true;
       }
@@ -891,7 +1007,7 @@
       cat.careAt[action] = state.time;
       const meter = action === 'feed' ? 'food' : 'joy';
       cat[meter] = Math.min(100, cat[meter] + (action === 'feed' ? 45 : 46));
-      cat.trust = Math.min(3, cat.trust + 1);
+      cat.trust = Math.min(3, cat.trust + (fosterTrait(cat.id).bond && cat.trust === 0 ? 2 : 1));
       state.note = action === 'feed' ? cat.name + ' enjoyed a snack.' : cat.name + ' chased the feather toy.';
       return true;
     }
@@ -926,7 +1042,8 @@
     }
 
     function canAdopt(cat) {
-      return cat.trust === 3 && cat.food >= 48 && cat.joy >= 48;
+      const need = fosterTrait(cat.id).adoptAt ?? 48;
+      return cat.trust === 3 && cat.food >= need && cat.joy >= need;
     }
 
     function canCare(cat, action, time) {
@@ -935,18 +1052,20 @@
     }
 
     function snapshot() {
-      const {day, cash, adopted, served, catIndex, cats, upgrades, history, phase, time, stats, dishes, endlessRecords, pace} = state;
+      const {day, cash, adopted, served, catIndex, cats, upgrades, history, phase, time, stats, dishes, endlessRecords, pace, achievements: earned, decor: placed} = state;
       const resume = phase === 'active' || phase === 'shop' ? {phase, time, stats: {...stats}, dishes,
         crew: state.crew.map(worker => ({...worker})), orders: state.orders.map(order => ({...order})),
         orderSerial: id, nextArrival} : state.resume;
       return {version: 3, day, cash, adopted: [...adopted], served, catIndex,
         cats: cats.map(cat => ({...cat, careAt: {...cat.careAt}})), upgrades: [...upgrades], history: [...history],
-        completed: phase === 'final' || (state.completed && phase === 'lobby'), resume, endlessRecords: {...endlessRecords}, pace};
+        completed: phase === 'final' || (state.completed && phase === 'lobby'), resume, endlessRecords: {...endlessRecords}, pace,
+        achievements: [...earned], decor: [...placed]};
     }
 
     return {state, start, tick, task, canAdopt, canCare, chargeRemaining, snapshot};
   }
 
   globalThis.oscarCafe = {createCafe, readCheckpoint, menu, shifts, shiftFor, chapterFor, baseCampaignSeconds, chapters,
+    expansionRecipe, fosterTraits, fosterTrait, kneadWindow, stackPeriod, stackTolerance, stackPosition, decor, achievements,
     shopItems, recipeIds, goal, stations, partyGoals, partyDay, prepStation, workFor, medals, tableLimit, coatFor, adoptionReward, orbitPeriod, balanceWeights, signalNames, trailMaps};
 })();

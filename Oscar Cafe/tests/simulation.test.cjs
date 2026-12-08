@@ -613,3 +613,158 @@ test('cozy pace trims goals, gives guests more patience, and survives a save', (
   parties.forEach(party => party.start());
   assert.equal(parties[0].state.orders[0].patience, parties[1].state.orders[0].patience);
 });
+
+test('the Pastry Cart unlocks its recipes in order and they play as everyday specials', () => {
+  const {recipeIds, shopItems, expansionRecipe, stackPosition, stackPeriod, workFor} = globalThis.oscarCafe;
+  assert.equal(shopItems(2, [])[13].locked, true);
+  assert.equal(shopItems(3, [])[13].locked, false);
+  assert.deepEqual(recipeIds(4, [13]), [0, 1, 2, 4, 18]);
+  assert.deepEqual(recipeIds(4, [13, 13, 13]), [0, 1, 2, 4, 18, 16, 17]);
+  assert.equal([16, 17, 18].some(expansionRecipe), false);
+  assert.equal(stackPosition(stackPeriod / 4), .5);
+  const cafe = createCafe({day: 6, upgrades: [13, 13]}, () => .5);
+  cafe.start();
+  const order = cafe.state.orders[0];
+  order.recipe = 16;
+  assert.equal(play(cafe, 0, 'claim', order.id), true);
+  walk(cafe, 0, 'kitchen');
+  assert.equal(workFor(order).kind, 'knead');
+  const expires = order.expires;
+  assert.equal(play(cafe, 0, 'knead', order.id, {attempt: order.attempt, taps: 9, ms: 3000}), true);
+  assert.equal(order.lastMiss, true);
+  assert.ok(order.expires < expires);
+  assert.equal(play(cafe, 0, 'knead', order.id, {attempt: order.attempt, taps: 10, ms: 5000}), true);
+  assert.equal(order.lastMiss, true);
+  assert.equal(play(cafe, 0, 'knead', order.id, {attempt: order.attempt, taps: 10, ms: 2600}), true);
+  assert.equal(order.step, 1);
+  assert.equal(play(cafe, 0, 'knead', order.id, {attempt: order.attempt - 1, taps: 14, ms: 2600}), false);
+  assert.equal(play(cafe, 0, 'knead', order.id, {attempt: order.attempt, taps: 14, ms: 3900}), true);
+  assert.equal(workFor(order).kind, 'stack');
+  walk(cafe, 0, 'espresso');
+  assert.equal(play(cafe, 0, 'stack', order.id, {attempt: order.attempt, elapsed: 0}), true);
+  assert.equal(order.lastMiss, true);
+  assert.equal(play(cafe, 0, 'stack', order.id, {attempt: order.attempt, elapsed: stackPeriod}), false);
+  for (const elapsed of [stackPeriod / 4, stackPeriod * .75, stackPeriod / 4 + 60]) {
+    assert.equal(play(cafe, 0, 'stack', order.id, {attempt: order.attempt, elapsed}), true);
+    assert.equal(order.lastMiss, false);
+  }
+  assert.equal(order.status, 'ready');
+  const restored = createCafe(readCheckpoint(cafe.snapshot()), () => .5);
+  assert.equal(restored.state.resume.orders[0].recipe, 16);
+});
+
+test('VIP critics arrive from shift 3, wait a little less, and tip half the menu price', () => {
+  const early = createCafe({day: 1}, () => .5);
+  early.start();
+  for (let i = 0; i < 60; i++) {
+    early.tick(5);
+    assert.equal(early.state.orders.some(order => order.vip), false);
+  }
+  assert.equal(early.state.stats.arrivals > 4, true);
+  const cafe = createCafe({day: 4}, () => .5);
+  cafe.start();
+  let vip;
+  for (let i = 0; i < 400 && !vip; i++) {
+    cafe.tick(.5);
+    vip = cafe.state.orders.find(order => order.vip);
+  }
+  assert.ok(vip, 'a VIP shows up');
+  const restored = createCafe(readCheckpoint(cafe.snapshot()), () => .5);
+  restored.start();
+  assert.equal(restored.state.orders.find(order => order.id === vip.id)?.vip, true);
+  for (const other of cafe.state.orders) if (other !== vip) other.status = 'oven';
+  assert.equal(play(cafe, 0, 'claim', vip.id), true);
+  vip.status = 'ready';
+  walk(cafe, 0, 'service');
+  const before = cafe.state.stats.earned;
+  const {menu} = globalThis.oscarCafe;
+  assert.equal(play(cafe, 0, 'serve', vip.id), true);
+  assert.equal(cafe.state.stats.earned - before, menu[vip.recipe].value + 2 + Math.round(menu[vip.recipe].value * .5));
+  assert.equal(cafe.state.stats.vips, 1);
+  assert.ok(cafe.state.achievements.includes('vip'));
+  const training = createCafe({day: 4}, () => .5, true);
+  training.start();
+  for (let i = 0; i < 40; i++) training.tick(1);
+  assert.equal(training.state.orders.some(order => order.vip), false);
+});
+
+test('foster personalities change needs, adoption thresholds, and adoption funds', () => {
+  const {fosterTrait} = globalThis.oscarCafe;
+  const idsFor = trait => Array.from({length: 20}, (_, id) => id).filter(id => fosterTrait(id).id === trait);
+  const cat = (id, extra = {}) => ({id, name: 'Test ' + id, coat: 'cream', food: 80, joy: 80, trust: 0, careAt: {}, ...extra});
+  const [snacky] = idsFor('snacky');
+  const [sleepy] = idsFor('sleepy');
+  const cafe = createCafe({day: 3, cats: [cat(snacky), cat(sleepy)], catIndex: 20}, () => .5);
+  cafe.start();
+  cafe.tick(10);
+  const [hungry, napping] = cafe.state.cats;
+  assert.ok(hungry.food < napping.food - 5);
+  const [shy] = idsFor('shy');
+  const timid = createCafe({day: 3, cats: [cat(shy, {food: 55, joy: 55, trust: 3})], catIndex: 20}, () => .5);
+  assert.equal(timid.canAdopt(timid.state.cats[0]), false);
+  timid.state.cats[0].food = timid.state.cats[0].joy = 70;
+  assert.equal(timid.canAdopt(timid.state.cats[0]), true);
+  timid.start();
+  walk(timid, 1, 'fosters');
+  const {adoptionReward} = globalThis.oscarCafe;
+  timid.state.cats[0].food = timid.state.cats[0].joy = 90;
+  assert.equal(play(timid, 1, 'adopt', shy), true);
+  assert.equal(timid.state.stats.earned, adoptionReward(3, []) + 10);
+  const [cuddly] = idsFor('cuddly');
+  const warm = createCafe({day: 3, cats: [cat(cuddly, {food: 40})], catIndex: 20}, () => .5);
+  warm.start();
+  walk(warm, 1, 'fosters');
+  assert.equal(play(warm, 1, 'feed', cuddly), true);
+  assert.equal(warm.state.cats[0].trust, 2);
+});
+
+test('decor is bought between shifts, unlocks by shift, adds patience, and is saved', () => {
+  const {decor} = globalThis.oscarCafe;
+  const cafe = createCafe({day: 0, cash: 2000}, () => .5);
+  cafe.start();
+  cafe.tick(400);
+  assert.equal(cafe.state.phase, 'shop');
+  assert.equal(play(cafe, 0, 'decor', 0, {id: 0}), false, 'locked on the first night');
+  assert.equal(play(cafe, 0, 'next', 0), true);
+  cafe.tick(400);
+  const cash = cafe.state.cash;
+  assert.equal(play(cafe, 0, 'decor', 1, {id: 0}), true);
+  assert.equal(play(cafe, 0, 'decor', 1, {id: 0}), false, 'only once');
+  assert.equal(cafe.state.cash, cash - decor[0].cost);
+  const saved = readCheckpoint(cafe.snapshot());
+  assert.deepEqual(saved.decor, [0]);
+  const plain = createCafe({day: 2}, () => .5);
+  const cozy = createCafe({day: 2, decor: [0]}, () => .5);
+  plain.start();
+  cozy.start();
+  assert.equal(cozy.state.orders[0].patience - plain.state.orders[0].patience, 1);
+  assert.deepEqual(readCheckpoint({...cafe.snapshot(), decor: [0, 0, 99, 'x']}).decor, [0]);
+});
+
+test('achievements unlock once, celebrate new ones, credit old saves quietly, and skip training', () => {
+  const cafe = createCafe({day: 0}, () => .5);
+  cafe.start();
+  const first = cafe.state.orders[0];
+  assert.equal(play(cafe, 0, 'claim', first.id), true);
+  walk(cafe, 0, 'espresso');
+  assert.equal(play(cafe, 0, 'pour', first.id, {elapsed: 945, attempt: first.attempt}), true);
+  walk(cafe, 0, 'service');
+  assert.equal(play(cafe, 0, 'serve', first.id), true);
+  assert.deepEqual(cafe.state.fresh, ['first-order']);
+  assert.deepEqual(cafe.state.achievements, ['first-order']);
+  const saved = readCheckpoint(cafe.snapshot());
+  assert.deepEqual(saved.achievements, ['first-order']);
+  assert.deepEqual(createCafe(saved).state.fresh, []);
+  const veteran = createCafe({day: 10, served: 150, adopted: ['A', 'B'], history: [{day: 0, stars: 3}]});
+  assert.deepEqual(veteran.state.fresh, []);
+  for (const id of ['first-order', 'regulars', 'first-home', 'three-stars']) assert.ok(veteran.state.achievements.includes(id), id);
+  const training = createCafe({}, () => .5, true);
+  training.start();
+  const order = training.state.orders[0];
+  play(training, 0, 'claim', order.id);
+  walk(training, 0, 'espresso');
+  play(training, 0, 'pour', order.id, {elapsed: 945, attempt: order.attempt});
+  walk(training, 0, 'service');
+  assert.equal(play(training, 0, 'serve', order.id), true);
+  assert.deepEqual(training.state.achievements, []);
+});
