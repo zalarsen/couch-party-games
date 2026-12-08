@@ -236,14 +236,30 @@ function setStick(stick, x, y) {
   return true;
 }
 
+// Portrait phones show the pad turned a quarter-turn clockwise (see pad.css), so a finger
+// moving down the glass moves right across the pad. Map screen deltas into pad axes.
+function padRotated() {
+  return portrait.matches && gameKey !== 'control' && gameKey !== 'air';
+}
+function couchPadVector(dx, dy) {
+  return padRotated() ? {x: dy, y: -dx} : {x: dx, y: dy};
+}
+// Offset of a pointer from an element's center, in pad axes. Used by sticks and drag gestures.
+function couchPadPoint(event, element) {
+  const {left, top, width, height} = element.getBoundingClientRect();
+  const point = couchPadVector(event.clientX - left - width / 2, event.clientY - top - height / 2);
+  const size = padRotated() ? {width: height, height: width} : {width, height};
+  return {...point, ...size};
+}
+window.couchPadVector = couchPadVector;
+window.couchPadPoint = couchPadPoint;
+
 function installStick(element) {
   const stick = {element, x: 0, y: 0, pointer: null, keys: new Set()};
   sticks[element.dataset.stick] = stick;
   const move = (event, motion = false) => {
-    const {left, top, width, height} = element.getBoundingClientRect();
-    const screenX = (event.clientX - left - width / 2) / (width * .35);
-    const screenY = (event.clientY - top - height / 2) / (height * .35);
-    if (setStick(stick, screenX, screenY)) {
+    const {x, y, width, height} = couchPadPoint(event, element);
+    if (setStick(stick, x / (width * .35), y / (height * .35))) {
       publish(false, motion);
     }
   };

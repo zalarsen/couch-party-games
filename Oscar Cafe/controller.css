@@ -347,8 +347,10 @@ body[data-game=cafe] {color-scheme: light; --base: #f6e7cf; --panel: #fff8ea; --
 body[data-game=cafe] header {display: flex; border-bottom: 1px solid #c79b86; padding-bottom: .3rem}
 body[data-game=cafe] #system-buttons:empty {display: none}
 body[data-game=cafe] #leave {min-height: 40px; padding: .3rem .7rem; border-radius: 99px; background: #fff4e3; border-color: #c99d84; color: #5d2a3e; font-size: .85rem}
-body[data-game=cafe] .controller-viewport {position: static; width: 100%; height: auto; min-height: 100dvh; transform: none; --pad-height: 100dvh; overflow: visible}
-body[data-game=cafe] main {display: flex; flex-direction: column; align-items: stretch; max-width: 640px; min-height: 100dvh; height: auto; margin: auto;
+@media (orientation: landscape) {
+  body[data-game=cafe] .controller-viewport {position: static; width: 100%; height: auto; min-height: 100dvh; transform: none; --pad-height: 100dvh; overflow: visible}
+}
+body[data-game=cafe] main {display: flex; flex-direction: column; align-items: stretch; max-width: 640px; min-height: var(--pad-height); height: auto; margin: auto;
   padding: max(.6rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.5rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
   gap: .55rem}
 body[data-game=cafe] #controls:not([hidden]) {display: flex; flex-direction: column; align-items: stretch; justify-items: stretch; flex: 1 0 auto; gap: .55rem; touch-action: pan-y}
@@ -384,7 +386,7 @@ body.cafe-busy .cafe-locations .recipe-art {width: 1.2rem; height: 1.2rem}
 .hud-pause {appearance: none; width: 40px; height: 40px; border: 2px solid #ffd9c7; border-radius: .7rem; background: transparent; color: #fff7ea;
   font: 800 .95rem system-ui, sans-serif; cursor: pointer}
 .hud-pause[hidden] {display: none}
-@media (max-width: 370px) {.cafe-hud {grid-template-columns: auto minmax(0, 1fr) auto auto auto} .hud-stars {display: none}}
+@media (max-width: 370px) and (orientation: landscape) {.cafe-hud {grid-template-columns: auto minmax(0, 1fr) auto auto auto} .hud-stars {display: none}}
 
 /* Thumb dock: stick left, A right, like the other Couch Party controllers. */
 .cafe-dock {position: sticky; bottom: 0; z-index: 20; display: grid; grid-template-columns: 1fr 1fr; align-items: center; justify-items: center;
@@ -409,7 +411,7 @@ body[data-game=cafe] .cafe-dock #move-label {font-size: .8rem; color: #6c4a58}
 .cafe-quick:disabled {background: #e8d4c0; border-color: #c9ab95; color: #8a6d70; box-shadow: 0 4px 0 #c9ab95; cursor: default}
 
 /* Landscape phones: dock beside the panel */
-@media (orientation: landscape) and (max-height: 560px) {
+@media (orientation: landscape) and (max-height: 560px), (orientation: portrait) and (max-width: 560px) {
   body[data-game=cafe] main {max-width: none}
   body[data-game=cafe] #controls:not([hidden]) {display: grid; grid-template-columns: minmax(0, 1fr) 15.5rem; grid-template-rows: auto minmax(0, 1fr); align-items: start}
   body[data-game=cafe] .cafe-hud {grid-column: 1 / -1}
@@ -466,7 +468,7 @@ body[data-game=cafe] .cafe-dock #move-label {font-size: .8rem; color: #6c4a58}
 @media (prefers-reduced-motion:reduce) {.knead-bowl.squish .knead-dough {animation:none}}
 
 /* Landscape phones: every pixel of height counts. Slim header, one-row stations, compact HUD and coach. */
-@media (orientation: landscape) and (max-height: 560px) {
+@media (orientation: landscape) and (max-height: 560px), (orientation: portrait) and (max-width: 560px) {
   body[data-game=cafe] main > header {padding-block: .15rem; margin-bottom: .2rem; min-height: 0}
   body[data-game=cafe] main > header h1 {font-size: .95rem}
   body[data-game=cafe] main > header #status, body[data-game=cafe] main > header #player {display: none}
@@ -479,11 +481,11 @@ body[data-game=cafe] .cafe-dock #move-label {font-size: .8rem; color: #6c4a58}
   .cafe-locations .cafe-station svg {width: 1.1rem; height: 1.1rem}
 }
 /* Narrow portrait phones: one row of station buttons. */
-@media (max-width: 400px) and (orientation: portrait) {
+@media (max-width: 400px) and (orientation: landscape) {
   .cafe-locations {grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .25rem}
   .cafe-locations .cafe-station {min-height: 52px; font-size: .6rem; padding-inline: 0}
 }
-@media (orientation: landscape) and (max-height: 560px) {
+@media (orientation: landscape) and (max-height: 560px), (orientation: portrait) and (max-width: 560px) {
   body.cafe-busy .cafe-coach {display: none}
   .cafe-minigame {scroll-margin-top: 4.4rem}
 }

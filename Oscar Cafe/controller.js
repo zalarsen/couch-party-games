@@ -703,7 +703,7 @@ export function createCafeController(root, send, {haptics = true} = {}) {
     }
     r.restoreFocus();
     // Short landscape screens: bring the minigame into view instead of the header and station strip.
-    if (status === 'prep' && matchMedia('(orientation: landscape) and (max-height: 560px)').matches) {
+    if (status === 'prep' && matchMedia('(orientation: landscape) and (max-height: 560px), (orientation: portrait) and (max-width: 560px)').matches) {
       requestAnimationFrame(() => card.scrollIntoView({block: 'start', behavior: 'smooth'}));
     }
   }
@@ -1056,9 +1056,10 @@ export function createCafeController(root, send, {haptics = true} = {}) {
     let pointer = null;
     let trace = [];
     function drag(event) {
-      const box = bowl.getBoundingClientRect();
-      const x = event.clientX - box.left - box.width / 2;
-      const y = event.clientY - box.top - box.height / 2;
+      // In pad axes, so strokes match what the player sees when the pad is turned sideways.
+      const box = window.couchPadPoint?.(event, bowl) ?? (rect => ({width: rect.width,
+        x: event.clientX - rect.left - rect.width / 2, y: event.clientY - rect.top - rect.height / 2}))(bowl.getBoundingClientRect());
+      const {x, y} = box;
       if (Math.hypot(x, y) < box.width * .19) return;
       const side = (Math.round(Math.atan2(x, -y) / (Math.PI / 2)) + 4) % 4;
       if (side !== pattern[step + trace.length]) return;

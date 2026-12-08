@@ -4,9 +4,9 @@ export function installBedrockPhone({actions, sticks, send, neutral, installStic
   document.body.classList.add('bedrock-v2');
   const style=document.createElement('style');
   style.textContent=`
-    body.bedrock-v2 .controller-viewport {position:relative;left:0;top:0;width:100%;height:100dvh;transform:none;--pad-height:100dvh;overflow:auto}
+    body.bedrock-v2 .controller-viewport {overflow:auto}
     body.bedrock-v2 {overflow:auto}
-    body.bedrock-v2 main {max-width:1000px;min-height:100dvh;grid-template-rows:44px auto minmax(150px,1fr) 44px;gap:6px;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+    body.bedrock-v2 main {max-width:1000px;min-height:var(--pad-height);grid-template-rows:44px auto minmax(150px,1fr) 44px;gap:6px;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
     body.bedrock-v2 header{display:flex;align-items:center} body.bedrock-v2 #controls {grid-area:3/1;grid-template-columns:1fr .65fr 1fr;position:relative;gap:10px}
     body.bedrock-v2 #movement{grid-area:1/1}body.bedrock-v2 #aim{grid-area:1/3}
     body.bedrock-v2 #actions{grid-area:1/2;width:100%}
@@ -14,7 +14,7 @@ export function installBedrockPhone({actions, sticks, send, neutral, installStic
     body.bedrock-v2 #face-buttons::before{display:none}
     body.bedrock-v2 #face-buttons .action{width:100%;height:auto;min-height:62px;border-radius:16px;font-size:1rem}
     body.bedrock-v2 .face-letter{display:none}
-    body.bedrock-v2 .stick{width:min(100%,190px,43dvh);min-width:90px}
+    body.bedrock-v2 .stick{width:min(100%,190px,calc(var(--pad-height) * .43));min-width:90px}
     body.bedrock-v2 #utility-buttons{width:auto;max-width:none;display:flex;gap:8px}
     body.bedrock-v2 #utility-buttons .action{min-width:76px}
     body.bedrock-v2 .controller-footer{grid-area:4/1;min-height:44px}
@@ -32,20 +32,7 @@ export function installBedrockPhone({actions, sticks, send, neutral, installStic
     body.bedrock-v2[data-br-active=false] #face-buttons{flex-direction:row;flex-wrap:wrap}
     body.bedrock-v2[data-br-active=false] #face-buttons .action{flex:1;min-width:120px}
     body.bedrock-v2 .action[aria-disabled=true]{opacity:.5}
-    @media(orientation:portrait){
-      body.bedrock-v2 main{height:100dvh;grid-template-rows:minmax(64px,auto) auto minmax(200px,1fr) minmax(76px,auto)}
-      body.bedrock-v2 #controls{grid-template-columns:1fr 1fr;grid-template-rows:66px auto;align-content:end;align-items:end}
-      body.bedrock-v2 #movement{grid-area:2/1}body.bedrock-v2 #aim{grid-area:2/2}
-      body.bedrock-v2 #actions{grid-area:1/1/span 1/span 2}
-      body.bedrock-v2 #face-buttons{flex-direction:row}
-      body.bedrock-v2 #face-buttons .action{flex:1}
-      body.bedrock-v2 .stick{width:min(40vw,190px)}
-      .br-choices{grid-template-columns:repeat(2,minmax(0,1fr))}
-      .br-panel{max-height:65dvh}
-      body.bedrock-v2 .controller-footer{flex-wrap:wrap;height:auto;align-content:center}body.bedrock-v2 h1{font-size:1.1rem}body.bedrock-v2 header{align-items:start}body.bedrock-v2 .identity{max-width:45%}
-      body.bedrock-v2 #utility-buttons{margin-left:0}body.bedrock-v2 .utilities{gap:6px}body.bedrock-v2 .utilities button{font-size:.8rem;padding:6px 9px}
-    }
-    @media(max-height:390px) and (orientation:landscape){
+    @media(max-height:390px) and (orientation:landscape),(max-width:390px) and (orientation:portrait){
       body.bedrock-v2 main{grid-template-rows:34px 22px minmax(120px,1fr) 36px}
       body.bedrock-v2 .stick{width:min(100%,140px)}
       body.bedrock-v2 #face-buttons .action{min-height:46px}
@@ -75,7 +62,7 @@ export function installBedrockPhone({actions, sticks, send, neutral, installStic
   });
   dig.addEventListener('pointermove',event=>{
     if(event.pointerId!==digPointer || sticks.aim.pointer!==null) return;
-    const dx=event.clientX-origin.x,dy=event.clientY-origin.y;
+    const {x:dx,y:dy}=(window.couchPadVector??((x,y)=>({x,y})))(event.clientX-origin.x,event.clientY-origin.y);
     if(Math.hypot(dx,dy)<12) return;
     setStick(sticks.aim,dx/38,dy/38);
     publish();
