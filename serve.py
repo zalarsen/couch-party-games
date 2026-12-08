@@ -10,8 +10,8 @@ from qr_controller import ControllerRoom, QRResponse
 
 
 ROOT = Path(__file__).resolve().parent
-GAMES = {"cafe": "/Oscar%20Cafe/", "blitz": "/Blitz%207/game/", "ringout": "/Ringout/", "bedrock": "/Bedrock/", "hoops": "/Blitz%20Hoops/", "track": "/Blitz%20Track/"}
-COVER_PATHS = {f"/covers/{game}.webp" for game in GAMES} | {"/covers/control.svg", "/covers/air.svg"}
+GAMES = {"cafe": "/Oscar%20Cafe/", "blitz": "/Blitz%207/game/", "ringout": "/Ringout/", "bedrock": "/Bedrock/", "hoops": "/Blitz%20Hoops/", "track": "/Blitz%20Track/", "control": "/Control%20Room/", "air": "/Live%20on%20Air/"}
+COVER_PATHS = {f"/covers/{game}.webp" for game in GAMES if game not in ("control", "air")} | {"/covers/control.svg", "/covers/air.svg"}
 ASSET_TYPES = {".html", ".css", ".js", ".svg", ".png", ".jpg", ".webp", ".ico"}
 
 

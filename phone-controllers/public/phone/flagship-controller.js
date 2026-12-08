@@ -40,19 +40,40 @@ export function installFlagshipPhone({gameKey,send}) {
     }
     root.append(stat);
     const active=info.issues||[];
-    if(active.length){
-      const incidents=panel('EMERGENCY DESK','Active incidents','Solve the steps in order; the next department takes over.');
-      for(const issue of active){
-        const task=box('div','flag-task'+(issue.mine?'':' waiting'));
-        task.append(box('strong','',issue.title),box('span','','Step '+issue.stage+'/'+issue.total+' · '+issue.verb));
-        if(issue.mine){
-          const b=box('button','', 'DO YOUR PART · '+issue.verb);b.type='button';
-          b.addEventListener('click',()=>{send({control:{action:'resolve',issue:issue.id}});navigator.vibrate?.(25);});
-          task.append(b);
-        }else task.append(box('span','', 'Waiting for '+issue.role.toUpperCase()+' · watch the shared screen'));
-        incidents.append(task);
+    const briefs=active.filter(issue=>issue.brief);
+    const mine=active.filter(issue=>issue.mine);
+    if(briefs.length){
+      const p=panel('READ THIS OUT LOUD','You have the fix','Shout it to the department on the card. They cannot see it.');
+      p.classList.add('flag-brief-board');
+      for(const issue of briefs){
+        const card=box('div','flag-brief');
+        card.append(box('span','',issue.title),box('strong','','“'+issue.brief+'”'),
+          box('small','','Tell '+issue.role.toUpperCase()+(issue.doers?.length&&!issue.mine?' ('+issue.doers.join(', ')+')':'')+(issue.mine?' (that is you)':'')));
+        p.append(card);
       }
-    }else root.append(box('div','flag-message','No emergencies right now. Use the calm to build the business.'));
+    }
+    if(mine.length){
+      const p=panel('YOUR EMERGENCIES','Pick the right fix','The procedure is on someone else’s phone. Ask before you tap: a wrong fix costs time.');
+      for(const issue of mine){
+        const task=box('div','flag-task');
+        task.append(box('strong','',issue.title),
+          box('span','','Step '+issue.stage+'/'+issue.total+' · ask '+(issue.holder==='you'?'yourself (it is on this phone)':issue.holder)+' for the fix'));
+        const g=box('div','flag-options');
+        (issue.options||[]).forEach((label,i)=>{
+          const b=box('button','',label);b.type='button';
+          b.addEventListener('click',()=>{send({control:{action:'resolve',issue:issue.id,choice:i}});navigator.vibrate?.(25);});
+          g.append(b);
+        });
+        task.append(g);p.append(task);
+      }
+    }
+    const waiting=active.filter(issue=>!issue.mine&&!issue.brief);
+    if(waiting.length){
+      const p=box('div','flag-waiting');
+      for(const issue of waiting)p.append(box('span','',issue.title+' · '+issue.role+' is on it'));
+      root.append(p);
+    }
+    if(!active.length)root.append(box('div','flag-message','No emergencies right now. Use the calm to build the business.'));
     for(const role of info.roles){
       const block=panel(role.name,role.name,role.description);
       const controls=grid(block);
@@ -83,6 +104,7 @@ export function installFlagshipPhone({gameKey,send}) {
     items.forEach((label,i)=>action(g,(i===current?'● ':'○ ')+label,name,i,undefined,false,i===current));
   }
   function airView(){
+    if(info.anchorNext)root.append(box('div','flag-anchor-next','🎙 '+info.anchorNext));
     if(info.roles.some(role=>role.id==='anchor')){
       const p=panel('ANCHOR · LIVE ON THE FLOOR',info.phase==='live'?'You are on air.':'Your moment is coming.','Speak aloud to the room, not to your phone. Treat every surprise as legitimate news.');
       p.append(box('div','flag-alert',info.phase==='live'?'Your job: tell the story as though you genuinely believe every word.':'During production, practice delivering the headline with complete confidence.'));
@@ -135,7 +157,7 @@ export function installFlagshipPhone({gameKey,send}) {
     $('player').textContent=info.player||'Connected';
     $('status').textContent=(control?'PIER DEPARTMENT':'PNN PRODUCTION')+' · '+(info.roles||[]).map(r=>r.name).join(' / ');
     $('hint').textContent=info.hint||'Look at the shared screen for the next cue.';
-    if(timerNode)timerNode.textContent=Math.max(0,info.remaining)+'s REMAINING';
+    if(timerNode&&info.phase!=='lobby'&&info.phase!=='final')timerNode.textContent=Math.max(0,info.remaining)+'s REMAINING';
     const nextKey=JSON.stringify({
       phase:info.phase,round:info.round,roles:info.roles,issues:(info.issues||[]).map(x=>({...x,remaining:null})),
       staff:info.staff,level:info.level,upgrade:info.upgrade,loan:info.loan,
@@ -144,7 +166,7 @@ export function installFlagshipPhone({gameKey,send}) {
         info.cash>=170,info.cash>=(info.upgrade?.cost||Infinity)]:null,
       story:info.story,visual:info.visual,lower:info.lower,prompt:info.prompt,
       canTwist:info.canTwist,canBreak:info.canBreak,canAd:info.canAd,canRescue:info.canRescue,
-      voted:info.voted,hint:info.hint
+      voted:info.voted,hint:info.hint,result:info.result,anchorNext:info.anchorNext
     });
     if(key===nextKey){
       const stats=root.querySelectorAll('#flag-stats strong');
@@ -159,12 +181,25 @@ export function installFlagshipPhone({gameKey,send}) {
     top.append(box('span','flag-overline',control?'MIDNIGHT PIER / DEPARTMENT DESK':'PNN / LIVE PRODUCTION CONSOLE'));
     top.append(box('h2','',control?(info.phase==='running'?'Keep the pier running.':info.phase==='final'?'Your shift is complete.':'The pier opens soon.'):
       (info.phase==='live'?'YOU ARE LIVE.':info.phase==='prep'?'BUILD THE BROADCAST':info.phase==='reveal'?'THE BIG REVEAL':info.phase==='final'?'THAT’S A WRAP.':'The studio is waiting.')));
-    const time=box('div','flag-time');time.append(box('span','',control?'SHIFT CLOCK':'BROADCAST '+info.round+' / 3'));
-    timerNode=box('strong','',Math.max(0,info.remaining)+'s REMAINING');time.append(timerNode);top.append(time);
+    const time=box('div','flag-time');time.append(box('span','',control?'SHIFT CLOCK':'BROADCAST '+info.round+' / '+(info.rounds||3)));
+    timerNode=box('strong','',info.phase==='lobby'||info.phase==='final'?'':Math.max(0,info.remaining)+'s REMAINING');time.append(timerNode);top.append(time);
     top.append(box('p','',info.hint||'Watch the shared screen for updates.'));
     root.append(top);
     if(info.phase==='lobby'||info.phase==='final'){
-      root.append(box('div','flag-message',info.phase==='final'?'Return to the shared screen for the results and play-again button.':'The host starts the game from the shared screen. Keep your phone connected.'));
+      if(info.phase==='final'&&info.result){
+        const r=box('div','flag-result');
+        if(control)for(const [n,v] of [['Score',info.result.score.toLocaleString()],['Grade',info.result.grade],['You fixed',info.result.fixes],['You read out',info.result.reads]]){
+          const c=box('div');c.append(box('span','',n),box('strong','',String(v)));r.append(c);
+        }else for(const [n,v] of [['Season score',info.result.score],['Your best broadcast',info.result.best??'–']]){
+          const c=box('div');c.append(box('span','',n),box('strong','',String(v)));r.append(c);
+        }
+        root.append(r);
+      }
+      const lobby=info.phase==='lobby';
+      if(info.anchorNext)root.append(box('div','flag-anchor-next','🎙 '+info.anchorNext));
+      root.append(box('div','flag-message',lobby?'Everyone on the couch ready? Anyone can start.':'The results are on the shared screen. Go again?'));
+      const g=grid(root);g.classList.add('flag-single');
+      action(g,lobby?(control?'START THE SHIFT':'ROLL THE OPENING TITLES'):'REMATCH',lobby?'start':'rematch',undefined,lobby?'Starts the game on the TV for everyone':'Same crew, new game',false,true);
       return;
     }
     if(control)controlView();else airView();
