@@ -689,6 +689,10 @@ export function createCafeController(root, send, {haptics = true} = {}) {
       card.append(extras);
     }
     r.restoreFocus();
+    // Short landscape screens: bring the minigame into view instead of the header and station strip.
+    if (status === 'prep' && matchMedia('(orientation: landscape) and (max-height: 560px)').matches) {
+      requestAnimationFrame(() => card.scrollIntoView({block: 'start', behavior: 'smooth'}));
+    }
   }
 
   // Disable a group until the result comes back, with a safety re-enable.

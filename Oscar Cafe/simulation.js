@@ -337,7 +337,7 @@
   }));
 
   // Cozy pace (the default for new campaigns) trims the revenue and order goals and gives guests more patience.
-  const paces = {cozy: {revenue: .8, orders: .85, patience: 8}, classic: {revenue: 1, orders: 1, patience: 0}};
+  const paces = {cozy: {revenue: .75, orders: .8, patience: 8}, classic: {revenue: 1, orders: 1, patience: 0}};
   const paceOf = pace => paces[pace] ?? paces.classic;
   function medals(day, stats, pace = 'classic') {
     const [, , , fullRevenue, {orders: fullOrders, third}] = shiftFor(day);
