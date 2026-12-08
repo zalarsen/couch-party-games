@@ -405,7 +405,7 @@ function describe(ids = activeSeats()) {
     const request = requests[player];
     const assist = requests.find((request, owner) => owner !== player && request);
     const trail = work?.kind === 'trail' ? trailMaps[order.id % trailMaps.length] : undefined;
-    return [[id, {
+    return [[id, fitForPhone({
       phase: isPaused() ? 'paused' : phase === 'results' ? 'trained' : phase,
       name: label(player),
       color: coat(player),
@@ -477,16 +477,41 @@ function describe(ids = activeSeats()) {
         id: oven.id, name: menu[oven.recipe].name, seconds: Math.max(0, Math.ceil(oven.bakeAt - cafe.state.time)),
         overdone: cafe.state.time > oven.bakeAt + 8,
       } : undefined,
-      shop: phase === 'shop' ? shopItems(day, owned) : undefined,
-      decor: phase === 'shop' ? decor.map(piece => ({...piece, owned: cafe.state.decor.includes(piece.id), locked: !decorOpen(piece, day),
-        requirement: decorOpen(piece, day) ? undefined : 'Opens in chapter ' + (piece.chapter + 1) + ' · ' + chapters[piece.chapter][0] + '.'})) : undefined,
+      shop: phase === 'shop' ? shopItems(day, owned).map(({id, name, level, max, cost, description, installed, category, locked, requirement}) =>
+        ({id, name, level, max, cost, description, installed, category, locked, requirement})) : undefined,
+      // Decor that is open now, plus the next chapter's piece as a teaser.
+      decor: phase === 'shop' ? decor.filter(piece => piece.chapter <= chapterFor(day + 1).index + 1).map(piece => ({
+        id: piece.id, name: piece.name, icon: piece.icon, cost: piece.cost, owned: cafe.state.decor.includes(piece.id), locked: !decorOpen(piece, day),
+        requirement: decorOpen(piece, day) ? undefined : 'Opens in chapter ' + (piece.chapter + 1) + '.'})) : undefined,
       unlocks: phase === 'shop' ? unlocksAt(day + 1).map(({icon, name, detail}) => ({icon, name, detail})) : undefined,
       menu: menuOptions(true).map(({id, label, detail, primary, disabled}) => ({id, label, detail, primary, disabled})),
       canPause: mode === 'phones' && phase === 'active' && !training && !waiting && !countingDown(),
       paused: manualPause,
       hud: hud(player),
-    }]];
+    })]];
   })]);
+}
+
+// The relay drops a phone whose message passes 8 KB, so trim the optional extras of a big
+// between-shift screen (story text first) until it fits with room to spare.
+const phoneBudget = 6800;
+function fitForPhone(info) {
+  const size = () => JSON.stringify(info).length;
+  if (size() <= phoneBudget) return info;
+  const trims = [
+    () => info.shift?.story && (info.shift = {...info.shift, story: undefined}),
+    () => info.unlocks && (info.unlocks = info.unlocks.slice(0, 4).map(({icon, name}) => ({icon, name, detail: ''}))),
+    () => info.shift?.nextMenu && (info.shift = {...info.shift, nextMenu: undefined}),
+    () => info.decor && (info.decor = info.decor.filter(piece => !piece.locked)),
+    () => info.shop && (info.shop = info.shop.map(item => item.locked ? {...item, description: '', installed: ''} : {...item, installed: ''})),
+    () => info.closingStory && (info.closingStory = {...info.closingStory, lines: info.closingStory.lines.slice(0, 1)}),
+    () => info.hats && (info.hats = info.hats.filter(hat => !hat.locked)),
+  ];
+  for (const trim of trims) {
+    trim();
+    if (size() <= phoneBudget) break;
+  }
+  return info;
 }
 
 relay?.describe(() => mode === 'practice'
