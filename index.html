@@ -52,6 +52,27 @@
       #phone-room { grid-template-columns: 1fr; }
       .players-panel { border-inline-start: 0; border-top: 1px solid #454d63; }
     }
+    /* Shared main lobby: shown on the big screen while a phone room is open. */
+    #lobby-world[hidden] { display: none; }
+    #lobby-world { margin: 0 auto 1.5rem; width: min(100%, calc((100dvh - 10.5rem) * 16 / 9)); min-width: min(100%, 40rem); }
+    #lobby-world canvas { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 1.1rem;
+      border: 2px solid #454d63; background: #151927; touch-action: none; }
+    #lobby-world canvas:focus-visible { outline: 3px solid #a9f0bf; outline-offset: 3px; }
+    #lobby-world p { margin: .5rem 0 0; color: #c2c4d3; font-size: .92rem; text-align: center; }
+    body.lobby-live { place-items: start center; }
+    body.lobby-live main { width: 100%; max-width: none; padding: .75rem clamp(.75rem, 2vw, 1.5rem) 2rem; }
+    body.lobby-live h1 { font-size: 1.5rem; margin: 0 0 .6rem; letter-spacing: -.03em; }
+    body.lobby-live #phone-room { grid-template-columns: 1fr; margin: 0 auto .75rem;
+      width: min(100%, calc((100dvh - 10.5rem) * 16 / 9)); min-width: min(100%, 40rem); }
+    body.lobby-live .players-panel, body.lobby-live #phone-room-title,
+    body.lobby-live .join-panel > [role="status"] { display: none; }
+    body.lobby-live .join-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: .5rem 1.25rem; padding: .6rem 1rem; }
+    body.lobby-live .invite, body.lobby-live .join-actions { margin: 0; }
+    body.lobby-live #phone-room img { width: 4.6rem; }
+    body.lobby-live .room-code { font-size: 2rem; }
+    body.lobby-live .games-heading { max-width: 68rem; margin-inline: auto; }
+    body.lobby-live nav { max-width: 68rem; margin-inline: auto; }
     .game-frame { width: 100%; height: 100vh; height: 100dvh; border: 0; display: block; }
     nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
 
@@ -128,6 +149,11 @@
         <ul id="players-list" aria-label="Connected players"></ul>
       </section>
     </section>
+    <section id="lobby-world" aria-label="Lobby: players run around and vote for a game" hidden>
+      <canvas tabindex="0" width="1600" height="900" role="img"
+        aria-label="Lobby plaza. Each phone controls a runner. Stand on a game pad to vote for it."></canvas>
+      <p>Run onto a game to vote. When everyone is on it, it starts in 3 seconds; a majority starts it in 7. Click the plaza to join with arrow keys, Space to dash and H to honk.</p>
+    </section>
     <h2 class="games-heading" id="games-title">Choose a game</h2>
     <nav aria-labelledby="games-title">
       <a class="game blitz" data-game="blitz" href="/Blitz%207/game/" aria-labelledby="blitz-title" aria-describedby="blitz-genre">
@@ -184,6 +210,7 @@
   </main>
   <script src="./grid-navigation.js" defer></script>
   <script src="./profiles.js" defer></script>
+  <script src="./lobby-world.js" defer></script>
   <script src="./joinstick-host.js" defer></script>
   <script>
     const launcher = document.querySelector('main');
@@ -217,7 +244,8 @@
     });
 
     function pollControllers() {
-      const pads = window.couchPartyLauncher?.menuPads() ?? [];
+      // While the lobby plaza is up, phones steer runners there instead of this menu.
+      const pads = window.couchLobbyWorld?.active ? [] : window.couchPartyLauncher?.menuPads() ?? [];
 
       const currentInputs = new Map();
       for (const pad of pads) {

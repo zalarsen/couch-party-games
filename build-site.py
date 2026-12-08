@@ -31,7 +31,7 @@ def build(output, relay):
                       source / "pad.js", ROOT / "Oscar Cafe/index.html"]
     version_inputs += [ROOT / "Oscar Cafe" / name for name in PAGES["Oscar Cafe"].split()]
     version_inputs += [ROOT / game / name for game in ("Control Room", "Live on Air") for name in PAGES[game].split()]
-    version_inputs += [source / "flagship-controller.js", source / "flagship-controller.css", ROOT / "index.html"]
+    version_inputs += [source / "flagship-controller.js", source / "flagship-controller.css", ROOT / "index.html", ROOT / "lobby-world.js"]
     digest = hashlib.sha256(relay.encode())
     for path in version_inputs:
         digest.update(path.read_bytes())
@@ -39,7 +39,7 @@ def build(output, relay):
     host = f"joinstick-host.js?v={revision}"
     profiles = f"profiles.js?v={revision}"
     pad = f"pad.js?v={revision}"
-    for folder, assets in {"": "grid-navigation.js game-runtime.js", **PAGES}.items():
+    for folder, assets in {"": "grid-navigation.js game-runtime.js lobby-world.js", **PAGES}.items():
         destination = output / folder
         destination.mkdir(parents=True, exist_ok=True)
         html = (ROOT / folder / "index.html").read_text()
@@ -50,6 +50,7 @@ def build(output, relay):
             html = html.replace('src="./Oscar%20Cafe/cafe.svg"', f'src="./Oscar%20Cafe/cafe.svg?v={revision}"')
             html = html.replace('src="./profiles.js"', f'src="./{profiles}"')
             html = html.replace('src="./joinstick-host.js"', f'src="./{host}"')
+            html = html.replace('src="./lobby-world.js"', f'src="./lobby-world.js?v={revision}"')
         else:
             parent = "../" * len(Path(folder).parts)
             html = html.replace('src="/joinstick-host.js"', f'src="{parent}{host}"')

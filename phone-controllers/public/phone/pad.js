@@ -84,6 +84,7 @@ const sticks = {};
 const portrait = matchMedia('(orientation: portrait)');
 let profile;
 let menuSelection = 'blitz';
+let lobbyHint = null;
 let pad, direct, relayTimer;
 let lastRelayMotion = -Infinity;
 let nextDirectAttempt = 0;
@@ -420,7 +421,7 @@ function roomStatus(status) {
     const connected = status === 'connected';
     $('leave').hidden = $('profile-open').hidden = $('controls').hidden = $('hint').hidden = !connected;
     document.querySelector('.join-recovery').hidden = status !== 'closed';
-    $('status').textContent = connected ? 'Paired. Choose a game on the shared screen.'
+    $('status').textContent = connected ? 'Paired. Find yourself on the shared screen.'
       : status === 'closed' ? 'Disconnected' : 'Reconnecting…';
     if (connected) {
       updateLobbySelection();
@@ -870,6 +871,13 @@ async function connect() {
       location.replace('?' + params);
     });
     if (lobby) pad.on('message', data => {
+      if (typeof data?.couchLobby === 'string') {
+        lobbyHint = data.couchLobby.slice(0, 160);
+        updateLobbySelection();
+      }
+      if (Number.isFinite(data?.couchLobbyBuzz) && !document.hidden) {
+        navigator.vibrate?.(Math.max(0, Math.min(120, data.couchLobbyBuzz)));
+      }
       if (!Object.hasOwn(window.couchProfiles.games, data?.couchSelection)) return;
       menuSelection = data.couchSelection;
       updateLobbySelection();
@@ -899,7 +907,8 @@ async function connect() {
 }
 
 function updateLobbySelection() {
-  $('hint').textContent = 'Selected: ' + window.couchProfiles.games[menuSelection][0];
+  // The shared-screen lobby sends live hints; older launchers only send the menu selection.
+  $('hint').textContent = lobbyHint ?? 'Selected: ' + window.couchProfiles.games[menuSelection][0];
 }
 
 function installProfileEditor() {
@@ -982,9 +991,10 @@ if (validCode && (lobby || game)) {
 if (lobby && validCode) {
   document.body.dataset.game = 'lobby';
   document.querySelector('h1').textContent = 'Couch Party Games';
-  $('move-label').textContent = 'Choose a game';
+  $('move-label').textContent = 'Run around';
   installStick(document.querySelector('[data-stick="move"]'));
-  installAction(0, 'Play');
+  installAction(0, 'Dash');
+  installAction(1, 'Honk');
   installProfileEditor();
 } else if (game && validCode) {
   document.body.dataset.game = gameKey;

@@ -431,6 +431,7 @@ function setupLauncher(hostedPhone) {
     ready.clear();
     for (const slot of directLinks.keys()) closeDirect(slot);
     main.hidden = Boolean(next);
+    window.couchLobbyWorld?.show(Boolean(room) && !next);
     if (next) {
       selected = gameLink;
       frame = document.createElement('iframe');
@@ -451,6 +452,24 @@ function setupLauncher(hostedPhone) {
       if (key === menuSelection) return;
       menuSelection = key;
       if (room && !game) room.broadcast({couchSelection: key});
+    },
+    lobbyPads() {
+      if (game || room?.status !== 'connected') return [];
+      return [...ready].filter(slot => room.connected(slot)).map(slot => {
+        const {x, y, buttons, pressed} = sampleInput(slot);
+        return {slot, x, y, profile: players.get(slot) ?? null,
+          dash: Boolean(buttons.b0 || pressed.b0), honk: Boolean(buttons.b1 || pressed.b1)};
+      });
+    },
+    lobbySend(slot, data) {
+      if (!game && room?.connected(slot) && ready.has(slot)) room.send(slot, data);
+    },
+    lobbyLaunch(key) {
+      const index = gameKeys.indexOf(key);
+      if (!room || game || index === -1) return false;
+      history.pushState({couchGame: key}, '', location.href);
+      showGame(key, links[index]);
+      return true;
     },
     menuPads() {
       if (game || room?.status !== 'connected') return [];
@@ -517,6 +536,7 @@ function setupLauncher(hostedPhone) {
     codeUrl.removeAttribute('href');
     codeUrl.textContent = roomCode.textContent = '';
     copy.textContent = 'Copy invite';
+    window.couchLobbyWorld?.show(false);
     start.hidden = start.disabled = false;
     status.textContent = message;
   }
@@ -631,6 +651,7 @@ function setupLauncher(hostedPhone) {
       invite.hidden = stop.hidden = false;
       copy.hidden = !navigator.clipboard?.writeText;
       manualJoin.hidden = start.hidden = true;
+      window.couchLobbyWorld?.show(!game);
       link.focus();
       updateStatus();
     } catch (error) {
