@@ -1471,7 +1471,8 @@ let toastBusy = false;
 function celebrateAchievements() {
   const fresh = cafe.state.fresh;
   while (fresh?.length) {
-    const item = achievements.find(entry => entry.id === fresh.shift());
+    const id = fresh.shift();
+    const item = achievements.find(entry => entry.id === id);
     if (item) toastQueue.push(item);
   }
   if (toastBusy || !toastQueue.length) return;

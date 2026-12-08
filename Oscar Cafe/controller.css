@@ -487,3 +487,4 @@ body[data-game=cafe] .cafe-dock #move-label {font-size: .8rem; color: #6c4a58}
   body.cafe-busy .cafe-coach {display: none}
   .cafe-minigame {scroll-margin-top: 4.4rem}
 }
+.practice .cafe-locations .cafe-station {font-size: .68rem; padding-inline: .1rem}
