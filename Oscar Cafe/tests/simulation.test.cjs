@@ -61,7 +61,7 @@ test('cooperative care earns adoption funds once and opens a spot for another fo
 });
 
 test('shift progression unlocks recipes, charges upgrades once, and restores campaign checkpoints', () => {
-  let cafe = createCafe({cash: 50}, () => .6);
+  let cafe = createCafe({cash: 138}, () => .6);
   cafe.start();
   for (let day = 0; day < shifts.length; day++) {
     if (day === 1 || day === 2) {
@@ -197,7 +197,7 @@ test('new intake keeps later adoption goals achievable after an exceptional open
 
 test('tier purchases charge once, unlock recipes in order, and affect the next shift', () => {
   const {shopItems, recipeIds} = globalThis.oscarCafe;
-  const cafe = createCafe({cash: 250}, () => 0);
+  const cafe = createCafe({cash: 450}, () => 0);
   cafe.start();
   cafe.tick(shifts[0][1]);
   assert.equal(play(cafe, 0, 'buy', 0, {id: 4, level: 0}), true);
@@ -497,4 +497,62 @@ test('old finale and After Hours saves open the new campaign with their best res
   assert.deepEqual(migrated.adopted, ['Miso']);
   assert.deepEqual(migrated.upgrades, [4, 0]);
   assert.equal(readCheckpoint(createCafe(migrated).snapshot()).endlessRecords['Rain on the Windows'].earned, 222);
+});
+
+test('a mistake costs the guest a few seconds of patience, but never below a short grace period', () => {
+  const cafe = createCafe({day: 1}, () => .6);
+  cafe.start();
+  const {id} = cafe.state.orders[0];
+  assert.equal(play(cafe, 0, 'claim', id), true);
+  const order = cafe.state.hands[0];
+  walk(cafe, 0, 'espresso');
+  const before = order.expires;
+  const wrong = (order.pattern[0] + 1) % 4;
+  assert.equal(play(cafe, 0, 'ingredient', id, {choice: wrong, attempt: order.attempt}), true);
+  assert.equal(order.errors, 1);
+  assert.equal(order.expires, before - 3);
+  assert.match(cafe.state.note, /3 seconds of patience/);
+  order.expires = cafe.state.time + 6;
+  assert.equal(play(cafe, 0, 'ingredient', id, {choice: wrong, attempt: order.attempt}), true);
+  assert.equal(order.expires, cafe.state.time + 5);
+});
+
+test('training mistakes do not cost patience', () => {
+  const cafe = createCafe({}, () => .6, true);
+  cafe.start();
+  const {id} = cafe.state.orders[0];
+  assert.equal(play(cafe, 0, 'claim', id), true);
+  const order = cafe.state.hands[0];
+  walk(cafe, 0, 'espresso');
+  assert.equal(play(cafe, 0, 'pour', id, {elapsed: 0, attempt: order.attempt}), true);
+  assert.equal(order.errors, 1);
+  assert.equal(order.expires, Infinity);
+});
+
+test('late campaign foster intake leaves room for four adoptions in one shift', () => {
+  const homesFour = shifts.map(([, , , , {third}], day) => [day, third.homes]).filter(([, homes]) => homes === 4);
+  assert.ok(homesFour.length > 0);
+  for (const [day] of homesFour) {
+    // A crew that found three homes in every earlier shift has used up this many fosters.
+    const used = 2 + 3 * day;
+    const cafe = createCafe({day, catIndex: used}, () => .5);
+    cafe.start();
+    walk(cafe, 1, 'fosters');
+    for (let i = 0; i < 400 && cafe.state.stats.adoptions < 4; i++) {
+      for (const cat of [...cafe.state.cats]) {
+        if (cafe.canAdopt(cat)) play(cafe, 1, 'adopt', cat.id);
+        else for (const action of ['feed', 'play']) play(cafe, 1, action, cat.id);
+      }
+      cafe.tick(.5);
+    }
+    assert.equal(cafe.state.stats.adoptions, 4, 'shift ' + (day + 1));
+  }
+});
+
+test('star goals grow through each part of the campaign and stay above the old giveaway levels', () => {
+  const main = shifts.slice(0, 24).map(shift => shift[3]);
+  const expansion = shifts.slice(24).map(shift => shift[3]);
+  assert.ok(main.at(-1) > main[3] * 3);
+  assert.ok(expansion.at(-1) > expansion[0]);
+  assert.ok(shifts.every(([, , , revenue, {orders}]) => revenue >= 50 && orders >= 2));
 });

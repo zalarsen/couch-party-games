@@ -22,12 +22,12 @@
       {kind: 'brew', label: 'Steep three jasmine infusions', station: 'espresso'},
       {kind: 'decorate', label: 'Draw a blossom in the foam', station: 'kitchen'},
     ]},
-    {name: 'Mooncake Gift Box', icon: '🥮', value: 51, extraTime: 36, bakeSeconds: 9, stages: [
+    {name: 'Mooncake Gift Box', icon: '🥮', value: 51, extraTime: 42, bakeSeconds: 9, stages: [
       {kind: 'bake', label: 'Bake the mooncakes', station: 'kitchen'},
       {kind: 'pack', label: 'Pack the gift box in order', station: 'espresso', ingredients: ['Lotus', 'Sesame', 'Red bean', 'Custard']},
       {kind: 'decorate', label: 'Stamp the box lid', station: 'kitchen'},
     ]},
-    {name: 'Garden Sundae', icon: '🍨', value: 55, extraTime: 32, stages: [
+    {name: 'Garden Sundae', icon: '🍨', value: 55, extraTime: 42, stages: [
       {kind: 'measure', label: 'Measure the sundae sauces', station: 'espresso', ingredients: ['Berry sauce', 'Honey', 'Cream']},
       {kind: 'decorate', label: 'Place the petal toppings', station: 'kitchen'},
       {kind: 'pack', label: 'Build the take-home tray', station: 'espresso', ingredients: ['Wafer', 'Spoon', 'Napkin', 'Ribbon']},
@@ -95,77 +95,77 @@
   ];
   const eventTypes = {
     classic: {label: 'Open service', briefing: 'Divide the work between service and foster care.'},
-    rain: {label: 'Rainy day', patience: 9, briefing: 'Guests can wait longer. Use the breathing room to perfect orders.'},
+    rain: {label: 'Rainy day', patience: 7, briefing: 'Guests can wait longer. Use the breathing room to perfect orders.'},
     rush: {label: 'Crowd rush', patience: -4, briefing: 'Orders come quickly. Keep someone near Tickets and watch the table count.'},
     care: {label: 'Adoption event', adoptionFee: 24, briefing: 'Each adoption raises $24 today. Keep fosters fed and happy.'},
     bakery: {label: 'Kitchen feature', patience: 4, briefing: 'Longer prep tickets are featured. Pass dishes between stations and share the oven.'},
-    starlight: {label: 'Stargazing service', patience: 18, tableBase: 4, briefing: 'The kitchen sees the cocoa order. The espresso bar reads the constellation clues.'},
-    spooky: {label: 'Friendly haunting', patience: 12, tableBase: 4, briefing: 'Guide the jam ghosts around barriers. Balance floating plates before they drift away.'},
-    picnic: {label: 'Woodland picnic', adoptionFee: 28, patience: 10, briefing: 'The ticket counter has the picnic codes. Bake while your partner works another order.'},
-    thunder: {label: 'Thunder service', patience: 14, tableBase: 4, briefing: 'Charge at the kitchen. Your partner has a few seconds to catch the spark at the bar.'},
-    tide: {label: 'Tidepool social', adoptionFee: 31, patience: 10, tableBase: 5, briefing: 'Call out before lifting the parfait tray together from the bar and service counter.'},
-    balloon: {label: 'Balloon festival', adoptionFee: 34, patience: 18, tableBase: 5, briefing: 'Read the flight flags from Tickets and finish the landing from two stations.'},
+    starlight: {label: 'Stargazing service', patience: 11, tableBase: 4, briefing: 'The kitchen sees the cocoa order. The espresso bar reads the constellation clues.'},
+    spooky: {label: 'Friendly haunting', patience: 7, tableBase: 4, briefing: 'Guide the jam ghosts around barriers. Balance floating plates before they drift away.'},
+    picnic: {label: 'Woodland picnic', adoptionFee: 28, patience: 6, briefing: 'The ticket counter has the picnic codes. Bake while your partner works another order.'},
+    thunder: {label: 'Thunder service', patience: 8, tableBase: 4, briefing: 'Charge at the kitchen. Your partner has a few seconds to catch the spark at the bar.'},
+    tide: {label: 'Tidepool social', adoptionFee: 31, patience: 6, tableBase: 5, briefing: 'Call out before lifting the parfait tray together from the bar and service counter.'},
+    balloon: {label: 'Balloon festival', adoptionFee: 34, patience: 11, tableBase: 5, briefing: 'Read the flight flags from Tickets and finish the landing from two stations.'},
     festival: {label: 'Street festival', patience: -2, adoptionFee: 21, tableBase: 4, briefing: 'Extra tables bring a larger crowd. Keep the dining room clear.'},
   };
   // Title, duration, arrival interval, revenue star, service star, event, third star, opening feature.
   const authored = [
-    ['Soft Opening', 62, 14, 12, 2, 'classic', {flawless: 1}, 0],
-    ['The Breakfast Crowd', 85, 11, 24, 3, 'rain', {flawless: 2}, 1],
-    ['Peach Toast Debut', 100, 10, 32, 3, 'classic', {homes: 1}, 2],
-    ['Market Morning', 125, 10, 50, 4, 'rush', {cleaned: 2}, 2],
-    ['Adoption Weekend', 145, 10, 66, 4, 'care', {homes: 2}, 4],
-    ['Sunday Slowdown', 160, 12, 72, 5, 'rain', {flawless: 3}, 3],
-    ['Neighbor’s Lunch', 170, 9, 88, 6, 'rush', {cleaned: 4}, 1],
-    ['The Matcha Club', 180, 10, 95, 6, 'bakery', {specials: 2}, 3],
-    ['Croissant Morning', 185, 11, 105, 6, 'bakery', {specials: 2}, 5],
-    ['Open Kitchen', 195, 10, 112, 7, 'classic', {cleaned: 5}, 5],
-    ['Rain and Jasmine', 205, 12, 120, 7, 'rain', {flawless: 4}, 7],
-    ['Bakeshop Weekend', 215, 10, 130, 8, 'bakery', {specials: 3}, 7],
-    ['Shelter Open House', 220, 11, 140, 7, 'care', {homes: 3}, 4],
-    ['The Shelter Drive', 230, 10, 150, 8, 'care', {homes: 3}, 7],
-    ['Quiet Paws Evening', 235, 12, 155, 8, 'rain', {flawless: 5}, 6],
-    ['Foster Fair', 240, 10, 160, 8, 'festival', {homes: 3}, 6],
-    ['Lantern Preview', 245, 11, 173, 8, 'bakery', {specials: 3}, 8],
-    ['Lantern Market', 255, 9, 183, 9, 'festival', {cleaned: 6}, 8],
-    ['Summer Street Fair', 260, 9, 192, 9, 'festival', {specials: 4}, 9],
-    ['The Evening Procession', 270, 9, 200, 9, 'rush', {cleaned: 8}, 8],
-    ['The Sundae Social', 280, 11, 207, 10, 'bakery', {specials: 4}, 9],
-    ['Rescue Reunion', 290, 10, 216, 10, 'care', {homes: 3}, 9],
-    ['Neighborhood Jubilee', 300, 9, 225, 10, 'festival', {flawless: 7}, 8],
-    ['Oscar’s Grand Opening', 330, 9, 245, 11, 'festival', {specials: 5}, 9],
-    ['Comet Watch', 245, 18, 240, 9, 'starlight', {duets: 1}, 10],
-    ['A Seat Under Saturn', 255, 15, 270, 10, 'starlight', {flawless: 6}, 10],
-    ['Midnight Meteor Shower', 275, 13, 295, 10, 'starlight', {duets: 2}, 10],
-    ['Letters to the Moon', 290, 15, 310, 11, 'care', {homes: 3}, 10],
-    ['The Jam Ghost Arrives', 250, 18, 270, 10, 'spooky', {specials: 4}, 11],
-    ['A Very Haunted Breakfast', 265, 16, 300, 10, 'spooky', {flawless: 6}, 11],
-    ['The Floating Plates Society', 280, 14, 315, 11, 'spooky', {cleaned: 8}, 11],
-    ['Ghosts and Constellations', 300, 14, 340, 11, 'starlight', {duets: 2}, 11],
-    ['An Invitation in an Acorn', 265, 19, 290, 10, 'picnic', {duets: 1}, 12],
-    ['Squirrels at the Window', 270, 15, 315, 11, 'picnic', {cleaned: 8}, 12],
-    ['The Buried Biscuit Fair', 290, 13, 335, 12, 'picnic', {specials: 5}, 12],
-    ['Picnic for the Shelter', 310, 16, 360, 12, 'picnic', {homes: 4}, 12],
-    ['A Small Indoor Thunderstorm', 265, 19, 305, 10, 'thunder', {duets: 1}, 13],
-    ['Spark Catchers', 280, 15, 335, 11, 'thunder', {duets: 3}, 13],
-    ['The Rain Barrel Rush', 300, 12, 355, 12, 'thunder', {cleaned: 9}, 13],
-    ['Stormlight Supper', 315, 15, 380, 12, 'starlight', {flawless: 8}, 13],
-    ['Low Tide Lunch', 270, 19, 325, 10, 'tide', {duets: 1}, 14],
-    ['The Crab Parade', 290, 16, 350, 11, 'tide', {specials: 5}, 14],
-    ['Adopt a Beach Buddy', 310, 15, 375, 12, 'tide', {homes: 4}, 14],
-    ['Parfaits by Moonlight', 320, 14, 395, 12, 'tide', {duets: 3}, 14],
-    ['The Soufflé Flight Test', 280, 20, 350, 10, 'balloon', {duets: 2}, 15],
-    ['Oscar’s Airmail Service', 300, 16, 375, 11, 'balloon', {cleaned: 9}, 15],
-    ['The Whole Neighborhood', 330, 14, 415, 12, 'balloon', {homes: 4}, 15],
-    ['The Great Floating Feast', 360, 14, 450, 13, 'balloon', {duets: 4}, 15],
+    ['Soft Opening', 62, 14, 50, 2, 'classic', {flawless: 1}, 0],
+    ['The Breakfast Crowd', 85, 11, 65, 4, 'rain', {flawless: 2}, 1],
+    ['Peach Toast Debut', 100, 10, 75, 4, 'classic', {homes: 1}, 2],
+    ['Market Morning', 125, 10, 120, 6, 'rush', {cleaned: 6}, 2],
+    ['Adoption Weekend', 145, 10, 145, 6, 'care', {homes: 2}, 4],
+    ['Sunday Slowdown', 160, 11, 180, 7, 'rain', {flawless: 4}, 3],
+    ['Neighbor’s Lunch', 170, 9, 180, 7, 'rush', {cleaned: 7}, 1],
+    ['The Matcha Club', 180, 10, 230, 9, 'bakery', {specials: 7}, 3],
+    ['Croissant Morning', 185, 10, 220, 7, 'bakery', {specials: 5}, 5],
+    ['Open Kitchen', 195, 9, 260, 9, 'classic', {cleaned: 8}, 5],
+    ['Rain and Jasmine', 205, 11, 310, 9, 'rain', {flawless: 4}, 7],
+    ['Bakeshop Weekend', 215, 9, 430, 10, 'bakery', {specials: 7}, 7],
+    ['Shelter Open House', 220, 10, 405, 10, 'care', {homes: 3}, 4],
+    ['The Shelter Drive', 230, 9, 440, 11, 'care', {homes: 3}, 7],
+    ['Quiet Paws Evening', 235, 11, 460, 11, 'rain', {flawless: 5}, 6],
+    ['Foster Fair', 240, 9, 515, 12, 'festival', {homes: 3}, 6],
+    ['Lantern Preview', 245, 12, 395, 8, 'bakery', {specials: 5}, 8],
+    ['Lantern Market', 255, 10, 535, 11, 'festival', {cleaned: 10}, 8],
+    ['Summer Street Fair', 260, 10, 585, 9, 'festival', {specials: 7}, 9],
+    ['The Evening Procession', 270, 10, 575, 12, 'rush', {cleaned: 11}, 8],
+    ['The Sundae Social', 280, 12, 665, 10, 'bakery', {specials: 8}, 9],
+    ['Rescue Reunion', 290, 11, 690, 13, 'care', {homes: 3}, 9],
+    ['Neighborhood Jubilee', 300, 10, 705, 14, 'festival', {flawless: 7}, 8],
+    ['Oscar’s Grand Opening', 330, 10, 785, 12, 'festival', {specials: 9}, 9],
+    ['Comet Watch', 245, 14, 625, 11, 'starlight', {duets: 4}, 10],
+    ['A Seat Under Saturn', 255, 12, 680, 12, 'starlight', {flawless: 6}, 10],
+    ['Midnight Meteor Shower', 275, 10, 765, 13, 'starlight', {duets: 4}, 10],
+    ['Letters to the Moon', 290, 12, 810, 13, 'care', {homes: 3}, 10],
+    ['The Jam Ghost Arrives', 250, 14, 695, 10, 'spooky', {specials: 7}, 11],
+    ['A Very Haunted Breakfast', 265, 12, 755, 11, 'spooky', {flawless: 6}, 11],
+    ['The Floating Plates Society', 280, 11, 805, 12, 'spooky', {cleaned: 10}, 11],
+    ['Ghosts and Constellations', 300, 11, 865, 13, 'starlight', {duets: 2}, 11],
+    ['An Invitation in an Acorn', 265, 15, 700, 10, 'picnic', {duets: 3}, 12],
+    ['Squirrels at the Window', 270, 12, 700, 11, 'picnic', {cleaned: 8}, 12],
+    ['The Buried Biscuit Fair', 290, 10, 745, 12, 'picnic', {specials: 6}, 12],
+    ['Picnic for the Shelter', 310, 12, 815, 12, 'picnic', {homes: 4}, 12],
+    ['A Small Indoor Thunderstorm', 265, 15, 835, 11, 'thunder', {duets: 5}, 13],
+    ['Spark Catchers', 280, 12, 940, 12, 'thunder', {duets: 6}, 13],
+    ['The Rain Barrel Rush', 300, 9, 1070, 13, 'thunder', {cleaned: 12}, 13],
+    ['Stormlight Supper', 315, 12, 1095, 14, 'starlight', {flawless: 8}, 13],
+    ['Low Tide Lunch', 270, 15, 970, 11, 'tide', {duets: 5}, 14],
+    ['The Crab Parade', 290, 12, 1075, 12, 'tide', {specials: 9}, 14],
+    ['Adopt a Beach Buddy', 310, 12, 1180, 14, 'tide', {homes: 4}, 14],
+    ['Parfaits by Moonlight', 320, 11, 1225, 14, 'tide', {duets: 7}, 14],
+    ['The Soufflé Flight Test', 280, 16, 865, 10, 'balloon', {duets: 7}, 15],
+    ['Oscar’s Airmail Service', 300, 12, 940, 11, 'balloon', {cleaned: 9}, 15],
+    ['The Whole Neighborhood', 330, 11, 1060, 12, 'balloon', {homes: 4}, 15],
+    ['The Great Floating Feast', 360, 11, 1120, 13, 'balloon', {duets: 9}, 15],
   ];
 
   const afterHours = [
-    ['Rain on the Windows', 220, 12, 165, 8, 'rain', {flawless: 5}, 10],
-    ['Weekend Adoption Drive', 245, 11, 185, 8, 'care', {homes: 3}, 11],
-    ['Lantern Service', 260, 9, 205, 10, 'festival', {specials: 4}, 12],
-    ['Midnight Bake', 240, 11, 195, 9, 'bakery', {specials: 4}, 13],
-    ['The After-Work Crowd', 230, 8, 200, 10, 'rush', {cleaned: 7}, 14],
-    ['The Sunday Social', 250, 10, 205, 9, 'classic', {specials: 4}, 15],
+    ['Rain on the Windows', 220, 10, 645, 11, 'rain', {flawless: 6}, 10],
+    ['Weekend Adoption Drive', 245, 9, 740, 11, 'care', {homes: 3}, 11],
+    ['Lantern Service', 260, 8, 630, 9, 'festival', {specials: 6}, 12],
+    ['Midnight Bake', 240, 9, 840, 11, 'bakery', {specials: 8}, 13],
+    ['The After-Work Crowd', 230, 7, 850, 10, 'rush', {cleaned: 9}, 14],
+    ['The Sunday Social', 250, 8, 735, 8, 'classic', {specials: 6}, 15],
   ];
 
   const totalShifts = authored.length;
@@ -198,20 +198,20 @@
     return roster.find(item => item[0] === name?.replace(/ \d+$/, ''))?.[1] ?? 'cream';
   }
   const upgrades = [
-    {name: 'Patient Patrons', tiers: [[22, '+12 seconds of patience'], [36, '+18 seconds of patience'], [52, '+24 seconds of patience']]},
-    {name: 'Cozy Cat Beds', tiers: [[25, 'Needs drain 43% slower'], [40, 'Needs drain 56% slower'], [55, 'Needs drain 68% slower']]},
-    {name: 'Tip Jar', tiers: [[24, '+$3 per order'], [39, '+$5 per order'], [58, '+$8 per order']]},
-    {name: 'Express Aprons', tiers: [[26, 'Walk 35% faster'], [40, 'Walk 45% faster'], [58, 'Walk 55% faster']]},
-    {name: 'Recipe Book', tiers: [[20, 'Unlock Honey Matcha'], [32, 'Unlock Honey Croissant'], [48, 'Unlock Berry Fizz'],
-      [75, 'Unlock Jasmine Cloud Tea'], [105, 'Unlock Mooncake Gift Box'], [150, 'Unlock Garden Sundae']]},
-    {name: 'Kitchen Equipment', tiers: [[28, 'Oven runs 25% faster'], [43, 'Oven runs 40% faster'], [62, 'Oven runs 50% faster']]},
-    {name: 'Dining Expansion', tiers: [[88, 'Add 1 table'], [190, 'Add 2 tables']]},
-    {name: 'Foster Annex', tiers: [[96, 'Care for 3 fosters at a time'], [210, 'Care for 4 fosters at a time']]},
-    {name: 'Specials Board', tiers: [[82, '+$4 per specialty'], [125, '+$7 per specialty'], [190, '+$11 per specialty']]},
-    {name: 'Rescue Partners', tiers: [[76, '+$4 per adoption'], [140, '+$9 per adoption'], [205, '+$14 per adoption']]},
-    {name: 'Crew Intercom', tiers: [[145, '+$7 for each team task'], [275, '+$12 for each team task']]},
-    {name: 'Insulated Trays', tiers: [[180, '+10 seconds on expedition orders'], [320, '+18 seconds on expedition orders']]},
-    {name: 'Signal Lanterns', tiers: [[210, 'Team charge lasts 4 seconds longer'], [360, 'Team charge lasts 8 seconds longer']]},
+    {name: 'Patient Patrons', tiers: [[110, '+8 seconds of patience'], [180, '+13 seconds of patience'], [260, '+18 seconds of patience']]},
+    {name: 'Cozy Cat Beds', tiers: [[120, 'Needs drain 43% slower'], [200, 'Needs drain 56% slower'], [280, 'Needs drain 68% slower']]},
+    {name: 'Tip Jar', tiers: [[120, '+$3 per order'], [200, '+$5 per order'], [290, '+$8 per order']]},
+    {name: 'Express Aprons', tiers: [[130, 'Walk 35% faster'], [200, 'Walk 45% faster'], [290, 'Walk 55% faster']]},
+    {name: 'Recipe Book', tiers: [[100, 'Unlock Honey Matcha'], [160, 'Unlock Honey Croissant'], [240, 'Unlock Berry Fizz'],
+      [380, 'Unlock Jasmine Cloud Tea'], [520, 'Unlock Mooncake Gift Box'], [750, 'Unlock Garden Sundae']]},
+    {name: 'Kitchen Equipment', tiers: [[140, 'Oven runs 25% faster'], [220, 'Oven runs 40% faster'], [310, 'Oven runs 50% faster']]},
+    {name: 'Dining Expansion', tiers: [[440, 'Add 1 table'], [950, 'Add 2 tables']]},
+    {name: 'Foster Annex', tiers: [[480, 'Care for 3 fosters at a time'], [1050, 'Care for 4 fosters at a time']]},
+    {name: 'Specials Board', tiers: [[410, '+$4 per specialty'], [620, '+$7 per specialty'], [950, '+$11 per specialty']]},
+    {name: 'Rescue Partners', tiers: [[380, '+$4 per adoption'], [700, '+$9 per adoption'], [1020, '+$14 per adoption']]},
+    {name: 'Crew Intercom', tiers: [[720, '+$7 for each team task'], [1380, '+$12 for each team task']]},
+    {name: 'Insulated Trays', tiers: [[900, '+10 seconds on expedition orders'], [1600, '+18 seconds on expedition orders']]},
+    {name: 'Signal Lanterns', tiers: [[1050, 'Team charge lasts 4 seconds longer'], [1800, 'Team charge lasts 8 seconds longer']]},
   ];
   const rank = (owned, id) => Math.min(upgrades[id].tiers.length, owned.filter(item => item === id).length);
   const recipeIds = (day, owned) => [...Array.from({length: Math.min(3, day + 1)}, (_, i) => i),
@@ -260,6 +260,7 @@
   const chargeSeconds = (owned, kind) => (kind === 'signal' ? 26 : 9) + [0, 4, 8][rank(owned, 12)];
   const adjacent = (a, b) => Math.abs(Math.floor(a / 4) - Math.floor(b / 4)) + Math.abs(a % 4 - b % 4) === 1;
   const goal = 30;
+  const mistakeSeconds = 3;
   const emptyStats = () => ({arrivals: 0, served: 0, adoptions: 0, earned: 0, missed: 0, flawless: 0, cleaned: 0, specials: 0, handoffs: 0, duets: 0});
   const defaultCrew = () => [0, 1].map(() => ({
     x: stations.tickets.x, y: stations.tickets.y, station: 'tickets', destination: 'tickets',
@@ -284,7 +285,7 @@
     if (!raw || !Number.isInteger(raw.day) || raw.day < 0 || raw.day > 10000 ||
         !Number.isFinite(raw.cash) || raw.cash < 0 || !Array.isArray(raw.cats) ||
         !Array.isArray(raw.adopted) || !raw.adopted.every(name => typeof name === 'string') ||
-        !Number.isInteger(raw.catIndex) || raw.catIndex < 0 || raw.catIndex > 30 + raw.day * 3 ||
+        !Number.isInteger(raw.catIndex) || raw.catIndex < 0 || raw.catIndex > 30 + raw.day * 4 ||
         !Number.isInteger(raw.served) || raw.served < 0 ||
         !raw.cats.every(cat => cat && Number.isInteger(cat.id) && cat.id >= 0 && cat.id < raw.catIndex &&
           Number.isFinite(cat.food) && Number.isFinite(cat.joy) && Number.isInteger(cat.trust))) return {};
@@ -384,7 +385,8 @@
     let nextArrival = 0;
 
     function addCat() {
-      const intake = 3 + state.day * 2 + Math.max(0, state.day - 4);
+      // From shift 5 on, four new fosters arrive per shift so four-adoption goals stay reachable.
+      const intake = 3 + state.day * 2 + Math.max(0, state.day - 4) * 2;
       if (state.catIndex >= intake) return;
       const [name, coat] = fosterProfile(state.catIndex);
       state.cats.push({id: state.catIndex++, name, coat, food: 62, joy: 42, trust: training ? 1 : 0, careAt: {}});
@@ -418,8 +420,8 @@
         if (openings === 1 && [3, 5, 6, 7, 8, 9].includes(available.at(-1))) recipe = available.at(-1);
         if (openings >= 2 && event.third.specials && features.length && openings % 2 === 0) recipe = featured;
       }
-      const patience = (training ? Infinity : Math.max(25, 34 - state.day) + event.patience) +
-        [0, 12, 18, 24][rank(state.upgrades, 0)] + (menu[recipe].extraTime ?? (menu[recipe].stages ? 13 : 0)) +
+      const patience = (training ? Infinity : Math.max(24, 32 - state.day) + event.patience) +
+        [0, 8, 13, 18][rank(state.upgrades, 0)] + (menu[recipe].extraTime ?? (menu[recipe].stages ? 13 : 0)) +
         (recipe >= 10 ? [0, 10, 18][rank(state.upgrades, 11)] : 0);
       state.orders.push({id: ++id, recipe, patience, expires: state.time + patience, status: 'new', stage: 0});
     }
@@ -587,6 +589,13 @@
       }
     }
 
+    // A mistake costs the guest a little patience, so accuracy matters as much as speed.
+    function fumble(order) {
+      order.errors++;
+      if (!training) order.expires = Math.min(order.expires, Math.max(state.time + 5, order.expires - mistakeSeconds));
+      if (!training) state.note = 'Not quite. The guest lost ' + mistakeSeconds + ' seconds of patience.';
+    }
+
     function earn(amount) {
       state.cash += amount;
       state.stats.earned += amount;
@@ -661,7 +670,7 @@
         order.status = 'prep';
         state.hands[player] = order;
         if (state.time > order.bakeAt + 8) {
-          order.errors++;
+          fumble(order);
           order.lastMiss = true;
           state.note = 'The bake went too long. Load a fresh tray.';
         } else advance(order);
@@ -708,7 +717,7 @@
               if (work.kind === 'signal' && (!Number.isInteger(value.choice) || !signalNames[value.choice])) return false;
               order.attempt++;
               order.lastMiss = work.kind === 'signal' && order.pattern[order.step] !== value.choice;
-              if (order.lastMiss) order.errors++;
+              if (order.lastMiss) fumble(order);
               else if (++order.step === order.pattern.length) {
                 state.stats.duets++;
                 const reward = [4, 7, 12][rank(state.upgrades, 10)];
@@ -725,7 +734,7 @@
               const tolerance = training ? 495 : ({brew: 160, fizz: 190}[action] ?? 225);
               order.attempt++;
               order.lastMiss = Math.abs(value.elapsed - center) > tolerance;
-              if (order.lastMiss) order.errors++;
+              if (order.lastMiss) fumble(order);
               else if (work.kind === 'pour' || ++order.step === order.pattern.length) advance(order);
               return true;
             }
@@ -733,7 +742,7 @@
                 value.amount >= 0 && value.amount <= 100) {
               order.attempt++;
               order.lastMiss = Math.abs(value.amount - order.pattern[order.step]) > [5, 4, 3][order.step];
-              if (order.lastMiss) order.errors++;
+              if (order.lastMiss) fumble(order);
               else if (++order.step === order.pattern.length) advance(order);
               return true;
             }
@@ -751,7 +760,7 @@
               order.attempt++;
               order.lastMiss = value.cells.length !== order.pattern.length ||
                 !value.cells.every((cell, index) => cell === order.pattern[index]);
-              if (order.lastMiss) order.errors++;
+              if (order.lastMiss) fumble(order);
               else advance(order);
               return true;
             }
@@ -760,7 +769,7 @@
                 Number.isInteger(value.choice) && value.choice >= 0 && value.choice < 4) {
               order.attempt++;
               order.lastMiss = order.pattern[order.step] !== value.choice;
-              if (order.lastMiss) order.errors++;
+              if (order.lastMiss) fumble(order);
               else if (++order.step === order.pattern.length) advance(order);
               return true;
             }
@@ -832,7 +841,7 @@
       } else return false;
       order.attempt++;
       order.lastMiss = !correct;
-      if (!correct) order.errors++;
+      if (!correct) fumble(order);
       else if (action === 'trail' || ++order.step === order.pattern.length) advance(order);
       return true;
     }
