@@ -13,7 +13,7 @@ const cpuSettings = [
   {name: 'Arcade', pace: 1, timing: .82, mark: .65},
   {name: 'All-Star', pace: 1.10, timing: .93, mark: .79},
 ];
-const controlLabels = {j: 'A', k: 'B', i: 'Y'};
+const controlLabels = {j: 'LEFT STEP', i: 'RIGHT STEP'};
 const tactics = [
   {name: 'Balanced', help: 'Standard stamina and trick recovery.'},
   {name: 'Sprinter', help: 'Turbo lasts longer. Tricks take longer to recharge.'},
@@ -54,6 +54,12 @@ let heatNumber = 0;
 let stadiumVisible = true;
 let ready = new Set();
 let deskOpenedAt = 0;
+let demo = false;
+let demoClock = 0;
+let eventWinners = [];
+const keyboardKeys = new Set();
+let keyboardActive = false;
+const keyboardButtons = {KeyZ: 0, KeyX: 1, KeyC: 2, KeyV: 3, KeyT: 5, KeyP: 9};
 
 function loadRecords() {
   try {
@@ -145,9 +151,24 @@ function renderSetup() {
   $('difficulty').textContent = `CPU · ${cpuSettings[difficulty].name}`;
   renderRecords();
   $('rosters').replaceChildren(...teams.map((name, team) => {
-    const names = available(team).map((player, i) => player.name + (i === 0 ? ' ★' : ''));
-    return gameElement('div', {text: `${name} · ${names.join(', ') || 'CPU'}`, className: team ? 'cool' : 'hot'});
+    const column = gameElement('div', {className: 'team-column ' + (team ? 'cool' : 'hot')});
+    column.append(gameElement('h3', {text: name}));
+    const tiles = gameElement('div', {className: 'tiles'});
+    const roster = available(team);
+    roster.forEach((player, i) => {
+      const tile = gameElement('span', {text: player.name + (i === 0 && roster.length > 1 ? ' · captain' : ''), className: 'tile joined'});
+      const accent = window.couchJoinstick?.profile?.(Number(player.id))?.accent;
+      if (accent) tile.style.borderColor = accent;
+      tiles.append(tile);
+    });
+    if (!roster.length) tiles.append(gameElement('span', {text: 'CPU · ' + cpuSettings[difficulty].name, className: 'tile cpu'}));
+    column.append(tiles);
+    return column;
   }));
+  const preset = cups.find(cup => cup.ids.length === program.length && cup.ids.every((id, i) => program[i] === id));
+  $('setup-title').textContent = preset?.name ?? 'Custom meet';
+  $('meet-line').textContent = program.length ? program.map(id => byId.get(id).name).join(' · ') : 'Open Change events and pick at least one event.';
+  [...$('cups').children].forEach((node, i) => node.setAttribute('aria-pressed', String(cups[i] === preset)));
   $('program').replaceChildren(...program.map((id, index) => {
     const row = gameElement('li');
     const name = byId.get(id).name;
@@ -184,7 +205,8 @@ function renderSetup() {
     category.append(chips);
     return category;
   }));
-  $('start').disabled = program.length === 0 || available().length === 0;
+  $('start').disabled = program.length === 0;
+  $('start').textContent = available().length ? 'Start meet' : 'Watch a CPU demo';
 }
 
 function renderDraft() {
@@ -196,7 +218,7 @@ function renderDraft() {
   $('draft-order').textContent = program.length ? program.map(id => byId.get(id).name).join(' → ') : 'Choose at least one event.';
   $('draft-toggle').textContent = selected ? 'Remove event' : 'Add event';
   $('draft-toggle').setAttribute('aria-pressed', selected);
-  $('draft-start').disabled = program.length === 0 || available().length === 0;
+  $('draft-start').disabled = program.length === 0;
 }
 
 function openDraft() {
@@ -235,7 +257,10 @@ function closeDraft() {
 }
 
 function startMeet() {
-  if (!['setup', 'draft'].includes(screen) || !program.length || !available().length) return;
+  if (!['setup', 'draft'].includes(screen) || !program.length) return;
+  demo = available().length === 0;
+  demoClock = 0;
+  eventWinners = [];
   balanceDuel();
   enableSound();
   scores = [0, 0];
@@ -266,7 +291,8 @@ function openDesk() {
   refreshScore(`EVENT ${round + 1} / ${program.length}`, event.name);
   renderAssignments();
   $('advance').focus();
-  setStatus('Read the tutorial. Choose your phone plan, then Ready. Your accent colors your shoes; jerseys identify your team.');
+  setStatus(demo ? 'CPU demo · tap Join on a phone to take a lane.' :
+    'Read the rule, pick a plan on your phone, then tap Ready. Everyone gets a countdown.');
 }
 
 function eventEntry(team) {
@@ -334,12 +360,12 @@ function renderTutorial(event) {
       rows.push([stations, skill.help]);
     }
   } else {
-    rows.push(['Left stick · Pace', 'Push up to sustain a steady pace while watching the stadium. Timed Stride taps build extra flow.']);
-    rows.push(['A · Stride', event.walk ? 'Tap in green and build a clean-step streak.' :
+    rows.push(['Stick · Pace', 'Push up to keep a steady pace. Timed Stride taps build extra flow.']);
+    rows.push([event.walk ? 'Step' : 'Stride', event.walk ? 'Tap in green and build a clean-step streak.' :
       'Wait for GO, then tap at a smooth cadence. Green strides build flow and refill stamina.']);
-    rows.push(['B · Turbo', event.walk ? 'Holding this is a jog. The official can flag it.' :
+    rows.push(['Turbo', event.walk ? 'Holding this is a jog. The official can flag it.' :
       'Hold to accelerate and release to recover. Time your bursts around bends and marked surges.']);
-    rows.push(['Y · Event', {
+    rows.push([{jump: 'Jump', steeple: 'Jump / Splash', pass: 'Pass baton', cup: 'Grab cup'}[event.gate] ?? 'Finish lean', {
       jump: 'Tap at the hurdle. A centered jump earns a clean boost.',
       steeple: 'Tap in green to jump a barrier. Hold through the blue water zone.',
       pass: 'Tap in green to hand off. Hit the center to launch the next runner.',
@@ -352,7 +378,7 @@ function renderTutorial(event) {
     Distance: 'Restores turbo and gives you a burst.',
     Relays: 'Bonks a rival if they are within reach.',
   }[event.group] ?? 'Boosts you and can slow a nearby rival.';
-  rows.push(['X · Dirty trick', `${event.trick}. ${payoff} Try it while the official looks away. Three flags disqualify you.`]);
+  rows.push(['Dirty trick', `${event.trick}. ${payoff} Try it while the official looks away. Three flags disqualify you.`]);
   $('tutorial-controls').replaceChildren(...rows.map(([control, instructions]) => {
     const row = gameElement('li');
     row.append(gameElement('kbd', {text: control}), gameElement('span', {text: instructions}));
@@ -735,7 +761,10 @@ function finishHeat() {
     return runner.finish === null ? runner.p : 2 - runner.finish / 1000;
   };
   const winner = value(a) === value(b) ? -1 : value(a) > value(b) ? 0 : 1;
-  if (winner >= 0) scores[winner] += 3;
+  if (winner >= 0) {
+    scores[winner] += 3;
+    eventWinners.push(heat.runners[winner].name);
+  }
   else if (a.finish !== Infinity || b.finish !== Infinity) {
     scores[0]++;
     scores[1]++;
@@ -789,18 +818,30 @@ function finishHeat() {
   $('event-record').textContent = '';
   $('desk-title').textContent = last ? champion : headline;
   $('briefing').textContent = results.at(-1);
+  if (last) {
+    const tally = new Map();
+    for (const name of eventWinners) tally.set(name, (tally.get(name) ?? 0) + 1);
+    const [mvp, wins] = [...tally].sort((x, y) => y[1] - x[1])[0] ?? [];
+    $('briefing').textContent = `Final score ${teams[0]} ${scores[0]} – ${scores[1]} ${teams[1]}` +
+      (mvp ? ` · Meet MVP: ${mvp}, ${wins} event win${wins === 1 ? '' : 's'}` : '');
+  }
   $('desk-help').textContent = '3 meet points for a win · 1 each for a tie · 0 for a double DQ';
   $('advance').hidden = last;
   $('advance').textContent = 'Next event';
   $('reset').hidden = !last;
   $('rematch').hidden = !last;
-  (last ? $('reset') : $('advance')).focus();
+  $('all-games').hidden = !last;
+  $('desk').classList.toggle('final', last);
+  (last ? $('rematch') : $('advance')).focus();
   refreshScore(last ? 'FINAL' : `EVENT ${round + 1} / ${program.length}`, heat.event.name);
   setStatus(last ? champion : headline);
 }
 
 function reset() {
   screen = 'setup';
+  demo = false;
+  $('desk').classList.remove('final');
+  $('all-games').hidden = true;
   heat = undefined;
   scores = [0, 0];
   $('advance').hidden = false;
@@ -809,7 +850,7 @@ function reset() {
   refreshScore('MEET SETUP', 'TRACK & FIELD');
   renderSetup();
   $('start').focus();
-  setStatus('Pair your phone in the launcher, then tap Join. Up to 16 athletes can join.');
+  setStatus('Tap Join on your phone. Up to 16 athletes, two teams.');
 }
 
 function advance() {
@@ -844,7 +885,8 @@ function describePhones() {
       }
       buttons[5] = 'Switch team';
       if (!$('start').disabled) buttons[9] = 'Start meet';
-      description.hint = 'Your accent colors your shoes. Team jerseys show your side. Draft or start a meet.';
+      description.hint = draftController(player) ? 'You are the captain. Start the meet, or Draft events to change it.' :
+        'Switch team to pick a side. The captain starts the meet.';
       description.stick = 'Pace / select';
     } else if (screen === 'draft') {
       if (draftController(player)) {
@@ -871,10 +913,10 @@ function describePhones() {
         waiting: ready.has(player.id),
       };
       description.stick = entry.player === player ? '← Plan →' : 'Waiting';
-      description.hint = 'Look at your phone to choose a plan with the stick. Read the shared-screen tutorial, then Ready.';
+      description.hint = entry.player === player ? 'Move the stick to pick a plan, then tap Ready.' : 'Your teammate runs this one. Cheer them on.';
     } else if (screen === 'result') {
       buttons[5] = 'All games';
-      buttons[9] = round + 1 < program.length ? 'Next event' : 'Back to setup';
+      buttons[9] = round + 1 < program.length ? 'Next event' : 'New meet';
       if (round + 1 === program.length) buttons[0] = 'Rematch';
       description.hint = `${heat.event.name} · ${teams[0]} ${scores[0]}–${scores[1]} ${teams[1]}`;
     } else {
@@ -891,8 +933,8 @@ function describePhones() {
         const stage = heat.event.stages[timing.stage];
         const {skill} = timing;
         if (skill.mode === 'sequence') {
-          buttons[0] = 'Step A';
-          buttons[3] = 'Step Y';
+          buttons[0] = 'Left step';
+          buttons[3] = 'Right step';
         } else buttons[buttonByKey.get(skill.key)] = skill.label;
         description.primary = buttonByKey.get(fieldKey(timing, runner));
         buttons[2] = 'Dirty trick';
@@ -964,7 +1006,7 @@ function syncProfiles() {
 
 function managePads() {
   const phase = screen;
-  const pads = window.couchJoinstick?.sample() ?? [];
+  const pads = [...(window.couchJoinstick?.sample() ?? []), ...keyboardPad()];
   const nextConnected = new Set(pads.map(pad => String(pad.index)));
   const changed = connected.size !== nextConnected.size || [...connected].some(id => !nextConnected.has(id));
   if (screen === 'live') {
@@ -991,6 +1033,8 @@ function managePads() {
     const press = index => Boolean(down & changedButtons & (1 << index));
     previousPads.set(id, down);
     const context = phoneContext();
+    // The keyboard appears with its first key press, so that press may join.
+    if (pad.index === -1 && !inputContexts.has(id)) inputContexts.set(id, context);
     if (inputContexts.get(id) !== context) {
       inputContexts.set(id, context);
       neutralRequired.add(id);
@@ -1015,14 +1059,18 @@ function managePads() {
     if (!players.has(id) && press(0)) {
       // A reserved seat survives a brief disconnect. New athletes wait for the next event.
       for (const [oldId] of players) {
-        if (!connected.has(oldId) && !window.couchJoinstick.reserved(Number(oldId))) players.delete(oldId);
+        if (!connected.has(oldId) && !window.couchJoinstick?.reserved(Number(oldId))) players.delete(oldId);
       }
       if (players.size >= playerLimit) continue;
       const roster = available();
       const team = roster.filter(player => player.team === 0).length > roster.filter(player => player.team === 1).length ? 1 : 0;
-      const name = window.couchJoinstick.label(pad.index);
+      const name = window.couchJoinstick?.label(pad.index) ?? (pad.index === -1 ? 'Keyboard' : 'Player');
       players.set(id, {id, name, team, tactic: 0});
       balanceDuel();
+      if (demo) {
+        reset();
+        continue;
+      }
       if (screen === 'setup') renderSetup();
       if (screen === 'draft') renderDraft();
       if (screen === 'desk') renderAssignments();
@@ -1113,7 +1161,11 @@ function rematch() {
 $('start').onclick = startMeet;
 $('rematch').onclick = rematch;
 $('difficulty').onclick = cycleDifficulty;
-$('cups').replaceChildren(...cups.map(cup => button(cup.name, () => setProgram([...cup.ids]))));
+$('cups').replaceChildren(...cups.map(cup => {
+  const node = button(cup.name, () => setProgram([...cup.ids]));
+  node.title = `${cup.detail} · ${cup.ids.map(id => byId.get(id).name).join(', ')}`;
+  return node;
+}));
 $('open-draft').onclick = openDraft;
 $('draft-back').onclick = closeDraft;
 $('draft-previous').onclick = () => moveDraft(-1);
@@ -1123,6 +1175,13 @@ $('draft-preset').onclick = nextPreset;
 $('draft-start').onclick = startMeet;
 $('advance').onclick = advance;
 $('reset').onclick = reset;
+if (window.couchJoinstick?.backToLobby) {
+  $('all-games').textContent = 'Next game';
+  $('all-games').onclick = event => {
+    event.preventDefault();
+    window.couchJoinstick.backToLobby();
+  };
+}
 $('pause').onclick = pause;
 function box(x, y, w, h, color) {
   ctx.fillStyle = color;
@@ -1289,10 +1348,10 @@ function raceView() {
     words(`${runner.name}${split}`, clamp(x, 94, 846), base - 20, 16, '#fff9e8', 'center');
     if (runner.finish !== null) words(runner.finish === Infinity ? 'DQ' : 'FINISH', 927, base + 10, 24, '#ffea9b', 'center');
     const left = runner.team ? 518 : 30;
-    const command = {pass: 'PASS!', jump: 'JUMP!', cup: 'GRAB CUP!', splash: 'HOLD Y!'}[gate.kind];
+    const command = {pass: 'PASS!', jump: 'JUMP!', cup: 'GRAB CUP!', splash: 'HOLD SPLASH!'}[gate.kind];
     const boost = event.surges?.find(([from, to]) => runner.p >= from && runner.p <= to)?.[2];
     const lean = !event.gate && !runner.leaned && runner.p >= .85;
-    const hint = gate.inZone && !runner.gateUsed ? command : lean ? 'Y · LEAN' :
+    const hint = gate.inZone && !runner.gateUsed ? command : lean ? 'FINISH LEAN!' :
       boost ?? event.terrain?.find(([from, to]) => runner.p >= from && runner.p <= to)?.[3] ??
       (inBend(event, runner.p) ? 'BANKED TURN' : 'TURBO');
     words(hint, left, 317, 17, hint === command ? '#d7ff9b' : colors[runner.team]);
@@ -1408,10 +1467,45 @@ function draw() {
   updateGameText($('call'), message);
 }
 
+function keyboardPad() {
+  if (!keyboardActive) return [];
+  const buttons = Array.from({length: 16}, () => ({pressed: false, value: 0}));
+  for (const [code, index] of Object.entries(keyboardButtons)) {
+    if (keyboardKeys.has(code)) buttons[index] = {pressed: true, value: 1};
+  }
+  const has = code => Number(keyboardKeys.has(code));
+  return [{index: -1, connected: true, buttons, axes: [has('ArrowRight') - has('ArrowLeft'), has('ArrowDown') - has('ArrowUp'), 0, 0]}];
+}
+
+document.addEventListener('keydown', event => {
+  if (event.altKey || event.metaKey || event.ctrlKey || event.target.closest?.('select, input')) return;
+  if (!(event.code in keyboardButtons) && !event.code.startsWith('Arrow')) return;
+  event.preventDefault();
+  if (event.code === 'KeyZ') keyboardActive = true;
+  keyboardKeys.add(event.code);
+  enableSound();
+});
+document.addEventListener('keyup', event => keyboardKeys.delete(event.code));
+window.addEventListener('blur', () => keyboardKeys.clear());
+
+function runDemo(dt) {
+  if (!demo) return;
+  demoClock += dt;
+  if (screen === 'desk' && demoClock > 3) {
+    demoClock = 0;
+    beginHeat();
+  } else if (screen === 'result' && demoClock > 5) {
+    demoClock = 0;
+    if (round + 1 < program.length) advance();
+    else reset();
+  } else if (screen === 'live') demoClock = 0;
+}
+
 function frame(now) {
   const dt = Math.min(.042, (now - lastFrame) / 1000);
   lastFrame = now;
   managePads();
+  runDemo(dt);
   syncProfiles();
   if (screen === 'live') updateHeat(dt);
   const state = `${screen}:${paused}`;
