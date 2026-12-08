@@ -6,20 +6,10 @@
 // the game launches for everyone.
 (() => {
   const W = 1600, H = 900;
-  const PAD_W = 300, PAD_H = 150;
+  const PAD_W = 300, PAD_H = 150, PAD_GAP = 24;
   const R = 26, BALL_R = 34;
   const RUN = 340, DASH = 820, DASH_COOLDOWN = .75;
   const ALL_IN = 3, MAJORITY = 7;
-  const GAMES = {
-    blitz: {players: '1–14 players', color: '#caff78'},
-    hoops: {players: '1–6 players', color: '#ffc267'},
-    track: {players: '1–16 players', color: '#d4fa87'},
-    ringout: {players: '1–6 players', color: '#ffba8e'},
-    bedrock: {players: '1–8 · Teams of two', color: '#67f2d3'},
-    cafe: {players: '2–4 · Co-op', color: '#ff9cb9'},
-    control: {players: 'Best with 3–8', color: '#f3ba8e'},
-    air: {players: 'Best with 3–8', color: '#f4a8bc'},
-  };
   const HONKS = ['HONK!', 'Hey!', 'Over here!', 'Woo!', 'Let’s go!', 'Beep!', 'Yo!', 'Ha!'];
   const COLORS = ['#65e7cb', '#7abaff', '#be99ff', '#ff90bd', '#ffab73', '#ffda74', '#b4ee78', '#f5f0e3'];
 
@@ -27,11 +17,17 @@
   if (!section) return;
   const canvas = section.querySelector('canvas');
   const ctx = canvas.getContext('2d');
-  const links = [...document.querySelectorAll('nav .game')];
-  const pads = links.map((link, i) => {
-    const key = link.dataset.game;
-    const row = i < 4 ? 0 : 1;
-    const col = i % 4;
+  // One pad per game in the registry (games.js), split between a top and a bottom row.
+  // Pads shrink to fit as games are added.
+  const games = (window.couchGames ?? []).filter(game => document.querySelector(`nav .game[data-game="${game.key}"]`));
+  const perRow = [Math.ceil(games.length / 2), Math.floor(games.length / 2)];
+  const pads = games.map((game, i) => {
+    const key = game.key;
+    const link = document.querySelector(`nav .game[data-game="${key}"]`);
+    const row = i < perRow[0] ? 0 : 1;
+    const col = row ? i - perRow[0] : i;
+    const n = perRow[row];
+    const w = Math.min(PAD_W, (W - 120 - (n - 1) * PAD_GAP) / n);
     const cover = new Image();
     const img = link.querySelector('img');
     if (img) {
@@ -42,10 +38,9 @@
       cover.src = img.currentSrc || img.src;
     }
     return {
-      key, link, cover,
-      title: link.querySelector('.title')?.textContent ?? key,
-      x: 60 + col * ((W - 120 - PAD_W) / 3), y: row ? H - 24 - PAD_H : 24,
-      ...GAMES[key], voters: 0,
+      key, link, cover, title: game.title, players: game.pad ?? game.players, color: game.accent,
+      w, h: PAD_H, x: n === 1 ? (W - w) / 2 : 60 + col * ((W - 120 - w) / (n - 1)), y: row ? H - 24 - PAD_H : 24,
+      voters: 0,
     };
   });
   const runners = new Map();
@@ -132,8 +127,8 @@
   function padAt(r) {
     return pads.find(p => {
       const top = p.y < H / 2;
-      const left = p.x < 100 ? 0 : p.x, right = p.x + PAD_W > W - 100 ? W : p.x + PAD_W;
-      return r.x > left && r.x < right && (top ? r.y < p.y + PAD_H : r.y > p.y);
+      const left = p.x < 100 ? 0 : p.x, right = p.x + p.w > W - 100 ? W : p.x + p.w;
+      return r.x > left && r.x < right && (top ? r.y < p.y + p.h : r.y > p.y);
     }) ?? null;
   }
 
@@ -353,6 +348,7 @@
   }
 
   function drawPad(p, t) {
+    const PAD_W = p.w, PAD_H = p.h;
     const lit = p.voters > 0;
     const counting = countdown?.pad === p;
     ctx.save();
@@ -515,10 +511,12 @@
       ctx.fill();
       ctx.fillStyle = '#fff';
       ctx.font = '800 40px system-ui, sans-serif';
-      ctx.fillText('Scan the QR code to jump in', W / 2, 340);
+      const room = launcher()?.roomOpen;
+      ctx.fillText(room ? 'Scan the QR code to jump in' : 'Click here, then run with the arrow keys', W / 2, 340);
       ctx.fillStyle = '#c2c4d3';
       ctx.font = '600 22px system-ui, sans-serif';
-      ctx.fillText('Your phone is the controller. Run around, then stand on a game to play it.', W / 2, 382);
+      ctx.fillText(room ? 'Your phone is the controller. Run around, then stand on a game to play it.'
+        : 'Space dashes, H honks. Stand on a game to play it. Phones can join once a room is open.', W / 2, 382, 680);
     } else if (countdown) {
       const msg = `${countdown.pad.title} in ${Math.ceil(countdown.left)}…` +
         (countdown.pad.voters < runners.size ? '  Hop on the pad to vote!' : '');
@@ -606,8 +604,14 @@
         keys.clear();
       }
     },
+    focus() { if (active) canvas.focus({preventScroll: true}); },
     // Test hook: run the simulation without drawing.
     debug: () => ({runners: [...runners.values()].map(({id, x, y, pad, stun}) => ({id, x, y, pad: pad?.key ?? null, stun})),
-      ball: {...ball}, score: {...score}, countdown: countdown && {pad: countdown.pad.key, left: countdown.left}}),
+      ball: {...ball}, score: {...score}, countdown: countdown && {pad: countdown.pad.key, left: countdown.left},
+      pads: pads.map(({key, x, y, w, h}) => ({key, x, y, w, h}))}),
   };
+
+  // The plaza is the main menu: open straight into it on a TV or computer. Phones get the
+  // join form instead, until someone chooses to host on the phone (joinstick-host.js).
+  if (!matchMedia('(pointer: coarse) and (max-width: 56rem)').matches) window.couchLobbyWorld.show(true);
 })();

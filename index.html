@@ -99,14 +99,6 @@
 
     .game:hover { border-color: var(--accent); }
     .game:focus { outline: 3px solid var(--accent); outline-offset: 4px; }
-    .blitz { --accent: #caff78; }
-    .track { --accent: #d4fa87; }
-    .hoops { --accent: #ffc267; }
-    .ringout { --accent: #ffba8e; }
-    .bedrock { --accent: #67f2d3; }
-    .cafe { --accent: #ff9cb9; }
-    .control { --accent: #f3ba8e; }
-    .air { --accent: #f4a8bc; }
     .art {
       display: block;
       width: 100%;
@@ -177,127 +169,13 @@
     </section>
     <h2 class="games-heading" id="games-title">Choose a game</h2>
     <p class="games-pitch">Your phones are the controllers. No app, no account: scan the code and play.</p>
-    <nav aria-labelledby="games-title">
-      <a class="game ringout" data-game="ringout" href="/Ringout/" aria-labelledby="ringout-title" aria-describedby="ringout-genre">
-        <img class="art" src="./covers/ringout.webp" alt="Two fighters facing off in a Ringout arena" width="462" height="220" decoding="async">
-        <div class="details">
-          <div><span class="title" id="ringout-title">Ringout</span><span class="genre" id="ringout-genre">Arena brawler</span><span class="meta"><b>1–6 players</b> · Versus · CPUs fill seats</span></div>
-          <span class="play" aria-hidden="true">Play →</span>
-        </div>
-      </a>
-      <a class="game air" data-game="air" href="/Live%20on%20Air/" aria-labelledby="air-title" aria-describedby="air-genre">
-        <img class="art" src="./covers/air.svg" alt="A premium television news broadcast with red on-air graphics" width="960" height="450" decoding="async">
-        <div class="details"><div><span class="title" id="air-title">Live on Air</span><span class="genre" id="air-genre">Absurd TV news improv</span><span class="meta"><b>3–8 players</b> · Improv · About 10 min</span></div><span class="play" aria-hidden="true">Play →</span></div>
-      </a>
-      <a class="game hoops" data-game="hoops" href="/Blitz%20Hoops/" aria-labelledby="hoops-title" aria-describedby="hoops-genre">
-        <img class="art" src="./covers/hoops.webp" alt="Two basketball teams on the hardwood court" width="960" height="500" decoding="async">
-        <div class="details">
-          <div><span class="title" id="hoops-title">Blitz Hoops</span><span class="genre" id="hoops-genre">3-on-3 couch basketball</span><span class="meta"><b>1–6 players</b> · Teams · CPUs fill seats · Chaos mode unlocks</span></div>
-          <span class="play" aria-hidden="true">Play →</span>
-        </div>
-      </a>
-      <a class="game control" data-game="control" href="/Control%20Room/" aria-labelledby="control-title" aria-describedby="control-genre">
-        <img class="art" src="./covers/control.svg" alt="A glowing miniature amusement pier with an illuminated Ferris wheel" width="960" height="450" decoding="async">
-        <div class="details"><div><span class="title" id="control-title">Control Room</span><span class="genre" id="control-genre">Co-op disaster tycoon</span><span class="meta"><b>3–8 players</b> · Co-op · 9 min shift</span></div><span class="play" aria-hidden="true">Play →</span></div>
-      </a>
-      <a class="game blitz" data-game="blitz" href="/Blitz%207/game/" aria-labelledby="blitz-title" aria-describedby="blitz-genre">
-        <img class="art" src="./covers/blitz.webp" alt="Football teams lining up on the field" width="960" height="432" loading="lazy" decoding="async">
-        <div class="details">
-          <div><span class="title" id="blitz-title">Blitz 7</span><span class="genre" id="blitz-genre">Couch football</span><span class="meta"><b>1–14 players</b> · Teams · Easy party rules</span></div>
-          <span class="play" aria-hidden="true">Play →</span>
-        </div>
-      </a>
-      <a class="game track" data-game="track" href="/Blitz%20Track/" aria-labelledby="track-title" aria-describedby="track-genre">
-        <img class="art" src="./covers/track.webp" alt="Two runners racing in a packed track stadium" width="960" height="350" loading="lazy" decoding="async">
-        <div class="details">
-          <div><span class="title" id="track-title">Blitz Track</span><span class="genre" id="track-genre">Couch track &amp; field</span><span class="meta"><b>1–16 players</b> · Teams · About 5 min</span></div>
-          <span class="play" aria-hidden="true">Play →</span>
-        </div>
-      </a>
-      <a class="game bedrock" data-game="bedrock" href="/Bedrock/" aria-labelledby="bedrock-title" aria-describedby="bedrock-genre">
-        <img class="art" src="./covers/bedrock.webp" alt="Miners digging for ore between two underground bases" width="1248" height="700" loading="lazy" decoding="async">
-        <div class="details">
-          <div><span class="title" id="bedrock-title">Bedrock Rivals</span><span class="genre" id="bedrock-genre">Mining tycoon versus</span><span class="meta"><b>1–8 players</b> · Team versus · CPUs fill seats</span></div>
-          <span class="play" aria-hidden="true">Play →</span>
-        </div>
-      </a>
-      <a class="game cafe" data-game="cafe" href="/Oscar%20Cafe/" aria-labelledby="cafe-title" aria-describedby="cafe-genre">
-        <img class="art" src="./Oscar%20Cafe/cafe.svg" alt="A striped cat café storefront with Oscar at the counter" width="820" height="400" loading="lazy" decoding="async">
-        <div class="details">
-          <div><span class="title" id="cafe-title">Oscar’s Cat Cafe</span><span class="genre" id="cafe-genre">Cozy café co-op</span><span class="meta"><b>2–4 players</b> · Co-op · Party shift or story campaign</span></div>
-          <span class="play" aria-hidden="true">Play →</span>
-        </div>
-      </a>
-    </nav>
+    <nav id="game-list" aria-labelledby="games-title"></nav>
   </main>
   <script src="./grid-navigation.js" defer></script>
   <script src="./profiles.js" defer></script>
+  <script src="./games.js" defer></script>
+  <script src="./launcher.js" defer></script>
   <script src="./lobby-world.js" defer></script>
   <script src="./joinstick-host.js" defer></script>
-  <script>
-    const launcher = document.querySelector('main');
-    const games = Array.from(document.querySelectorAll('.game'));
-    let selected = 0;
-    let previousInputs = new Map();
-    let frame;
-    let restoring = false;
-
-    function select(index) {
-      selected = index;
-      games[selected].focus();
-      window.couchPartyLauncher?.selectMenu(games[selected].dataset.game);
-    }
-
-    games.forEach((game, index) => {
-      game.addEventListener('focus', () => {
-        selected = index;
-        window.couchPartyLauncher?.selectMenu(game.dataset.game);
-      });
-    });
-
-    const directions = {ArrowLeft: 'left', ArrowUp: 'up', ArrowRight: 'right', ArrowDown: 'down'};
-    document.addEventListener('keydown', (event) => {
-      if (!event.target.closest?.('nav')) return;
-      if (!Object.hasOwn(directions, event.key) || event.altKey || event.metaKey || event.ctrlKey) return;
-      const next = couchGrid.next(games, selected, directions[event.key]);
-      if (next === selected) return;
-      event.preventDefault();
-      select(next);
-    });
-
-    function pollControllers() {
-      // While the lobby plaza is up, phones steer runners there instead of this menu.
-      const pads = window.couchLobbyWorld?.active ? [] : window.couchPartyLauncher?.menuPads() ?? [];
-
-      const currentInputs = new Map();
-      for (const pad of pads) {
-        const {index, x, y, confirm} = pad;
-        const choice = couchGrid.direction(x, y);
-        const previous = previousInputs.get(index);
-        currentInputs.set(index, {choice, confirm});
-
-        if (launcher.hidden) continue;
-        if (choice && choice !== previous?.choice) {
-          const next = couchGrid.next(games, selected, choice);
-          if (next !== selected) select(next);
-        }
-        if (confirm && (previous ? !previous.confirm : !restoring)) {
-          games[selected].click();
-          break;
-        }
-      }
-
-      previousInputs = currentInputs;
-      frame = requestAnimationFrame(pollControllers);
-    }
-
-    window.addEventListener('pageshow', (event) => {
-      if (document.activeElement === document.body) select(selected);
-      previousInputs.clear();
-      restoring = event.persisted || performance.getEntriesByType('navigation')[0]?.type === 'back_forward';
-      frame = requestAnimationFrame(pollControllers);
-    });
-    window.addEventListener('pagehide', () => cancelAnimationFrame(frame));
-  </script>
 </body>
 </html>

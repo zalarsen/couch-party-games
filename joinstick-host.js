@@ -29,7 +29,7 @@
       const bit = buttonMap.indexOf(number);
       return buttonStates[bit < 0 ? 0 : (mask >> bit) & 1];
     })));
-  const heartbeatTimeout = {blitz: 1400, track: 1400, ringout: 1500, hoops: 1600, cafe: 1400, bedrock: 1250, control: 1500, air: 1500}[game];
+  const heartbeatTimeout = {blitz: 1400, track: 1400, ringout: 1500, hoops: 1600, cafe: 1400, bedrock: 1250, control: 1500, air: 1500}[game] ?? 1500;
   const players = new Map();
   let nextId = 1_000_000;
   let describe, onBlitzCommand, bedrockMessage, ringoutMessage, cafeMessage, studioMessage;
@@ -473,7 +473,7 @@ function setupLauncher(hostedPhone) {
     ready.clear();
     for (const slot of directLinks.keys()) closeDirect(slot);
     main.hidden = Boolean(next);
-    window.couchLobbyWorld?.show(Boolean(room) && !next);
+    window.couchLobbyWorld?.show(!next && plazaWanted());
     if (next) {
       selected = gameLink;
       frame = document.createElement('iframe');
@@ -486,10 +486,23 @@ function setupLauncher(hostedPhone) {
     } else {
       selected?.focus();
     }
-    room?.broadcast({couchGame: game});
+    room?.broadcast(gameMessage());
+  }
+
+  // The plaza is the main menu on a TV or computer. On a phone it appears once that phone hosts a room.
+  function plazaWanted() {
+    return Boolean(room) || !phoneFirst.matches;
+  }
+
+  // Which controller phones should show. Games from the registry without a built-in phone layout
+  // send their own buttons (the "controller" field in games.js).
+  function gameMessage() {
+    const controller = window.couchGames?.find(entry => entry.key === game)?.controller;
+    return {couchGame: game ?? null, ...(controller && {couchController: controller})};
   }
 
   window.couchPartyLauncher = {
+    get roomOpen() { return room?.status === 'connected'; },
     selectMenu(key) {
       if (key === menuSelection) return;
       menuSelection = key;
@@ -584,7 +597,7 @@ function setupLauncher(hostedPhone) {
     codeUrl.removeAttribute('href');
     codeUrl.textContent = roomCode.textContent = '';
     copy.textContent = 'Copy invite';
-    window.couchLobbyWorld?.show(false);
+    window.couchLobbyWorld?.show(!game && !phoneFirst.matches);
     start.hidden = start.disabled = false;
     status.textContent = message;
     updatePhoneFirst();
@@ -642,7 +655,7 @@ function setupLauncher(hostedPhone) {
         relayPings.delete(slot);
         if (!rejoin || !players.has(slot)) players.set(slot, null);
         updateRoster();
-        current.send(slot, {couchGame: game ?? null});
+        current.send(slot, gameMessage());
         listeners?.join?.({slot, rejoin});
         updateStatus();
       });
@@ -659,7 +672,7 @@ function setupLauncher(hostedPhone) {
         const {slot, data} = event;
         if (data?.ready) {
           if (data.couchGame !== (game ?? null)) {
-            current.send(slot, {couchGame: game ?? null});
+            current.send(slot, gameMessage());
             return;
           }
           current.input(slot); // Clear presses queued before the new layout was ready.
@@ -707,11 +720,19 @@ function setupLauncher(hostedPhone) {
       manualJoin.hidden = start.hidden = true;
       updatePhoneFirst();
       window.couchLobbyWorld?.show(!game);
-      link.focus();
+      // Keep the keyboard on the plaza if the host is already running around in it.
+      if (!game && (document.activeElement === document.body || document.activeElement === start)) {
+        if (window.couchLobbyWorld?.active) window.couchLobbyWorld.focus();
+        else link.focus();
+      }
       updateStatus();
     } catch (error) {
       console.warn('Phone room could not start:', error);
       closeRoom('Could not start a phone room. Check that the Couch Party phone relay is running and try again.');
     }
   };
+
+  // Open straight into the main lobby: a TV or computer starts its phone room right away, so the
+  // QR code is up as soon as the page loads. Phones see the join form instead.
+  if (!phoneFirst.matches) start.onclick();
 }

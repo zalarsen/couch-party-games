@@ -7,20 +7,14 @@ import re
 from shutil import copyfile
 from urllib.parse import urlsplit
 
+import games as registry
+
 
 ROOT = Path(__file__).resolve().parent
-PAGES = {
-    "Blitz 7/game": "game.js style.css",
-    "Blitz Hoops": "game.js style.css",
-    "Blitz Track": "events.js game.js style.css",
-    "Oscar Cafe": "game.js simulation.js controller.js checkpoint.js story.js audio.js airport-lounge.m4a bossa-antigua.m4a ceramic-cup.m4a coffee-pour.m4a cat-purr.m4a style.css controller.css cafe.svg cat.svg cat-plum.svg cat-cream.svg staff.svg floor.svg menu-icons.svg",
-    "Bedrock": "game.js style.css phone-controller.js",
-    "Control Room": "game.js style.css",
-    "Live on Air": "game.js style.css",
-    "Ringout": ("build-mode.js card-effects.js cards.js cosmetics.js floor-sprites.svg "
-                "game.js kinetic.js maps.js pickups.svg sprites.svg style.css themes.js ui-sprites.svg"),
-}
-COVERS = ("blitz", "hoops", "track", "ringout", "bedrock")
+# Each game's folder and the files to publish from it come from the registry in games.js.
+GAMES = registry.load()
+PAGES = {game["folder"]: " ".join(game["files"]) for game in GAMES}
+LAUNCHER_FILES = "grid-navigation.js game-runtime.js lobby-world.js launcher.js"
 NOINDEX = '<head>\n<meta name="robots" content="noindex">'
 
 
@@ -31,7 +25,8 @@ def build(output, relay):
                       source / "pad.js", ROOT / "Oscar Cafe/index.html"]
     version_inputs += [ROOT / "Oscar Cafe" / name for name in PAGES["Oscar Cafe"].split()]
     version_inputs += [ROOT / game / name for game in ("Control Room", "Live on Air") for name in PAGES[game].split()]
-    version_inputs += [source / "flagship-controller.js", source / "flagship-controller.css", ROOT / "index.html", ROOT / "lobby-world.js"]
+    version_inputs += [source / "flagship-controller.js", source / "flagship-controller.css", ROOT / "index.html", ROOT / "lobby-world.js",
+                       ROOT / "games.js", ROOT / "launcher.js"]
     digest = hashlib.sha256(relay.encode())
     for path in version_inputs:
         digest.update(path.read_bytes())
@@ -39,15 +34,16 @@ def build(output, relay):
     host = f"joinstick-host.js?v={revision}"
     profiles = f"profiles.js?v={revision}"
     pad = f"pad.js?v={revision}"
-    for folder, assets in {"": "grid-navigation.js game-runtime.js lobby-world.js", **PAGES}.items():
+    for folder, assets in {"": LAUNCHER_FILES, **PAGES}.items():
         destination = output / folder
         destination.mkdir(parents=True, exist_ok=True)
         html = (ROOT / folder / "index.html").read_text()
         html = html.replace("<head>", NOINDEX, 1)
         if not folder:
             html = html.replace('href="/', 'href="./')
-            html = html.replace('href="./Oscar%20Cafe/"', f'href="./Oscar%20Cafe/?v={revision}"')
-            html = html.replace('src="./Oscar%20Cafe/cafe.svg"', f'src="./Oscar%20Cafe/cafe.svg?v={revision}"')
+            # The launcher adds ?v= to every game link and cover from couchGamesVersion.
+            html = html.replace('src="./games.js"', f'src="./games.js?v={revision}"')
+            html = html.replace('src="./launcher.js"', f'src="./launcher.js?v={revision}"')
             html = html.replace('src="./profiles.js"', f'src="./{profiles}"')
             html = html.replace('src="./joinstick-host.js"', f'src="./{host}"')
             html = html.replace('src="./lobby-world.js"', f'src="./lobby-world.js?v={revision}"')
@@ -83,13 +79,13 @@ def build(output, relay):
             else:
                 copyfile(ROOT / folder / asset, destination / asset)
 
-    covers = output / "covers"
-    covers.mkdir()
-    for game in COVERS:
-        file = f"{game}.webp"
-        copyfile(ROOT / "covers" / file, covers / file)
-    for file in ("control.svg", "air.svg"):
-        copyfile(ROOT / "covers" / file, covers / file)
+    (output / "games.js").write_text(f"window.couchGamesVersion = {json.dumps(revision)};\n"
+                                     + (ROOT / "games.js").read_text())
+    for game in GAMES:
+        cover = output / game["cover"]
+        if not cover.exists():
+            cover.parent.mkdir(parents=True, exist_ok=True)
+            copyfile(ROOT / game["cover"], cover)
 
     copyfile(source / "profiles.js", output / "profiles.js")
     copyfile(source / "direct-link.js", output / "direct-link.js")

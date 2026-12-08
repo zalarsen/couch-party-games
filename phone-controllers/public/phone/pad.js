@@ -78,7 +78,7 @@ const validCode = /^[BCDFGHJKLMNPQRSTVWXZ]{4}$/.test(code);
 const gameKey = params.get('g') || (validCode ? 'lobby' : null);
 const managed = gameKey === 'lobby' || params.get('p') === '1';
 const lobby = gameKey === 'lobby';
-const game = Object.hasOwn(games, gameKey) ? games[gameKey] : null;
+const game = Object.hasOwn(games, gameKey) ? games[gameKey] : savedController(gameKey);
 const actions = new Map();
 const sticks = {};
 const portrait = matchMedia('(orientation: portrait)');
@@ -106,6 +106,21 @@ const cancellations = {
   cafe: {cafeCancel: true}, blitz: {blitzActive: false}, hoops: {hoopsCancel: true}, ringout: {cancel: true}, track: {trackCancel: true},
 };
 const departures = {blitz: {blitzLeave: true}, ringout: {leave: true}, bedrock: {bedrock: {leave: true}}};
+
+// Games added to the registry (games.js) without a layout above send their own buttons as
+// {couchController: {title, move, hint, actions: [[button, label], ...]}}. Keep it across the reload.
+function cleanController(value) {
+  if (!value || typeof value !== 'object' || !Array.isArray(value.actions)) return null;
+  const text = (input, max) => typeof input === 'string' ? input.slice(0, max) : '';
+  const actions = value.actions.filter(action => Array.isArray(action) && [0, 1, 2, 3, 5, 7, 9].includes(action[0]))
+    .slice(0, 7).map(([number, label]) => [number, text(label, 20) || 'Button']);
+  return {title: text(value.title, 40) || 'Couch Party Games', move: text(value.move, 30), aim: value.aim === true,
+    hint: text(value.hint, 160) || 'Watch the shared screen.', actions};
+}
+function savedController(key) {
+  if (!key || key === 'lobby') return null;
+  try { return cleanController(JSON.parse(sessionStorage.getItem('couch-controller:' + key))); } catch { return null; }
+}
 
 function send(message) {
   if (message && pad?.status === 'connected') pad.send(message);
@@ -912,7 +927,12 @@ async function connect() {
     if (managed) pad.on('message', data => {
       if (!data || !Object.hasOwn(data, 'couchGame')) return;
       const next = data.couchGame ?? 'lobby';
-      if (next === gameKey || (next !== 'lobby' && !Object.hasOwn(games, next))) return;
+      const custom = typeof next === 'string' && /^[a-z][a-z0-9-]{1,23}$/.test(next) && !Object.hasOwn(games, next)
+        ? cleanController(data.couchController) : null;
+      if (custom) {
+        try { sessionStorage.setItem('couch-controller:' + next, JSON.stringify(custom)); } catch { return; }
+      }
+      if (next === gameKey || (next !== 'lobby' && !Object.hasOwn(games, next) && !custom)) return;
       neutral();
       params.set('p', '1');
       params.set('g', next);

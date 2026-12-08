@@ -1,6 +1,6 @@
 # Couch Party Games
 
-Local multiplayer browser games for a shared screen. The launcher includes Blitz 7, Blitz Hoops, Blitz Track, Bedrock Rivals, and Ringout.
+Local multiplayer browser games for a shared screen. The site opens straight into the lobby plaza, where phone-controlled runners vote for a game by standing on its pad. The games are listed in [`games.js`](games.js); to add one, see [ADDING-A-GAME.md](ADDING-A-GAME.md).
 
 On macOS, open `Play.command` with Python 3 installed. Blitz Hoops uses Wi-Fi phone controllers for player input. Other games also accept keyboard input or standard gamepads. See [Joinstick.md](Joinstick.md) for browser-based phone controllers.
 
