@@ -509,3 +509,25 @@ body[data-game="track"]:is([data-track-phase="desk"], [data-track-phase="draft"]
   #blitz-playbook { max-height: none; }
   #hoops-break-panel { max-height: calc(var(--pad-height) * .4); }
 }
+
+/* Long disconnects: one large, easy target to rejoin the same seat. */
+body.rejoin .join-recovery:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  width: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+  padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--panel, #161b22) 94%, transparent);
+}
+body.rejoin #retry {
+  min-width: min(80vw, 20rem);
+  min-height: 72px;
+  font-size: 1.4rem;
+  font-weight: 800;
+  border-radius: 16px;
+}

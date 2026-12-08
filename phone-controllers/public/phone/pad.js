@@ -115,6 +115,50 @@ function heartbeat() {
   if (!document.hidden) send(heartbeats[gameKey]?.message);
 }
 
+// Short taps of feedback. Games can also send {couchHaptic: ms or [pattern]} to any phone.
+function buzz(pattern) {
+  if (document.hidden || !navigator.vibrate) return;
+  const clean = Array.isArray(pattern)
+    ? pattern.slice(0, 8).map(ms => Math.max(0, Math.min(200, Number(ms) || 0)))
+    : Math.max(0, Math.min(200, Number(pattern) || 0));
+  try { navigator.vibrate(clean); } catch {}
+}
+
+// Keep the phone screen on while it is a controller, so it does not lock and drop out mid-game.
+let wakeLock = null;
+async function stayAwake() {
+  if (wakeLock || document.hidden || !navigator.wakeLock || pad?.status !== 'connected') return;
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => { wakeLock = null; });
+  } catch {
+    // Some browsers only allow this after a tap; the next tap retries.
+  }
+}
+function releaseWake() {
+  wakeLock?.release().catch(() => {});
+  wakeLock = null;
+}
+
+// When the link to the shared screen stays down, offer one large button to rejoin the same seat.
+let rejoinTimer = 0;
+function showRejoin(status) {
+  clearTimeout(rejoinTimer);
+  const box = document.querySelector('.join-recovery');
+  if (status === 'connected') {
+    box.hidden = true;
+    document.body.classList.remove('rejoin');
+    return;
+  }
+  const reveal = () => {
+    box.hidden = false;
+    document.body.classList.add('rejoin');
+    $('retry').textContent = 'Tap to rejoin';
+  };
+  if (status === 'closed') reveal();
+  else rejoinTimer = setTimeout(reveal, 4000);
+}
+
 function publish(force = false, motion = false) {
   if (!pad || (!force && pad.status !== 'connected')) return;
   const x = sticks.move?.x ?? 0;
@@ -265,6 +309,7 @@ function installAction(number, label) {
     clearTimeout(action.clickTimer);
     action.pointer = event.pointerId;
     element.setPointerCapture(event.pointerId);
+    buzz(8);
     setAction(action, true);
   });
   for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture']) {
@@ -420,7 +465,8 @@ function roomStatus(status) {
   if (lobby) {
     const connected = status === 'connected';
     $('leave').hidden = $('profile-open').hidden = $('controls').hidden = $('hint').hidden = !connected;
-    document.querySelector('.join-recovery').hidden = status !== 'closed';
+    showRejoin(status);
+    if (connected) stayAwake();
     $('status').textContent = connected ? 'Paired. Find yourself on the shared screen.'
       : status === 'closed' ? 'Disconnected' : 'Reconnecting…';
     if (connected) {
@@ -434,7 +480,8 @@ function roomStatus(status) {
   const connected = status === 'connected';
   $('controls').hidden = $('hint').hidden = $('player').hidden = !connected;
   $('leave').hidden = status === 'closed';
-  document.querySelector('.join-recovery').hidden = status !== 'closed';
+  showRejoin(status);
+  if (connected) stayAwake();
   $('status').textContent = connected ? 'Connected' : status === 'closed' ? 'Disconnected' : 'Reconnecting…';
   if (!connected && blitzMenu) {blitzMenu.hidden = true; }
   clearInterval(heartbeatTimer);
@@ -849,6 +896,7 @@ async function connect() {
       if (status === 'connected' && !['cafe','control','air'].includes(gameKey)) openDirectLink();
     });
     pad.on('message', data => {
+      if (data && Object.hasOwn(data, 'couchHaptic')) buzz(data.couchHaptic);
       if(gameKey==='ringout' && !document.hidden && Number.isFinite(data?.ringoutFeedback)) navigator.vibrate?.(Math.max(0,Math.min(80,data.ringoutFeedback)));
       const answer = data?.directAnswer;
       if (direct && answer?.id === direct.id && typeof answer.sdp === 'string') direct.answer(answer.sdp);
@@ -1027,6 +1075,7 @@ if (validCode && (lobby || game)) {
   $('leave').onclick = () => {
     if (!lobby) neutral();
     send(departures[gameKey]);
+    releaseWake();
     pad.leave();
   };
   addEventListener('blur', neutral);
@@ -1040,8 +1089,12 @@ if (validCode && (lobby || game)) {
   addEventListener('pageshow', heartbeat);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) suspendControls();
-    else heartbeat();
+    else {
+      heartbeat();
+      stayAwake();
+    }
   });
+  document.addEventListener('pointerdown', stayAwake, {passive: true});
   if (gameKey === 'cafe') {
     import('../Oscar%20Cafe/controller.js').then(({installCafePhone}) => {
       cafeController = installCafePhone({send, neutral});
@@ -1072,4 +1125,6 @@ if (validCode && (lobby || game)) {
     : 'Enter the code on the shared screen, or scan its QR code with your camera.';
   $('join-room').hidden = false;
   if (code) $('room-code').value = code.slice(0, 4);
+  // Wake the relay while the player types the code, so joining does not wait on a cold start.
+  fetch(relay + '/phone/qr.js', {mode: 'no-cors', cache: 'no-store'}).catch(() => {});
 }

@@ -48,6 +48,18 @@
     #players-list li { display: flex; align-items: center; gap: .45rem; padding: .4rem; background: #272b3b; border-radius: .5rem; }
     #players-list svg { width: 1.85rem; height: 1.85rem; flex: none; }
     #players-list small { display: block; color: #c2c4d3; }
+    #phone-join { margin-top: .9rem; }
+    #phone-join label { display: block; font-weight: 700; margin-bottom: .45rem; }
+    .phone-join-fields { display: flex; gap: .55rem; }
+    #phone-join input { width: 7.5ch; min-height: 56px; padding: .3rem .7rem; border-radius: .6rem; border: 1px solid #6b758d;
+      background: #10131c; color: #f8f7f5; font: 800 1.6rem ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; }
+    #phone-room #phone-join button { flex: 1; min-height: 56px; font-size: 1.15rem; font-weight: 800;
+      color: #18271f; background: #a9f0bf; border-color: #a9f0bf; }
+    body.phone-first #phone-room #start-phone-room { color: inherit; background: #282e41; border-color: #6b758d; font-weight: 600; }
+    .games-pitch { margin: -.4rem 0 1rem; color: #c2c4d3; }
+    body.lobby-live .games-pitch { max-width: 68rem; margin-inline: auto; }
+    .meta { display: block; margin-top: .2rem; color: #9fa3b8; font-size: .88rem; }
+    .meta b { color: var(--accent); font-weight: 700; }
     @media (max-width: 45rem) {
       #phone-room { grid-template-columns: 1fr; }
       .players-panel { border-inline-start: 0; border-top: 1px solid #454d63; }
@@ -133,6 +145,15 @@
             <p>Scan the QR code or enter the code at <a class="code-url" target="_blank" rel="noopener noreferrer"></a>.</p>
           </div>
         </div>
+        <form id="phone-join" action="./phone/" method="get" hidden>
+          <input type="hidden" name="g" value="lobby">
+          <label for="phone-join-code">Joining from your phone? Type the code on the TV.</label>
+          <div class="phone-join-fields">
+            <input id="phone-join-code" name="r" type="text" inputmode="text" maxlength="4" pattern="[A-Za-z]{4}"
+              title="Four letters" autocomplete="off" autocapitalize="characters" spellcheck="false" required placeholder="ABCD">
+            <button type="submit">Join</button>
+          </div>
+        </form>
         <div class="join-actions">
           <button type="button" id="start-phone-room">Start room</button>
           <a id="enter-phone-code" href="./phone/" hidden>Enter a code on this device</a>
@@ -155,56 +176,57 @@
       <p>Run onto a game to vote. When everyone is on it, it starts in 3 seconds; a majority starts it in 7. Click the plaza to join with arrow keys, Space to dash and H to honk.</p>
     </section>
     <h2 class="games-heading" id="games-title">Choose a game</h2>
+    <p class="games-pitch">Your phones are the controllers. No app, no account: scan the code and play.</p>
     <nav aria-labelledby="games-title">
-      <a class="game blitz" data-game="blitz" href="/Blitz%207/game/" aria-labelledby="blitz-title" aria-describedby="blitz-genre">
-        <img class="art" src="./covers/blitz.webp" alt="Football teams lining up on the field" width="960" height="432" decoding="async">
+      <a class="game ringout" data-game="ringout" href="/Ringout/" aria-labelledby="ringout-title" aria-describedby="ringout-genre">
+        <img class="art" src="./covers/ringout.webp" alt="Two fighters facing off in a Ringout arena" width="462" height="220" decoding="async">
         <div class="details">
-          <div><span class="title" id="blitz-title">Blitz 7</span><span class="genre" id="blitz-genre">Couch football</span></div>
+          <div><span class="title" id="ringout-title">Ringout</span><span class="genre" id="ringout-genre">Arena brawler</span><span class="meta"><b>2–6 players</b> · Versus · Knock everyone off</span></div>
           <span class="play" aria-hidden="true">Play →</span>
         </div>
+      </a>
+      <a class="game air" data-game="air" href="/Live%20on%20Air/" aria-labelledby="air-title" aria-describedby="air-genre">
+        <img class="art" src="./covers/air.svg" alt="A premium television news broadcast with red on-air graphics" width="960" height="450" decoding="async">
+        <div class="details"><div><span class="title" id="air-title">Live on Air</span><span class="genre" id="air-genre">Absurd TV news improv</span><span class="meta"><b>3–8 players</b> · Improv · About 10 min</span></div><span class="play" aria-hidden="true">Play →</span></div>
       </a>
       <a class="game hoops" data-game="hoops" href="/Blitz%20Hoops/" aria-labelledby="hoops-title" aria-describedby="hoops-genre">
         <img class="art" src="./covers/hoops.webp" alt="Two basketball teams on the hardwood court" width="960" height="500" decoding="async">
         <div class="details">
-          <div><span class="title" id="hoops-title">Blitz Hoops</span><span class="genre" id="hoops-genre">3-on-3 couch basketball</span></div>
+          <div><span class="title" id="hoops-title">Blitz Hoops</span><span class="genre" id="hoops-genre">3-on-3 couch basketball</span><span class="meta"><b>1–6 players</b> · Teams · CPUs fill seats</span></div>
+          <span class="play" aria-hidden="true">Play →</span>
+        </div>
+      </a>
+      <a class="game control" data-game="control" href="/Control%20Room/" aria-labelledby="control-title" aria-describedby="control-genre">
+        <img class="art" src="./covers/control.svg" alt="A glowing miniature amusement pier with an illuminated Ferris wheel" width="960" height="450" decoding="async">
+        <div class="details"><div><span class="title" id="control-title">Control Room</span><span class="genre" id="control-genre">Co-op disaster tycoon</span><span class="meta"><b>3–8 players</b> · Co-op · 9 min shift</span></div><span class="play" aria-hidden="true">Play →</span></div>
+      </a>
+      <a class="game blitz" data-game="blitz" href="/Blitz%207/game/" aria-labelledby="blitz-title" aria-describedby="blitz-genre">
+        <img class="art" src="./covers/blitz.webp" alt="Football teams lining up on the field" width="960" height="432" loading="lazy" decoding="async">
+        <div class="details">
+          <div><span class="title" id="blitz-title">Blitz 7</span><span class="genre" id="blitz-genre">Couch football</span><span class="meta"><b>1–14 players</b> · Teams · CPUs fill seats</span></div>
           <span class="play" aria-hidden="true">Play →</span>
         </div>
       </a>
       <a class="game track" data-game="track" href="/Blitz%20Track/" aria-labelledby="track-title" aria-describedby="track-genre">
         <img class="art" src="./covers/track.webp" alt="Two runners racing in a packed track stadium" width="960" height="350" loading="lazy" decoding="async">
         <div class="details">
-          <div><span class="title" id="track-title">Blitz Track</span><span class="genre" id="track-genre">Couch track &amp; field</span></div>
-          <span class="play" aria-hidden="true">Play →</span>
-        </div>
-      </a>
-      <a class="game ringout" data-game="ringout" href="/Ringout/" aria-labelledby="ringout-title" aria-describedby="ringout-genre">
-        <img class="art" src="./covers/ringout.webp" alt="Two fighters facing off in a Ringout arena" width="462" height="220" loading="lazy" decoding="async">
-        <div class="details">
-          <div><span class="title" id="ringout-title">Ringout</span><span class="genre" id="ringout-genre">Arena brawler</span></div>
+          <div><span class="title" id="track-title">Blitz Track</span><span class="genre" id="track-genre">Couch track &amp; field</span><span class="meta"><b>1–16 players</b> · Teams · Quick meets</span></div>
           <span class="play" aria-hidden="true">Play →</span>
         </div>
       </a>
       <a class="game bedrock" data-game="bedrock" href="/Bedrock/" aria-labelledby="bedrock-title" aria-describedby="bedrock-genre">
         <img class="art" src="./covers/bedrock.webp" alt="Miners digging for ore between two underground bases" width="1248" height="700" loading="lazy" decoding="async">
         <div class="details">
-          <div><span class="title" id="bedrock-title">Bedrock Rivals</span><span class="genre" id="bedrock-genre">Mining tycoon versus</span></div>
+          <div><span class="title" id="bedrock-title">Bedrock Rivals</span><span class="genre" id="bedrock-genre">Mining tycoon versus</span><span class="meta"><b>1–2 players</b> · Versus · CPUs fill seats</span></div>
           <span class="play" aria-hidden="true">Play →</span>
         </div>
       </a>
       <a class="game cafe" data-game="cafe" href="/Oscar%20Cafe/" aria-labelledby="cafe-title" aria-describedby="cafe-genre">
         <img class="art" src="./Oscar%20Cafe/cafe.svg" alt="A striped cat café storefront with Oscar at the counter" width="820" height="400" loading="lazy" decoding="async">
         <div class="details">
-          <div><span class="title" id="cafe-title">Oscar’s Cat Cafe</span><span class="genre" id="cafe-genre">Two-player café co-op</span></div>
+          <div><span class="title" id="cafe-title">Oscar’s Cat Cafe</span><span class="genre" id="cafe-genre">Two-player café co-op</span><span class="meta"><b>2 players</b> · Co-op · Story campaign</span></div>
           <span class="play" aria-hidden="true">Play →</span>
         </div>
-      </a>
-      <a class="game control" data-game="control" href="/Control%20Room/" aria-labelledby="control-title" aria-describedby="control-genre">
-        <img class="art" src="./covers/control.svg" alt="A glowing miniature amusement pier with an illuminated Ferris wheel" width="960" height="450" loading="lazy" decoding="async">
-        <div class="details"><div><span class="title" id="control-title">Control Room</span><span class="genre" id="control-genre">Co-op disaster tycoon · 3–8 players</span></div><span class="play" aria-hidden="true">Play →</span></div>
-      </a>
-      <a class="game air" data-game="air" href="/Live%20on%20Air/" aria-labelledby="air-title" aria-describedby="air-genre">
-        <img class="art" src="./covers/air.svg" alt="A premium television news broadcast with red on-air graphics" width="960" height="450" loading="lazy" decoding="async">
-        <div class="details"><div><span class="title" id="air-title">Live on Air</span><span class="genre" id="air-genre">Absurd TV production improv · 3–8 players</span></div><span class="play" aria-hidden="true">Play →</span></div>
       </a>
     </nav>
   </main>

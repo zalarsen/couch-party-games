@@ -327,6 +327,30 @@ function setupLauncher(hostedPhone) {
 
   panel.hidden = false;
   manualJoin.hidden = !hostedPhone;
+  const phoneJoin = document.querySelector('#phone-join');
+  const phoneFirst = matchMedia('(pointer: coarse) and (max-width: 56rem)');
+  function updatePhoneFirst() {
+    // On a phone, joining someone else's room is the likely goal; hosting stays available below it.
+    const show = Boolean(hostedPhone && phoneJoin && phoneFirst.matches && !room);
+    document.body.classList.toggle('phone-first', show);
+    if (phoneJoin) {
+      phoneJoin.hidden = !show;
+      if (hostedPhone) phoneJoin.action = new URL('./', hostedPhone).href;
+    }
+    start.textContent = show ? 'Host on this screen instead' : 'Start room';
+    manualJoin.hidden = !hostedPhone || show || Boolean(room);
+  }
+  phoneFirst.addEventListener?.('change', updatePhoneFirst);
+  phoneJoin?.addEventListener('submit', event => {
+    const input = phoneJoin.querySelector('input[name="r"]');
+    input.value = input.value.trim().toUpperCase();
+  });
+  if (hostedPhone) {
+    // The hosted relay sleeps when idle. Wake it as soon as the launcher opens, not when Start is pressed.
+    const wake = () => fetch(couchJoinstickServer + '/phone/qr.js', {mode: 'no-cors', cache: 'no-store'}).catch(() => {});
+    wake();
+    setTimeout(() => { if (!room) wake(); }, 45_000);
+  }
   if (hostedPhone) manualJoin.href = hostedPhone.href;
   copy.onclick = async () => {
     try {
@@ -491,6 +515,11 @@ function setupLauncher(hostedPhone) {
       return {
         get slots() { return current.slots; },
         get status() { return current.status; },
+        // For each game's own join screen: the room code, the phone invite link and its QR image (a data: URL).
+        get code() { return current.code; },
+        get inviteUrl() { return link.href || null; },
+        get qrImage() { return qr.getAttribute('src') || null; },
+        haptic: (slot, pattern) => current.send(slot, {couchHaptic: pattern}),
         connected: slot => ready.has(slot) && current.connected(slot),
         input: sampleInput,
         profile: slot => players.get(slot),
@@ -539,7 +568,10 @@ function setupLauncher(hostedPhone) {
     window.couchLobbyWorld?.show(false);
     start.hidden = start.disabled = false;
     status.textContent = message;
+    updatePhoneFirst();
   }
+
+  updatePhoneFirst();
 
   stop.onclick = () => {
     for (let slot = 1; slot <= room.slots; slot++) {
@@ -551,13 +583,16 @@ function setupLauncher(hostedPhone) {
 
   start.onclick = async () => {
     start.disabled = true;
-    status.textContent = hostedPhone ? 'Starting the phone relay. This can take about a minute…'
+    status.textContent = hostedPhone ? 'Opening a room…'
       : 'Connecting to the phone relay…';
     try {
       const server = couchJoinstickServer;
       if (hostedPhone) {
-        const deadline = Date.now() + 90_000;
+        const began = Date.now();
+        const deadline = began + 90_000;
         while (Date.now() < deadline) {
+          const waited = Math.round((Date.now() - began) / 1000);
+          if (waited >= 3) status.textContent = `Waking up the phone relay… ${waited}s (first start of the day can take up to a minute)`;
           try {
             const response = await fetch(server + '/phone/qr.js', {
               cache: 'no-store', signal: AbortSignal.timeout(Math.min(10_000, deadline - Date.now())),
@@ -651,6 +686,7 @@ function setupLauncher(hostedPhone) {
       invite.hidden = stop.hidden = false;
       copy.hidden = !navigator.clipboard?.writeText;
       manualJoin.hidden = start.hidden = true;
+      updatePhoneFirst();
       window.couchLobbyWorld?.show(!game);
       link.focus();
       updateStatus();
