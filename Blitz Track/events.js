@@ -158,7 +158,7 @@ function resetAthlete(a, x = 0) {
   Object.assign(a, {
     x, v: 0, h: 0, cycle: rand(0, 6), stun: 0, lastFoot: 0, air: 0, airMax: 0, done: false,
     result: null, resultText: '', foul: false, flex: 0, dizzy: 0, flat: 0, tumble: 0, dive: 0, pose: null,
-    cpuT: rand(0, .1), cpuPlan: null, scared: 0, falseStart: false, cheer: 0, sad: 0,
+    cpuT: rand(0, .1), cpuPlan: null, slip: false, scared: 0, falseStart: false, cheer: 0, sad: 0,
   });
 }
 
@@ -181,7 +181,7 @@ function stepFoot(a, foot) {
     return false;
   }
   a.lastFoot = foot === 3 ? (a.lastFoot === 1 ? 2 : 1) : foot;
-  const top = VMAX * (has('wind') ? 1.1 : 1) * (has('butter') ? 1.07 : 1) * (a.scared > 0 ? 1.12 : 1);
+  const top = VMAX * (has('wind') ? 1.1 : 1) * (has('butter') ? 1.07 : 1) * (a.scared > 0 ? 1.12 : 1) * (a.slip ? 1.1 : 1);
   a.v += (top - a.v) * STEP;
   a.steps = (a.steps ?? 0) + 1;
   if (a.human && Math.random() < .35) T.sound('step');
@@ -296,6 +296,20 @@ function edgeMarker(ctx, sc, a) {
   ctx.fill();
   Art.label(ctx, 100, py, `${a.name}  −${Math.round(sc.worldAt(60) - a.x)} m`, a.color, {size: 20});
   return true;
+}
+
+function slipLines(ctx, sc, a, px) {
+  ctx.strokeStyle = 'rgba(159,216,255,.7)';
+  ctx.lineWidth = 3;
+  const py = sc.ground(a.lane);
+  for (let k = 0; k < 3; k++) {
+    const y = py - (30 + k * 28) * sc.size;
+    const off = (T.now * 600 + k * 40) % 80;
+    ctx.beginPath();
+    ctx.moveTo(px - 40 * sc.size - off, y);
+    ctx.lineTo(px - 90 * sc.size - off, y);
+    ctx.stroke();
+  }
 }
 
 function startCountdown(full = true) {
@@ -491,11 +505,22 @@ function makeRace({id, name, kicker, length, how, action, hurdleEvery, hurdleSta
         }
         g.x = Math.min(g.x, length + 3);
       }
-      // Follow the front of the pack that is still racing, so stragglers stay in the shot.
+      // Follow the front of the pack that is still racing and zoom out to keep stragglers in the
+      // shot. Anyone still off the left edge gets their own lane window (see drawLaneWindow).
       const running = T.athletes.filter(a => !a.done);
-      const leader = Math.max(...(running.length ? running : T.athletes).map(a => a.x));
+      const pack = running.length ? running : T.athletes;
+      const leader = Math.max(...pack.map(a => a.x));
+      const last = Math.min(...pack.map(a => a.x));
       const right = Math.min(Math.max(leader + 12, 12), length + 10);
-      setView(right - 40, right, 1.5);
+      const width = clamp(right - last + 6, 40, 64);
+      setView(right - width, right, 1.5);
+      // Slipstream: far behind the front runner, your top speed goes up so you can rejoin the fight.
+      const front = Math.max(...T.athletes.map(a => a.x));
+      for (const a of running) {
+        const slip = T.go && front - a.x > 18;
+        if (slip && !a.slip) say(a, 'SLIPSTREAM!', '#9fd8ff', 26);
+        a.slip = slip;
+      }
       if (s.finished === T.athletes.length && s.endAt === null) s.endAt = T.goTime + 1.6;
       // Once someone wins, the rest get a few seconds to finish before the official calls it.
       if (s.finished && s.firstAt === undefined) s.firstAt = T.goTime;
@@ -542,7 +567,8 @@ function makeRace({id, name, kicker, length, how, action, hurdleEvery, hurdleSta
       let hot = false;
       if (dive) hot = length - a.x <= 7;
       if (jumpy) hot = s.obstacles.some(o => o.lane === a.lane && o.x > a.x && o.x - a.x < 4);
-      return {action: action, hot, feet: true, note: dive ? 'Mash LEFT / RIGHT. DIVE at the tape.' : 'Mash LEFT / RIGHT. JUMP the hurdles.'};
+      const note = dive ? 'Mash LEFT / RIGHT. DIVE at the tape.' : hot ? 'HURDLE COMING · JUMP!' : 'Mash LEFT / RIGHT. JUMP the hurdles.';
+      return {action: action, hot, feet: true, note: a.slip ? 'Slipstream! You’re faster while you catch up.' : note};
     },
     draw(ctx, sc, s) {
       Art.lanes(ctx, sc, {length});
@@ -573,13 +599,62 @@ function makeRace({id, name, kicker, length, how, action, hurdleEvery, hurdleSta
           Art.banana(ctx, sc.toX(b.x), sc.ground(lane) - b.h * sc.vs, sc.size, b.spin);
         }
         const a = T.athletes.find(o => o.lane === lane);
-        if (a) {
-          if (!edgeMarker(ctx, sc, a)) {
-            const {px} = drawAthlete(ctx, sc, a);
-            if (px < W + 80) nameTag(ctx, sc, a, px, a.done ? ordinal(a.place) : '');
-          }
+        if (a && sc.toX(a.x) >= 70) {
+          const {px} = drawAthlete(ctx, sc, a);
+          if (a.slip) slipLines(ctx, sc, a, px);
+          if (px < W + 80) nameTag(ctx, sc, a, px, a.done ? ordinal(a.place) : '');
         }
       }
+      const behind = T.athletes.filter(a => sc.toX(a.x) < 70);
+      for (const a of behind) this.drawLaneWindow(ctx, sc, s, a, !behind.some(o => o.lane === a.lane - 1));
+    },
+    // A picture-in-picture of one lane for a runner who has fallen off the left edge:
+    // their athlete plus the next hurdles, pits and peels in their lane, so they can still jump.
+    drawLaneWindow(ctx, sc, s, a, tall) {
+      // Grow up into the lane above when that lane has no window of its own.
+      const extra = tall ? sc.laneH * .7 : 0;
+      const top = sc.y0 + a.lane * sc.laneH + 3 - extra;
+      const h = sc.laneH - 6 + extra;
+      const x0 = 14;
+      const w = 470;
+      const span = 11;
+      const from = a.x - 3;
+      const ppm = w / span;
+      const size = h / 135;
+      const toX = x => x0 + (x - from) * ppm;
+      const ground = top + h - 6;
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(x0, top, w, h, 10);
+      ctx.fillStyle = '#b84a35';
+      ctx.fill();
+      ctx.clip();
+      ctx.fillStyle = 'rgba(255,255,255,.18)';
+      for (let m = Math.ceil(from); m < from + span; m++) if (m % 5 === 0) ctx.fillRect(toX(m) - 1, top, 2, h);
+      const next = s.obstacles.find(o => o.lane === a.lane && o.kind === 'hurdle' && o.x > a.x);
+      for (const o of s.obstacles) {
+        if (o.lane !== a.lane || o.x < from - 4 || o.x > from + span + 1) continue;
+        if (o.kind === 'pit') {
+          ctx.fillStyle = '#2f8fd8';
+          ctx.fillRect(toX(o.x), ground - h * .25, o.len * ppm, h * .3);
+        } else Art.hurdle(ctx, toX(o.x), ground, size * 1.6 * (o.fixed ? 1.25 : 1), o.hit, o.fixed ? '#ffd23f' : '#fff');
+      }
+      for (const b of s.bananas) {
+        if (b.lane === a.lane && b.x > from - 1 && b.x < from + span) Art.banana(ctx, toX(b.x), ground - b.h * 20, size * 1.6, b.spin);
+      }
+      if (s.goose && s.goose.x > from - 2 && s.goose.x < from + span) Art.goose(ctx, toX(s.goose.x), ground, size * 1.1, T.now, s.goose.angry > 0);
+      const pose = poseFor(a);
+      if (pose.lift) pose.lift = a.h * 26 / size;
+      Art.athlete(ctx, toX(a.x), ground, size, a, pose);
+      ctx.restore();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = a.color;
+      ctx.beginPath();
+      ctx.roundRect(x0, top, w, h, 10);
+      ctx.stroke();
+      const gap = Math.max(0, Math.round(Math.max(...T.athletes.map(o => o.x)) - a.x));
+      Art.label(ctx, x0 + w - 95, top + 18, `${a.name} · ${gap} m behind`, a.color, {size: 18});
+      if (next && next.x - a.x < 4 && !a.done) Art.shout(ctx, x0 + w - 90, top + h - 22, 'JUMP!', '#ffd23f', Math.min(40, h * .5));
       if (s.goose) {
         const g = s.goose;
         const gx = sc.toX(g.x);
