@@ -63,6 +63,7 @@ export function createCafeController(root, send, {haptics = true} = {}) {
   let gamepadChoice;
   let shopCategory;
   let nameDraft = null;
+  let scrolledOrder = null;
   const drafts = new Map();
   const toast = make('div', '', 'cafe-toast');
   toast.setAttribute('aria-live', 'polite');
@@ -732,7 +733,10 @@ export function createCafeController(root, send, {haptics = true} = {}) {
     }
     r.restoreFocus();
     // Short landscape screens: bring the minigame into view instead of the header and station strip.
-    if (status === 'prep' && matchMedia('(orientation: landscape) and (max-height: 560px), (orientation: portrait) and (max-width: 560px)').matches) {
+    // Only once per order: later redraws (a new step or round) must not pull the phone away from where the player scrolled.
+    if (status === 'prep' && scrolledOrder !== id &&
+        matchMedia('(orientation: landscape) and (max-height: 560px), (orientation: portrait) and (max-width: 560px)').matches) {
+      scrolledOrder = id;
       requestAnimationFrame(() => card.scrollIntoView({block: 'start', behavior: 'smooth'}));
     }
   }
