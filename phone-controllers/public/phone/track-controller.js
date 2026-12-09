@@ -100,6 +100,7 @@ export function installTrackPhone({actions, setAction}) {
     q('.tp-join').hidden = !joining || !info.join;
     for (const el of root.querySelectorAll('.tp-foot, .tp-act')) el.hidden = joining;
     q('.tp-honk').hidden = joining;
+    q('.tp-honk').textContent = info.honk || 'HONK 📣';
     for (const el of root.querySelectorAll('.tp-foot')) el.disabled = !info.feet;
     const label = info.footLabel;
     q('.tp-foot.left span').textContent = label ? label + ' L' : 'LEFT';

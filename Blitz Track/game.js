@@ -17,6 +17,8 @@ const keyQueue = [];
 const keysDown = new Set();
 let screen = 'lobby';
 let meetLength = localStorage.getItem('track-meet') === 'full' ? 'full' : 'quick';
+let cpuLevel = Object.hasOwn(CPU_LEVELS, localStorage.getItem('track-cpu')) ? localStorage.getItem('track-cpu') : 'normal';
+T.cpu = CPU_LEVELS[cpuLevel];
 let program = [];
 let eventIndex = 0;
 let athletes = [];
@@ -42,7 +44,7 @@ function makeAthlete(i, {name, human = false, id, padIndex}) {
   return {
     id: id ?? 'cpu' + i, name, human, padIndex, lane: i, bib: String(i + 1),
     color: LANE_COLORS[i % LANE_COLORS.length], skin: SKINS[Math.floor(Math.random() * SKINS.length)],
-    hair: HAIR[Math.floor(Math.random() * HAIR.length)], skill: human ? 1 : Math.random(), points: 0, golds: 0,
+    hair: HAIR[Math.floor(Math.random() * HAIR.length)], skill: human ? 1 : rand(...T.cpu.skill), points: 0, golds: 0,
     stats: {stumbles: 0, fouls: 0, faceplants: 0, hurdles: 0, splashes: 0, pecks: 0, taunts: 0, falseStarts: 0},
     inp: {feet: [], act: false}, x: 0, v: 0, h: 0, cycle: 0,
     shoes: human && padIndex >= 1000 ? window.couchJoinstick?.profile?.(padIndex)?.accent : undefined,
@@ -94,6 +96,7 @@ document.addEventListener('keydown', event => {
     event.preventDefault();
     keyQueue.push({global: 'start'});
   } else if (event.code === 'KeyM') keyQueue.push({global: 'toggle'});
+  else if (event.code === 'KeyC') keyQueue.push({global: 'cpu'});
   else if (event.code === 'KeyP' || event.code === 'Escape') keyQueue.push({global: 'pause'});
 });
 document.addEventListener('keyup', event => keysDown.delete(event.code));
@@ -355,6 +358,7 @@ function update(dt) {
     if (demo) { toLobby(); continue; }
     if (g === 'start') startPressed(null);
     if (g === 'toggle' && screen === 'lobby') toggleMeet();
+    if (g === 'cpu' && (screen === 'lobby' || paused)) cycleCpu();
     if (g === 'pause') togglePause();
   }
   if (paused) return;
@@ -406,6 +410,10 @@ function handlePlayer(player, inp) {
   if (inp.start) startPressed(player);
   if (inp.toggle && screen === 'lobby') toggleMeet();
   if (paused) return;
+  if (inp.taunt && screen === 'lobby') {
+    cycleCpu();
+    return;
+  }
   if (inp.taunt && a && (screen === 'live' || screen === 'lobby' || screen === 'intro' || screen === 'results' || screen === 'podium')) taunt(a);
   if (!a) return;
   if (screen === 'live') {
@@ -440,6 +448,17 @@ function startPressed(player) {
   else if (screen === 'live') togglePause();
   else if (screen === 'results') nextFromResults();
   else if (screen === 'podium' && screenT > 2) rematch();
+}
+
+function cycleCpu(to) {
+  const ids = Object.keys(CPU_LEVELS);
+  cpuLevel = to ?? ids[(ids.indexOf(cpuLevel) + 1) % ids.length];
+  localStorage.setItem('track-cpu', cpuLevel);
+  T.cpu = CPU_LEVELS[cpuLevel];
+  // Re-roll CPUs already in a meet so the change takes effect right away.
+  for (const a of athletes) if (!a.human) a.skill = rand(...T.cpu.skill);
+  Sound.play('tick');
+  uiDirty = true;
 }
 
 function toggleMeet() {
@@ -662,7 +681,7 @@ function button(text, onclick, className = '') {
 }
 
 function renderUi() {
-  const key = [screen, paused, demo, meetLength, players.size, [...players.values()].map(p => p.name).join(), readySet.size, eventIndex,
+  const key = [screen, paused, demo, meetLength, cpuLevel, players.size, [...players.values()].map(p => p.name).join(), readySet.size, eventIndex,
     window.couchJoinstick?.code ?? ''].join('|');
   if (!uiDirty && key === renderKey) return;
   uiDirty = false;
@@ -677,7 +696,7 @@ function renderUi() {
   if (paused) {
     const box = el('div', 'pause');
     box.append(el('h2', '', 'PAUSED'), el('p', '', 'Any phone can tap Resume.'),
-      button('Resume', togglePause, 'primary'), button('Quit to lobby', quitToLobby));
+      button('Resume', togglePause, 'primary'), button(`CPUs: ${T.cpu.name} ▸`, () => cycleCpu()), button('Quit to lobby', quitToLobby));
     const all = el('a', 'button-link', 'All games');
     all.href = '../';
     box.append(all);
@@ -728,10 +747,17 @@ function lobbyUi() {
     b.setAttribute('aria-pressed', String(meetLength === id));
     length.append(b);
   }
+  const cpus = el('div', 'cpu-toggle');
+  cpus.append(el('span', '', 'CPUs'));
+  for (const level of Object.values(CPU_LEVELS)) {
+    const b = button(level.name, () => cycleCpu(level.id), cpuLevel === level.id ? 'on' : '');
+    b.setAttribute('aria-pressed', String(cpuLevel === level.id));
+    cpus.append(b);
+  }
   const count = players.size;
-  start.append(length,
+  start.append(length, cpus,
     button(count ? `Start meet · ${count} athlete${count > 1 ? 's' : ''}` : 'Watch a CPU demo', () => count ? startMeet(false) : startMeet(true), 'primary big'),
-    el('p', 'small', count ? `${Math.max(0, MIN_LANES - count)} CPU${MIN_LANES - count === 1 ? '' : 's'} fill the other lanes. Any phone can tap START.` : 'Keyboard: A / D run, W action, S honk. Arrows for player 2. Enter starts.'));
+    el('p', 'small', count ? `${Math.max(0, MIN_LANES - count)} CPU${MIN_LANES - count === 1 ? '' : 's'} fill the other lanes. Any phone can tap START.` : 'Keyboard: A / D run, W action, S honk. Arrows for player 2. C changes CPUs, Enter starts.'));
   bottom.append(start);
   root.append(bottom);
   return root;
@@ -869,6 +895,7 @@ function describePhones() {
       d.action = 'HOP';
       d.start = 'START MEET';
       d.toggle = meetLength === 'quick' ? 'Quick meet ▸' : 'Full meet ▸';
+      d.honk = `CPUs: ${T.cpu.name} ▸`;
       d.note = 'Mash LEFT / RIGHT to jog on the TV. Alternate feet!';
     } else if (!a) {
       d.title = 'You’re in!';

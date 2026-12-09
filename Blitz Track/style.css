@@ -65,6 +65,10 @@ button.big { font-size: 34px; padding: 22px 34px; }
 .meet-toggle button small { font-size: 19px; color: var(--muted); }
 .meet-toggle button.on { border-color: var(--lime); background: rgba(212, 250, 135, .14); }
 .meet-toggle button.on strong { color: var(--lime); }
+.cpu-toggle { display: grid; grid-template-columns: auto 1fr 1fr 1fr; gap: 10px; align-items: center; }
+.cpu-toggle span { font: italic 900 30px var(--display); color: var(--muted); padding-right: 6px; }
+.cpu-toggle button { padding: 10px 14px; font-size: 22px; }
+.cpu-toggle button.on { border-color: var(--lime); background: rgba(212, 250, 135, .14); color: var(--lime); }
 
 /* Intro card */
 .intro { position: absolute; inset: 0; display: grid; align-items: center; justify-items: start; padding-left: 50px;

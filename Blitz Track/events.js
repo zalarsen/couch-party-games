@@ -24,6 +24,15 @@ const TWISTS = {
   goose: {id: 'goose', name: 'THE GOOSE IS LOOSE', text: 'A goose chases the pack. Getting pecked scares you faster.', color: '#ffffff'},
 };
 
+// CPU difficulty. rate scales foot speed, trip is the chance a step is the wrong foot,
+// skill is the range CPUs draw from (lower = sloppier timing in every event), band slows a CPU
+// that gets too far ahead of the humans.
+const CPU_LEVELS = {
+  easy: {id: 'easy', name: 'Easy', rate: .74, trip: .05, skill: [0, .35], band: .78},
+  normal: {id: 'normal', name: 'Normal', rate: .86, trip: .03, skill: [.1, .65], band: .84},
+  hard: {id: 'hard', name: 'Hard', rate: 1, trip: .018, skill: [.2, 1], band: .9},
+};
+
 const T = {
   athletes: [],
   clock: 0,
@@ -229,17 +238,18 @@ function taunt(a) {
 // CPU foot rhythm: alternating presses at a skill-based rate, with the odd trip.
 function cpuFeet(a, dt, inp, boost = 1) {
   if (!T.go || a.stun > 0) return;
-  let rate = (6.7 + a.skill * 2.6) * boost;
+  const level = T.cpu ?? CPU_LEVELS.normal;
+  let rate = (6.7 + a.skill * 2.6) * boost * level.rate;
   const humans = T.athletes.filter(o => o.human && !o.cpuControl);
   if (humans.length && T.event?.kind === 'race') {
     const best = Math.max(...humans.map(o => o.x));
-    if (a.x > best + 5) rate *= .88;
+    if (a.x > best + 5) rate *= level.band;
     if (a.x < best - 12) rate *= 1.08;
   }
   a.cpuT += dt;
   if (a.cpuT > 1 / rate) {
     a.cpuT -= 1 / rate * rand(.85, 1.15);
-    const same = Math.random() < .018;
+    const same = Math.random() < level.trip;
     inp.feet.push(same ? (a.lastFoot || 1) : a.lastFoot === 1 ? 2 : 1);
   }
 }
