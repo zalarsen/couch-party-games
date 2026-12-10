@@ -500,3 +500,5 @@ body[data-game=cafe] .cafe-dock #move-label {font-size: .8rem; color: #6c4a58}
 .cafe-rename-field {min-width: 0; padding: .8rem 1rem; border: 2px solid #c98f84; border-radius: 1.1rem; background: #fff; color: #5d2a3e;
   font: 800 1.1rem/1.2 Georgia, serif}
 .cafe-rename-save {width: auto; justify-items: center; font-weight: 800}
+/* While a minigame is open the station strip and coach hints step aside, so the minigame fills the phone. */
+.in-minigame > .region-coach, .in-minigame > .region-nav {display: none}

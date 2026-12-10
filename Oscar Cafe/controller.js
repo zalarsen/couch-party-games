@@ -84,6 +84,27 @@ export function createCafeController(root, send, {haptics = true} = {}) {
     toastTimer = setTimeout(() => { toast.className = 'cafe-toast'; }, 900);
   }
 
+  // Rebuilding a region empties it for a moment. On phones that briefly shortens the page, and the browser
+  // clamps the scroll position to the top. Keep the region's height and the scroll position until it is refilled.
+  function scroller(el) {
+    for (let node = el.parentElement; node; node = node.parentElement) {
+      const {overflowY} = getComputedStyle(node);
+      if (/(auto|scroll)/.test(overflowY) && node.scrollHeight > node.clientHeight) return node;
+    }
+    return document.scrollingElement;
+  }
+  function holdScroll(el) {
+    if (!el.isConnected || !el.offsetHeight) return;
+    const box = scroller(el);
+    const top = box?.scrollTop ?? 0;
+    el.style.minHeight = el.offsetHeight + 'px';
+    const release = () => {
+      el.style.minHeight = '';
+      if (box && box.scrollTop < top) box.scrollTop = Math.min(top, box.scrollHeight - box.clientHeight);
+    };
+    requestAnimationFrame(() => requestAnimationFrame(release));
+  }
+
   function region(name, key) {
     let entry = regions.get(name);
     if (!entry) {
@@ -112,6 +133,7 @@ export function createCafeController(root, send, {haptics = true} = {}) {
     entry.cleanup = () => {};
     entry.live = null;
     entry.key = key;
+    holdScroll(entry.el);
     entry.el.replaceChildren();
     return {
       el: entry.el,
@@ -521,9 +543,14 @@ export function createCafeController(root, send, {haptics = true} = {}) {
 
   // ---- The station context: tickets, fosters, oven, tables, or the minigame ----
   function paintContext() {
-    if (info.phase !== 'active') return region('context', null);
+    if (info.phase !== 'active') {
+      root.classList.remove('in-minigame');
+      return region('context', null);
+    }
     const {held, station} = info;
     const atWork = held && station === workStationOf(held);
+    // While a minigame is open, only the minigame (and any teammate request) shows, so there is nothing above it to scroll to.
+    root.classList.toggle('in-minigame', !!atWork);
     if (atWork) return paintMinigame();
     if (held) {
       const key = JSON.stringify(['carry', held.id, held.status, held.recipe, held.stage, workStationOf(held), info.handoff]);
