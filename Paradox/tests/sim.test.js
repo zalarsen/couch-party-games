@@ -73,4 +73,30 @@ sim.step(powers, {a: {x: 0, y: 0, blink: true, emp: true}});
 assert(Math.hypot(me.x - mine.x, me.z - mine.z) < .2 && me.blinks === 0);
 assert(powers.ghosts.find(g => g.owner === rival).stun > 0 && !mine.stun);
 
+// Every mode finishes on every arena with CPUs scoring.
+for (const mode of Object.keys(sim.MODES)) for (const arena of Object.keys(sim.ARENAS)) {
+  const game = sim.create(['a', 'b', 'c', 'd'].map(id => ({id, cpu: true})), {random, arena, mode, loops: 3});
+  const seen = new Set();
+  for (let guard = 0; game.phase !== 'over' && guard < 20000; guard++) {
+    for (const e of sim.step(game, Object.fromEntries(game.players.map(p => [p.id, sim.think(game, p)])))) seen.add(e.type);
+  }
+  assert.strictEqual(game.phase, 'over', mode + ' ' + arena);
+  assert(game.players.some(p => p.score > 0), mode + ' scores on ' + arena);
+  if (mode === 'crown') assert(seen.has('crown') && seen.has('drop'), 'crown changes hands on ' + arena);
+  if (mode === 'bomb') assert(seen.has('pass') && seen.has('boom'), 'bomb passes and blows on ' + arena);
+  if (arena === 'warp') assert(seen.has('warp'));
+  if (mode === 'teams') assert.strictEqual(sim.teamScore(game, 0) + sim.teamScore(game, 1), game.players.reduce((n, p) => n + p.score, 0));
+}
+
+// Teammates cannot hit each other.
+const team = sim.create(['a', 'b', 'c'].map(id => ({id})), {random, mode: 'teams'});
+play(team);
+const [lead, foe, mate] = team.players;
+team.items = [];
+Object.assign(lead, {x: 4, z: 4, safe: 0});
+Object.assign(mate, {x: 4, z: 5, safe: 0, carry: 2});
+Object.assign(foe, {x: -4, z: -4});
+sim.step(team, {a: {x: 0, y: 1, dash: true}});
+assert.strictEqual(mate.carry, 2);
+
 console.log('paradox sim ok');

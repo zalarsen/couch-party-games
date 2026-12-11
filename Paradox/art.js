@@ -5,6 +5,7 @@
     clock: {bg: '#0b0a1f', floor: '#2f2a6e', edge: '#1b1745', rim: '#ff5fa2', line: '#8f86ee', dot: '#c8c4ff'},
     frost: {bg: '#06182b', floor: '#3b7aa8', edge: '#16405f', rim: '#e4f8ff', line: '#c4ecff', dot: '#ffffff'},
     gears: {bg: '#180d06', floor: '#5a3d24', edge: '#2e1d0f', rim: '#ffb347', line: '#d99a52', dot: '#ffcf8a'},
+    warp: {bg: '#04140f', floor: '#12594a', edge: '#08291f', rim: '#6dffb0', line: '#7fe9c4', dot: '#b6ffd9'},
     swing: {bg: '#150620', floor: '#47205e', edge: '#240d33', rim: '#4de8ff', line: '#c77dff', dot: '#ff9df5'},
   };
 
@@ -36,7 +37,7 @@
     const flat = (geometry, material, parent, y) => { const m = mesh(geometry, material, parent, 0, y); m.rotation.x = -Math.PI / 2; return m; };
 
     // ---------- arena ----------
-    let stage = new THREE.Group(), spinners = [], arm = null, vaultRing = null, beam = null, props = [], key = '';
+    let stage = new THREE.Group(), spinners = [], arm = null, vaultRing = null, vaultDisc = null, beam = null, props = [], key = '';
     scene.add(stage);
 
     function floorTexture(name, theme) {
@@ -121,7 +122,7 @@
       flat(new THREE.RingGeometry(sim.R - .3, sim.R, 96), glow(theme.rim), stage, .012);
       const outer = flat(new THREE.TorusGeometry(sim.R + .9, .06, 8, 128), glow(theme.rim, .45), stage, -.5);
       outer.rotation.x = Math.PI / 2;
-      flat(new THREE.CircleGeometry(sim.VAULT, 48), glow('#ffd166', .28), stage, .018);
+      vaultDisc = flat(new THREE.CircleGeometry(sim.VAULT, 48), glow('#ffd166', .28), stage, .018);
       vaultRing = flat(new THREE.RingGeometry(sim.VAULT - .18, sim.VAULT, 64), glow('#ffd166'), stage, .025);
       beam = mesh(new THREE.CylinderGeometry(sim.VAULT - .1, sim.VAULT - .1, 5, 48, 1, true), glow('#ffd166', .07), stage, 0, 2.5);
       beam.material.blending = THREE.AdditiveBlending;
@@ -140,6 +141,17 @@
           props.push(crown);
         }
       }
+      (arena.portals ?? []).forEach((pair, n) => {
+        const color = n ? '#ffab4a' : '#b78cff';
+        for (const c of pair) {
+          flat(new THREE.CircleGeometry(c.r, 32), glow(color, .35), stage, .02).position.set(c.x, .02, c.z);
+          for (const [size, speed] of [[1, 1.6], [.62, -2.6]]) {
+            const swirl = flat(new THREE.TorusGeometry(c.r * size, .08, 8, 36, Math.PI * 1.5), glow(color), stage, .06);
+            swirl.position.set(c.x, .06 + (1 - size) * .3, c.z);
+            spinners.push([swirl, 'z', speed]);
+          }
+        }
+      });
       if (arena.arm) {
         arm = new THREE.Group();
         stage.add(arm);
@@ -177,6 +189,12 @@
     const gemSkin = solid('#4de8ff', {emissive: '#1a8fb0', metalness: .3, roughness: .2});
     const goldSkin = solid('#ffd166', {emissive: '#a06b00', metalness: .3, roughness: .2});
     const gold = solid('#ffd166', {emissive: '#6b4a00', metalness: .7, roughness: .25});
+
+    const shared = new Set([bodyShape, eyeShape, pupilShape, footShape, gemShape, gemSkin, goldSkin, gold]);
+    function discard(object) {
+      scene.remove(object);
+      object.traverse(m => { for (const part of [m.geometry, m.material]) if (part && !shared.has(part)) part.dispose(); });
+    }
 
     const HATS = [
       (g, c) => { mesh(new THREE.ConeGeometry(.28, .55, 16), solid('#ff5fa2'), g, 0, .26); mesh(pupilShape, solid('#fff'), g, 0, .58).scale.setScalar(1.8); },
@@ -273,7 +291,7 @@
       const items = game ? game.items.filter(x => !x.taken && x.at <= game.tick) : [];
       items.forEach((thing, i) => {
         if (itemPool[i]?.kind !== thing.kind) {
-          if (itemPool[i]) scene.remove(itemPool[i].group, itemPool[i].pad);
+          if (itemPool[i]) { discard(itemPool[i].group); discard(itemPool[i].pad); }
           itemPool[i] = item(thing.kind);
         }
         const {group, pad} = itemPool[i];
@@ -283,6 +301,41 @@
         pad.position.set(thing.x, .03, thing.z);
       });
       itemPool.slice(items.length).forEach(({group, pad}) => { group.visible = pad.visible = false; });
+    }
+
+    // ---------- the crown and the bomb ----------
+    const prize = new THREE.Group();
+    mesh(new THREE.CylinderGeometry(.62, .52, .34, 12, 1, true), solid('#ffd166', {emissive: '#9a6a00', metalness: .7, roughness: .2, side: THREE.DoubleSide}), prize);
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2;
+      mesh(new THREE.ConeGeometry(.14, .42, 4), gold, prize, Math.cos(a) * .54, .36, Math.sin(a) * .54);
+    }
+    const charge = new THREE.Group();
+    mesh(new THREE.SphereGeometry(.55, 20, 14), solid('#1a1626', {metalness: .6, roughness: .3}), charge);
+    mesh(new THREE.CylinderGeometry(.18, .18, .2, 12), solid('#8b8f9e', {metalness: .8}), charge, 0, .55);
+    const spark = mesh(new THREE.IcosahedronGeometry(.17, 0), glow('#ffdd55'), charge, 0, .86);
+    const danger = flat(new THREE.RingGeometry(1, 1.22, 32), glow('#ff4d5e', .85), scene, .05);
+    const light = mesh(new THREE.CylinderGeometry(.9, .9, 7, 20, 1, true), glow('#ffd166', .16), scene);
+    light.material.blending = THREE.AdditiveBlending;
+    scene.add(prize, charge);
+
+    function drawMode(game, time) {
+      const crown = game?.crown, holder = game?.bomb?.holder;
+      prize.visible = light.visible = Boolean(crown);
+      if (crown) {
+        prize.position.set(crown.x, crown.holder ? crown.holder.y + 2.45 : .9 + Math.sin(time / 250) * .2, crown.z);
+        prize.rotation.y = time / 500;
+        light.position.set(crown.x, 3.5, crown.z);
+      }
+      charge.visible = danger.visible = Boolean(holder);
+      if (holder) {
+        // The throb never speeds up: only the holder's phone knows how long is left.
+        charge.position.set(holder.x, holder.y + 2.6, holder.z);
+        charge.scale.setScalar(1 + (still ? 0 : Math.sin(time / 120) * .1));
+        spark.scale.setScalar(.7 + Math.random() * .7);
+        danger.position.set(holder.x, .05, holder.z);
+      }
+      if (vaultRing) vaultRing.visible = vaultDisc.visible = !game || Boolean(game.rules.gems);
     }
 
     // ---------- particles ----------
@@ -359,7 +412,7 @@
         object.rotation[axis] += speed * dt;
         if (baseY !== undefined) object.position.y = baseY + Math.sin(t * .6 + phase) * .5;
       }
-      if (beam) beam.visible = view !== 'podium';
+      if (beam) beam.visible = view !== 'podium' && (!game || Boolean(game.rules.gems));
       for (const prop of props) prop.visible = view !== 'podium';
       if (arm) arm.visible = view !== 'podium';
       if (arm) arm.rotation.y = sim.armAngle(game?.phase === 'play' || game?.phase === 'over' ? game.tick : 0);
@@ -381,7 +434,8 @@
     const point = new THREE.Vector3();
     return {
       setArena, figure, pose, drawLoot, burst, shockwave, render, podium, spots,
-      remove: parts => { scene.remove(parts.group); },
+      remove: parts => discard(parts.group),
+      drawMode,
       shake: amount => { shake = Math.max(shake, amount); },
       // World position to screen pixels, for name tags and score pop-ups.
       project(x, y, z) {

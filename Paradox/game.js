@@ -10,7 +10,10 @@
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sounds = window.paradoxAudio();
 
+  const modeNames = Object.entries(sim.MODES).map(([id, m]) => [id, m.name]);
+  const cupRounds = ['gems', 'crown', 'bomb'], cupPoints = [6, 4, 3, 2, 1, 1, 1, 1];
   const settings = [
+    {key: 'mode', label: 'Mode', options: [...modeNames, ['cup', 'Paradox Cup']]},
     {key: 'arena', label: 'Arena', options: [['random', 'Surprise me'], ...Object.entries(sim.ARENAS).map(([id, a]) => [id, a.name])]},
     {key: 'loops', label: 'Match', options: [[4, 'Classic · 4 loops'], [5, 'Marathon · 5 loops'], [3, 'Quick · 3 loops']]},
     {key: 'level', label: 'CPUs', options: [['normal', 'Normal'], ['hard', 'Ruthless'], ['easy', 'Gentle']]},
@@ -19,7 +22,7 @@
   const chosen = key => { const s = settings.find(x => x.key === key); return s.options[s.at][0]; };
 
   let game = null, mode = 'menu', paused = false, keyboardJoined = false, row = 0, banner = 0, freeze = 0;
-  let last = performance.now(), owed = 0, rematchAt = 0, finishAt = 0, lastArena = '', medals = [], series = new Map(), matches = 0;
+  let last = performance.now(), owed = 0, rematchAt = 0, finishAt = 0, lastArena = '', medals = [], series = new Map(), matches = 0, cup = null;
   let actors = [], ghostActors = [], popups = [];
   const keys = new Set();
   const held = new Map();      // previous button state per controller
@@ -95,7 +98,8 @@
       button.querySelector('strong').textContent = setting.options[setting.at][1];
     });
     const arena = sim.ARENAS[chosen('arena')];
-    $('#blurb').textContent = arena ? arena.blurb : 'A different arena every match.';
+    const rules = chosen('mode') === 'cup' ? 'Three rounds: Gem Rush, Crown Keeper, Time Bomb. Best total wins.' : sim.MODES[chosen('mode')].text;
+    $('#blurb').textContent = rules + ' ' + (arena ? arena.blurb : 'A different arena every match.');
   }
   for (const [i, setting] of settings.entries()) {
     const button = gameElement('button');
@@ -136,10 +140,14 @@
 
   function toMenu() {
     mode = 'menu';
+    rematchAt = 0;
     paused = false;
     game = null;
+    cup = null;
+    $('#again').firstChild.textContent = 'Rematch ';
     clearActors();
     art.drawLoot(null);
+    art.drawMode(null);
     art.podium.visible = false;
     for (const id of ['#hud', '#paused', '#results', '#card']) $(id).hidden = true;
     $('#menu').hidden = false;
@@ -153,7 +161,10 @@
     tag.className = 'tag';
     tag.style.color = seat.color;
     $('#labels').append(tag);
-    actors.push({parts: art.figure(seat.color, false, seat.hat), player, seat, tag});
+    // In team play everyone wears the team colour; hats tell teammates apart.
+    const color = player.team === null ? seat.color : sim.TEAMS[player.team].color;
+    tag.style.color = color;
+    actors.push({parts: art.figure(color, false, seat.hat), player, seat, tag, color});
   }
 
   // ---------- match ----------
@@ -163,7 +174,14 @@
     const humans = controllers().map(seatFor);
     const phones = new Set([...seats].filter(([index]) => isPhone(index)).map(([, s]) => s.id));
     const entries = humans.map(s => ({id: s.id, phone: phones.has(s.id)}));
-    const bots = cpuNames.slice(0, Math.max(0, 3 - entries.length)).map((name, i) => ({
+    let kind = chosen('mode');
+    if (kind === 'cup') {
+      if (!cup || cup.round >= cupRounds.length) cup = {round: 0, points: new Map()};
+      kind = cupRounds[cup.round];
+    } else cup = null;
+    // Teams need an even crowd of four or more; everything else needs three.
+    const crowd = kind === 'teams' ? Math.max(4, entries.length + entries.length % 2) : 3;
+    const bots = [...cpuNames, 'CHIME'].slice(0, Math.max(0, crowd - entries.length)).map((name, i) => ({
       id: 'cpu' + i, name, hat: 7 - i, wins: series.get(name) ?? 0, color: palette.filter(c => !humans.some(s => s.color === c))[i],
     }));
     let arena = chosen('arena');
@@ -175,7 +193,7 @@
     clearActors();
     art.setArena(arena);
     art.podium.visible = false;
-    game = sim.create([...entries, ...bots.map(b => ({id: b.id, cpu: true}))], {arena, loops: chosen('loops'), level: chosen('level')});
+    game = sim.create([...entries, ...bots.map(b => ({id: b.id, cpu: true}))], {arena, mode: kind, loops: chosen('loops'), level: chosen('level')});
     game.players.forEach(p => addActor(p, p.cpu ? bots.find(b => b.id === p.id) : humans.find(s => s.id === p.id)));
     mode = 'play';
     paused = false;
@@ -184,7 +202,7 @@
     $('#hud').hidden = false;
     $('#loops').replaceChildren(...Array.from({length: game.loops}, () => gameElement('i')));
     say('');
-    card(game.arena.name, game.arena.blurb);
+    card(game.rules.name, `${game.rules.text} ${game.arena.blurb}`, cup ? `Cup round ${cup.round + 1} of ${cupRounds.length} · ${game.arena.name}` : game.arena.name);
     sounds.music('play', 0);
   }
 
@@ -206,7 +224,7 @@
   }
 
   const actorOf = player => actors.find(a => a.player === player);
-  const nameOf = player => actorOf(player).seat.name;
+  const nameOf = body => actorOf(body.owner ?? body).seat.name;
 
   function popup(x, z, text, color, small = false) {
     const node = gameElement('span', {text, className: small ? 'popup echo' : 'popup'});
@@ -217,7 +235,7 @@
 
   function handle(events) {
     for (const e of events) {
-      const who = e.who, color = who?.owner ? actorOf(who.owner)?.seat.color : who && actorOf(who)?.seat.color;
+      const who = e.who, color = who?.owner ? actorOf(who.owner)?.color : who && actorOf(who)?.color;
       switch (e.type) {
         case 'count': say(String(e.n), .8); sounds.play('count'); break;
         case 'go': $('#card').hidden = true; say('GO!', .7); sounds.play('go'); break;
@@ -228,8 +246,8 @@
           break;
         case 'bank': {
           const owner = actorOf(e.owner);
-          art.burst(0, .5, 0, owner.seat.color, e.ghost ? 14 : 40, 6);
-          popup(who.x, who.z, `+${e.points}`, owner.seat.color, e.ghost);
+          art.burst(0, .5, 0, owner.color, e.ghost ? 14 : 40, 6);
+          popup(who.x, who.z, `+${e.points}`, owner.color, e.ghost);
           if (e.ghost) sounds.play('ghostBank');
           else { sounds.play('bank'); buzz(e.owner.id, [30, 40, 60]); }
           break;
@@ -240,7 +258,7 @@
           art.shake(.35); freeze = .07;
           sounds.play('hit'); buzz(who.id, 140);
           if (e.by === who) popup(who.x, who.z, 'PARADOX!', '#ff90bd');
-          else if (e.ghost) popup(who.x, who.z, `past ${nameOf(e.by)}!`, actorOf(e.by).seat.color);
+          else if (e.ghost) popup(who.x, who.z, `past ${nameOf(e.by)}!`, actorOf(e.by).color);
           break;
         case 'swat': art.burst(who.x, 1, who.z, '#4de8ff', 30, 7); art.shake(.4); sounds.play('hit'); buzz(who.id, 160); popup(who.x, who.z, 'SWAT!', '#4de8ff'); break;
         case 'zap': art.burst(who.x, 1, who.z, color, 20, 5); art.shake(.15); sounds.play('zap'); break;
@@ -262,6 +280,18 @@
           if (e.ghost) popup(who.x, who.z, `past self took ${sim.POWERUPS[e.kind].name}`, color);
           else { popup(who.x, who.z, sim.POWERUPS[e.kind].name.toUpperCase(), color); buzz(who.id, [20, 20, 40]); }
           break;
+        case 'crown': art.burst(who.x, 2.4, who.z, '#ffd166', 30, 5); sounds.play('powerup'); if (!who.owner) { buzz(who.id, [30, 30, 60]); say(`${nameOf(who)} has the crown!`, 1.2); } break;
+        case 'drop': art.burst(who.x, 2, who.z, '#ffd166', 20, 4); sounds.play('pop'); break;
+        case 'bomb': sounds.play('count'); buzz(who.id, [80, 60, 80]); say(`${nameOf(who)} has the bomb!`, 1.4); break;
+        case 'pass': art.burst(who.x, 2, who.z, '#ff4d5e', 16, 4); sounds.play('zap'); if (!who.owner) buzz(who.id, [60, 40, 60]); break;
+        case 'boom': {
+          art.burst(who.x, 1, who.z, '#ffab4a', 160, 12); art.burst(who.x, 1.4, who.z, '#ff4d5e', 90, 7); art.shockwave(who.x, who.z, '#ffd166');
+          art.shake(.8); freeze = .12; sounds.play('boom'); buzz(e.victim.id, 200);
+          say(who.owner ? `${nameOf(e.victim)}'s ghost went boom!` : `${nameOf(e.victim)} went BOOM!`, 1.8);
+          for (const a of actors) if (a.player !== e.victim) popup(a.player.x, a.player.z, `+${3 * sim.value(game)}`, a.color);
+          break;
+        }
+        case 'warp': art.burst(e.from.x, .5, e.from.z, '#b78cff', 20, 3, -3); art.burst(who.x, .5, who.z, '#b78cff', 20, 3, -3); sounds.play('blink'); break;
         case 'rewind':
           document.body.classList.add('rewinding');
           say('⏪ REWIND', 2.4); sounds.music('off'); sounds.play('rewind');
@@ -287,29 +317,53 @@
     mode = 'results';
     rematchAt = performance.now() + 4000;   // a mashed Dash must not skip the scores
     matches++;
-    const ranked = [...actors].sort((a, b) => b.player.score - a.player.score);
-    const winners = ranked.filter(a => a.player.score === ranked[0].player.score);
+    const teams = game.rules.teams ? sim.TEAMS.map((t, i) => ({...t, score: sim.teamScore(game, i)})) : null;
+    const best = teams && (teams[0].score === teams[1].score ? null : teams[0].score > teams[1].score ? 0 : 1);
+    // The winning team ranks first, so they take the podium.
+    const ranked = [...actors].sort((a, b) => (teams && best !== null ? (b.player.team === best) - (a.player.team === best) : 0) || b.player.score - a.player.score);
+    const winners = teams ? ranked.filter(a => a.player.team === best) : ranked.filter(a => a.player.score === ranked[0].player.score);
+    for (const a of actors) a.won = winners.includes(a);
     medals = sim.awards(game);
     for (const w of winners) {
       w.seat.wins++;
       if (w.player.cpu) series.set(w.seat.name, w.seat.wins);
     }
-    $('#winner').textContent = winners.length > 1 ? "IT'S A TIE!" : `${ranked[0].seat.name} WINS!`;
-    $('#winner').style.color = winners.length > 1 ? '#fff' : ranked[0].seat.color;
+    const tie = teams ? best === null : winners.length > 1;
+    let headline = tie ? "IT'S A TIE!" : teams ? `${teams[best].name} WINS ${teams[best].score}–${teams[1 - best].score}` : `${ranked[0].seat.name} WINS!`;
+    let color = tie ? '#fff' : ranked[0].color;
+    let standings = matches > 1 ? 'Crowns: ' + actors.filter(a => a.seat.wins).map(a => `${a.seat.name} ${a.seat.wins}`).join(' · ') : '';
+    if (cup) {
+      for (const [i, a] of ranked.entries()) {
+        // Equal scores earn equal cup points.
+        const place = ranked.findIndex(o => o.player.score === a.player.score);
+        cup.points.set(a.seat.name, (cup.points.get(a.seat.name) ?? 0) + cupPoints[Math.min(i, place)]);
+      }
+      const table = [...cup.points].sort((a, b) => b[1] - a[1]);
+      standings = 'Cup: ' + table.map(([name, points]) => `${name} ${points}`).join(' · ');
+      cup.round++;
+      if (cup.round === cupRounds.length) {
+        const champs = table.filter(([, points]) => points === table[0][1]).map(([name]) => name);
+        headline = champs.length > 1 ? 'THE CUP IS SHARED!' : `${champs[0]} TAKES THE CUP!`;
+        color = '#ffd166';
+      }
+    }
+    $('#again').firstChild.textContent = !cup ? 'Rematch ' : cup.round < cupRounds.length ? `Next: ${sim.MODES[cupRounds[cup.round]].name} ` : 'New cup ';
+    $('#winner').textContent = headline;
+    $('#winner').style.color = color;
     $('#ranking').replaceChildren(...ranked.map((a, i) => {
       const li = gameElement('li');
-      li.style.setProperty('--c', a.seat.color);
-      li.append(gameElement('b', {text: `${i + 1}. ${a.seat.name}`}), gameElement('span', {text: `${a.player.stats.ghostPoints} from ghosts`}),
+      li.style.setProperty('--c', a.color);
+      li.append(gameElement('b', {text: `${i + 1}. ${a.seat.name}`}), gameElement('span', {text: game.mode === 'bomb' ? `blown up ${a.player.stats.blasts}×` : `${a.player.stats.ghostPoints} from ghosts`}),
         gameElement('b', {text: String(a.player.score)}));
       return li;
     }));
     $('#medals').replaceChildren(...medals.map(m => {
       const li = gameElement('li');
-      li.style.setProperty('--c', actorOf(m.player).seat.color);
+      li.style.setProperty('--c', actorOf(m.player).color);
       li.append(gameElement('b', {text: m.title}), gameElement('span', {text: `${nameOf(m.player)} · ${m.text} (${m.count})`}));
       return li;
     }));
-    $('#series').textContent = matches > 1 ? 'Crowns: ' + actors.filter(a => a.seat.wins).map(a => `${a.seat.name} ${a.seat.wins}`).join(' · ') : '';
+    $('#series').textContent = standings;
     $('#lobby').hidden = !window.couchJoinstick;
     $('#results').hidden = false;
     $('#hud').hidden = true;
@@ -317,6 +371,7 @@
     popups = [];
     for (const g of ghostActors) g.parts.group.visible = false;
     art.drawLoot(null);
+    art.drawMode(null);
     art.podium.visible = true;
     say('');
     document.body.classList.remove('rewinding');
@@ -339,7 +394,7 @@
       let at = p;
       if (results) {
         const [x, y, z] = a.spot;
-        const cheer = a.player.score === Math.max(...actors.map(o => o.player.score));
+        const cheer = a.won;
         at = {x, y: y + (cheer && !still ? Math.abs(Math.sin(now / 220)) * .5 : 0), z, dir: cheer && !still ? Math.sin(now / 500) * .5 : 0, dash: 0};
         if (cheer && Math.random() < dt * 9) art.burst(x + Math.random() * 6 - 3, 6, Math.random() * 3 - 1, palette[Math.floor(Math.random() * 8)], 6, 2, 3);
       }
@@ -349,7 +404,8 @@
       // A blinking ring marks the moment of spawn protection.
       a.parts.halo.visible = !results && !(game.phase === 'play' && p.safe > 30 && Math.floor(now / 90) % 2);
       if (!results && p.power === 'rush' && moving && Math.random() < dt * 30) art.burst(p.x, .3, p.z, '#b4ee78', 2, 1, 1);
-      const screen = art.project(at.x, at.y + 2.2 + (results ? 0 : p.carry * .32), at.z);
+      const holding = !results && (game.crown?.holder === p ? 1.2 : game.bomb?.holder === p ? 1.5 : 0);   // clear of the prize overhead
+      const screen = art.project(at.x, at.y + 2.2 + (results ? 0 : p.carry * .32) + holding, at.z);
       if (!results) a.tag.textContent = a.seat.name;
       a.tag.hidden = !results && (game.phase === 'rewind' || p.y < 0);
       a.tag.style.transform = `translate(${screen.x}px, ${screen.y}px) translate(-50%, -100%)`;
@@ -357,7 +413,7 @@
     if (results) return;
     while (ghostActors.length < game.ghosts.length) {
       const ghost = game.ghosts[ghostActors.length];
-      ghostActors.push({parts: art.figure(actorOf(ghost.owner).seat.color, true, 0), ghost});
+      ghostActors.push({parts: art.figure(actorOf(ghost.owner).color, true, 0), ghost});
     }
     const rewinding = game.phase === 'rewind';
     const back = rewinding ? Math.floor((1 - game.tick / sim.REWIND_TICKS) * (sim.LOOP_TICKS - 1)) : 0;
@@ -370,6 +426,7 @@
       parts.skin.opacity = body.dash ? .75 : ghost.stun ? .08 + .06 * Math.sin(now / 40) : Math.max(.16, .38 - .06 * (game.loop - 1 - ghost.loop));
     }
     art.drawLoot(rewinding ? null : game, now);
+    art.drawMode(rewinding ? null : game, now);
     popups = popups.filter(p => {
       const age = (now - p.born) / 1000;
       if (age > 1.1) { p.node.remove(); return false; }
@@ -388,8 +445,10 @@
     const list = $('#scores');
     while (list.children.length < actors.length) list.append(gameElement('li'));
     while (list.children.length > actors.length) list.lastChild.remove();
+    $('#teams').hidden = !game.rules.teams;
+    if (game.rules.teams) sim.TEAMS.forEach((team, i) => updateGameText($('#teams').children[i], `${team.name} ${sim.teamScore(game, i)}`));
     actors.forEach((a, i) => {
-      list.children[i].style.setProperty('--c', a.seat.color);
+      list.children[i].style.setProperty('--c', a.color);
       const power = a.player.power ? ' · ' + sim.POWERUPS[a.player.power].name : '';
       updateGameText(list.children[i], `${a.seat.name} ${a.player.score}${power}`);
     });
@@ -403,10 +462,10 @@
     if (mode === 'menu') {
       return {phase: 'join', color: seat.color, host, row, rows: settings.map(s => [s.label, s.options[s.at][1]])};
     }
-    const me = actors.find(a => a.seat === seat)?.player;
+    const actor = actors.find(a => a.seat === seat), me = actor?.player;
     if (!me) return {phase: 'join', color: seat.color};
     const base = {
-      color: seat.color, loop: game.loop + 1, loops: game.loops, score: me.score,
+      color: actor.color, kind: game.mode, team: me.team === null ? null : sim.TEAMS[me.team].name, loop: game.loop + 1, loops: game.loops, score: me.score,
       rank: 1 + game.players.filter(p => p.score > me.score).length, of: game.players.length,
     };
     if (mode === 'results') return {...base, phase: 'over', medal: medals.find(m => m.player === me)?.title};
@@ -416,6 +475,11 @@
       carry: me.carry, cap: sim.CARRY, me: at(me.x, me.z), secret: me.secret && at(me.secret.x, me.secret.z),
       power: me.power && `${sim.POWERUPS[me.power].name}: ${sim.POWERUPS[me.power].text}`,
       twist: sim.ANOMALIES[game.anomalies[game.loop]]?.name,
+      crown: game.crown && at(game.crown.x, game.crown.z), mine: game.crown?.holder === me,
+      bomb: game.bomb?.holder ? at(game.bomb.holder.x, game.bomb.holder.z) : null,
+      // The fuse is only ever sent to whoever is holding it.
+      fuse: game.bomb?.holder === me ? Math.ceil(game.bomb.fuse / 60) : null,
+      portals: (game.arena.portals ?? []).flat().map(c => at(c.x, c.z)),
       dash: !me.cooldown, blink: Boolean(me.blinks && sim.newestGhost(game, me)?.live), emp: me.emps > 0,
       rivals: game.players.filter(p => p !== me && p.y >= 0).map(p => at(p.x, p.z)),
       pillars: game.arena.pillars.map(c => [...at(c.x, c.z), c.r]),

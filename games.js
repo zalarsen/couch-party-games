@@ -11,7 +11,7 @@ window.couchGames = [
     "folder": "Paradox",
     "genre": "3D time-loop brawl",
     "players": "1–8 players",
-    "details": "Versus · 4 arenas · CPUs fill seats",
+    "details": "4 modes · 5 arenas · CPUs fill seats",
     "pad": "1–8 · Fight your past",
     "accent": "#b7a9ff",
     "cover": "covers/paradox.svg",

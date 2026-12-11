@@ -21,7 +21,7 @@ export function installParadoxPhone({actions}) {
   root.append(head, canvas, tip);
   controls.insertBefore(root, document.getElementById('actions'));
   const ctx = canvas.getContext('2d');
-  let warned = 0;
+  let warned = 0, lateLoop = 0;
 
   const point = ([x, z]) => [160 + x * 12.5, 160 + z * 12.5];
   function dot(at, radius, fill) {
@@ -41,12 +41,12 @@ export function installParadoxPhone({actions}) {
     ctx.clearRect(0, 0, 320, 320);
     ctx.beginPath(); ctx.arc(160, 160, 150, 0, Math.PI * 2); ctx.fillStyle = '#1d1950'; ctx.fill();
     ctx.lineWidth = 5; ctx.strokeStyle = info.color; ctx.stroke();
-    if (info.phase !== 'join' && info.phase !== 'over') { ctx.beginPath(); ctx.arc(160, 160, 27, 0, Math.PI * 2); ctx.fillStyle = '#ffd16655'; ctx.fill(); }
+    if (info.phase !== 'join' && info.phase !== 'over' && (info.kind === 'gems' || info.kind === 'teams')) { ctx.beginPath(); ctx.arc(160, 160, 27, 0, Math.PI * 2); ctx.fillStyle = '#ffd16655'; ctx.fill(); }
     ready(0, info.dash !== false); ready(1, info.phase === 'over' || info.phase === 'join'); ready(2, info.blink); ready(3, info.emp);
     if (info.phase === 'join') {
       if (!info.rows) return words('Your time lens', 'Watch here once the match starts.');
       info.rows.forEach(([label, text], i) => {
-        const y = 100 + i * 62;
+        const y = 66 + i * 62;
         ctx.textAlign = 'center';
         ctx.font = '700 17px system-ui'; ctx.fillStyle = '#c8c4ff'; ctx.fillText(label.toUpperCase(), 160, y - 20);
         ctx.font = '800 23px system-ui'; ctx.fillStyle = info.host && i === info.row ? '#ffd166' : '#fff';
@@ -78,16 +78,28 @@ export function installParadoxPhone({actions}) {
       ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s * .7, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s * .7, y);
       ctx.fillStyle = '#ffd166'; ctx.fill();
     }
+    for (const at of info.portals ?? []) { ctx.beginPath(); ctx.arc(...point(at), 11, 0, Math.PI * 2); ctx.lineWidth = 4; ctx.strokeStyle = '#b78cff'; ctx.stroke(); }
+    if (info.crown) { dot(info.crown, 15, '#ffd166'); ctx.fillStyle = '#1d1950'; ctx.font = '900 20px system-ui'; ctx.textAlign = 'center'; const [x, y] = point(info.crown); ctx.fillText('♛', x, y + 7); }
+    if (info.bomb) { dot(info.bomb, 17, '#ff4d5e'); dot(info.bomb, 8, '#1a1626'); }
     dot(info.me, 19, '#fff'); dot(info.me, 14, info.color);
+    if (info.fuse !== null && info.fuse !== undefined) {
+      ctx.textAlign = 'center'; ctx.font = '900 150px system-ui'; ctx.fillStyle = '#ff4d5ecc'; ctx.fillText(info.fuse, 160, 212);
+    }
 
-    if (info.phase === 'ready') words(info.twist ?? `Loop ${info.loop} of ${info.loops}`, 'Find your gold diamond. Get ready…');
+    if (info.fuse !== null && info.fuse !== undefined && info.phase === 'play') {
+      words(`YOU HAVE THE BOMB · ${info.fuse}`, 'Bump into anyone, ghosts too!');
+      // A heartbeat that only the holder feels, quickening near the end.
+      if (performance.now() - warned > (info.fuse <= 2 ? 300 : 900)) { warned = performance.now(); navigator.vibrate?.(40); }
+    } else if (info.phase === 'ready') words(info.twist ?? `Loop ${info.loop} of ${info.loops}`, 'Find your gold diamond. Get ready…');
     else if (info.phase === 'rewind') words('⏪ Rewinding', 'Plan your next loop. X blinks to your ghost, Y freezes theirs.');
     else {
-      const late = info.secs <= 4 && info.carry > 0;
-      words(`${info.secs}s · ${info.score} pts · ${'◆'.repeat(info.carry)}${'◇'.repeat(info.cap - info.carry)}`,
-        late ? 'BANK NOW or lose your gems!' : info.carry === info.cap ? 'Full! Get to the middle.'
-          : info.power ? info.power : info.secret ? 'Gold diamond: your secret gem.' : info.twist ?? `Loop ${info.loop} of ${info.loops}`);
-      if (late && warned !== info.loop) { warned = info.loop; navigator.vibrate?.([60, 60, 60]); }
+      const gems = info.kind === 'gems' || info.kind === 'teams';
+      const late = gems && info.secs <= 4 && info.carry > 0;
+      const goal = info.mine ? 'You have the crown. Run!' : info.crown ? 'Get the crown.' : info.bomb ? 'Stay away from the bomb.' : null;
+      words(`${info.secs}s · ${info.score} pts${gems ? ' · ' + '◆'.repeat(info.carry) + '◇'.repeat(info.cap - info.carry) : ''}`,
+        late ? 'BANK NOW or lose your gems!' : gems && info.carry === info.cap ? 'Full! Get to the middle.'
+          : info.power ?? goal ?? (info.secret ? 'Gold diamond: your secret gem.' : info.team ? `You are on ${info.team}.` : info.twist ?? `Loop ${info.loop} of ${info.loops}`));
+      if (late && lateLoop !== info.loop) { lateLoop = info.loop; navigator.vibrate?.([60, 60, 60]); }
     }
   }
   update({phase: 'join', color: '#b7a9ff'});

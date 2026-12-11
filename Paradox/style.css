@@ -22,6 +22,8 @@ canvas#stage { display: block; width: 100vw; height: 100vh; height: 100dvh; tran
 #loops i.done { background: #b7a9ff; }
 #loops i.now { background: #ffd166; box-shadow: 0 0 10px #ffd166; }
 #loops i:last-child { outline: 2px solid #ffd16688; outline-offset: 1px; }
+#teams { display: flex; gap: 2rem; margin: .4rem 0 0; font-size: clamp(1.1rem, 2.4vw, 2rem); text-shadow: 0 3px 10px #000; }
+#teams b:first-child { color: #65e7cb; } #teams b:last-child { color: #ff90bd; }
 #scores { list-style: none; margin: .5rem 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
 #scores li { background: #17143ad9; border-radius: 99px; padding: .25rem .9rem; font-weight: 900; border: 2px solid var(--c);
   box-shadow: 0 0 12px -4px var(--c); font-size: clamp(.85rem, 1.4vw, 1.2rem); font-variant-numeric: tabular-nums; }
@@ -45,7 +47,7 @@ canvas#stage { display: block; width: 100vw; height: 100vh; height: 100dvh; tran
   text-shadow: .06em 0 #ff5fa2, -.06em 0 #4de8ff; animation: glitch 4s steps(1) infinite; }
 @keyframes glitch { 92% { text-shadow: -.1em 0 #ff5fa2, .1em 0 #4de8ff; transform: skewX(-6deg); } 95% { text-shadow: .12em 0 #ff5fa2, -.12em 0 #4de8ff; transform: none; } 97% { text-shadow: .06em 0 #ff5fa2, -.06em 0 #4de8ff; } }
 #pitch { font-size: 1.1rem; margin: .4rem 0 .8rem; }
-#options { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .6rem; }
+#options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
 #options button { display: grid; padding: .5rem; background: #231e5a; border: 2px solid #4a43a0; border-radius: .9rem; }
 #options button.focus { border-color: #ffd166; box-shadow: 0 0 16px -3px #ffd166; }
 #options span { font-size: .75rem; letter-spacing: .18em; text-transform: uppercase; color: #c8c4ff; }
