@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paradox | Couch Party Games</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script src="../game-runtime.js" defer></script>
+<script src="/joinstick-host.js" data-game="paradox" defer></script>
+<script src="three.min.js" defer></script>
+<script src="./sim.js" defer></script>
+<script src="./game.js" defer></script>
+</head>
+<body>
+<canvas id="stage" aria-label="Paradox arena: a floating island where players and their past selves race for gems"></canvas>
+<div id="labels" aria-hidden="true"></div>
+<div id="hud" hidden>
+  <p id="clock"><strong id="seconds">15</strong><span id="loop">Loop 1 of 4</span></p>
+  <ol id="scores" aria-label="Scores"></ol>
+</div>
+<p id="banner" role="status"></p>
+<section id="menu" aria-labelledby="menu-title">
+  <h1 id="menu-title">PARADOX</h1>
+  <p id="pitch">Grab gems. Bank them in the middle. Every 15 seconds time rewinds, and <b>your past self does it all again</b>.</p>
+  <ul id="results" hidden></ul>
+  <ul id="roster" aria-label="Joined players"></ul>
+  <div id="invite" hidden><img id="qr" alt="QR code to join with your phone"><p>Join code <strong id="code"></strong></p></div>
+  <button id="start" type="button">Start</button>
+  <p id="how">Phone or gamepad: stick to run, A to dash. Dash into people to spill their gems. <b>Look at your phone:</b> it shows a secret gem and your ghosts’ next moves that nobody else can see. From loop 2, Blink (X) and Freeze (Y). Keyboard: arrows, Space, X, C.</p>
+</section>
+<nav class="corner"><button id="sound" type="button" aria-pressed="true">Sound on</button><a href="../">← All games</a></nav>
+<script>
+  if (!window.WebGLRenderingContext) document.querySelector('#pitch').textContent = 'This game needs WebGL (3D graphics), which this browser has turned off.';
+</script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+* { box-sizing: border-box; }
+body { margin: 0; overflow: hidden; background: #0b0a1f; color: #f8f7f5; font: 1rem/1.45 system-ui, sans-serif; }
+[hidden] { display: none !important; }
+canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; }
+#labels span { position: fixed; left: 0; top: 0; font-weight: 800; font-size: clamp(.8rem, 1.5vw, 1.3rem); white-space: nowrap;
+  text-shadow: 0 2px 6px #000, 0 0 2px #000; pointer-events: none; }
+#hud { position: fixed; inset: 0 0 auto; display: flex; flex-direction: column; align-items: center; pointer-events: none; padding: .6rem; }
+#clock { margin: 0; text-align: center; line-height: 1; }
+#clock strong { display: block; font-size: clamp(2.2rem, 5vw, 4.5rem); font-variant-numeric: tabular-nums; }
+#clock span { letter-spacing: .18em; text-transform: uppercase; font-size: .8rem; color: #c8c4ff; }
+#scores { list-style: none; margin: .5rem 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
+#scores li { background: #17143acc; border-radius: 99px; padding: .25rem .85rem; font-weight: 800;
+  border: 2px solid var(--c); font-size: clamp(.85rem, 1.4vw, 1.2rem); font-variant-numeric: tabular-nums; }
+#banner { position: fixed; inset: 36% 1rem auto; margin: 0; text-align: center; font-weight: 900; pointer-events: none;
+  font-size: clamp(1.8rem, 5vw, 4.5rem); text-shadow: 0 4px 24px #000; }
+#menu { position: fixed; left: 50%; top: 50%; translate: -50% -50%; width: min(44rem, 94vw); max-height: 94dvh; overflow: auto;
+  text-align: center; background: #14113ae6; border: 2px solid #6f66c9; border-radius: 1.5rem; padding: 1.25rem 1.5rem; }
+#menu h1 { margin: 0; font-size: clamp(2.5rem, 8vw, 5.5rem); letter-spacing: .12em; line-height: 1.05;
+  color: #fff; text-shadow: .06em 0 #ff5fa2, -.06em 0 #4de8ff; }
+#pitch { font-size: 1.15rem; margin: .5rem 0 1rem; }
+#roster, #results { list-style: none; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
+#roster li { border: 2px solid var(--c); border-radius: 99px; padding: .2rem .8rem; font-weight: 700; }
+#results { flex-direction: column; font-size: 1.25rem; font-weight: 800; }
+#results li { color: var(--c); }
+#invite { display: flex; justify-content: center; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+#invite img { width: 7.5rem; background: #fff; border-radius: .5rem; }
+#invite strong { display: block; font-size: 2rem; letter-spacing: .15em; }
+#start { font: 900 1.4rem system-ui, sans-serif; padding: .7rem 3rem; border: 0; border-radius: 99px; background: #ffd166; color: #1c1440; cursor: pointer; }
+#how { margin: .8rem 0 0; font-size: .85rem; color: #c8c4ff; }
+.corner { position: fixed; left: .75rem; bottom: .6rem; display: flex; gap: 1rem; align-items: center; font-size: .85rem; }
+.corner a { color: #c6edff; }
+.corner button { background: #17143acc; color: inherit; border: 1px solid #6f66c9; border-radius: 99px; padding: .2rem .7rem; cursor: pointer; }
+:focus-visible { outline: 3px solid #4de8ff; outline-offset: 3px; }

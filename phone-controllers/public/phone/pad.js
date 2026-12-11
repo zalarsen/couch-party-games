@@ -94,6 +94,7 @@ let blitzBook, blitzMenu, blitzChoices, blitzPreview;
 let cafeController;
 let trackController;
 let flagshipController;
+let paradoxController;
 let bedrockState, bedrockPicker, bedrockController, heartbeatTimer;
 const heartbeats = {
   blitz: {interval: 400, message: {blitzActive: true}},
@@ -930,7 +931,8 @@ async function connect() {
     });
     const update = {blitz: updateBlitz, bedrock: updateBedrock, hoops: updateHoops,
       track: info => trackController?.update(info), ringout: updateRingout, cafe: cafeController?.update,
-       control: flagshipController?.update, air: flagshipController?.update}[gameKey];
+       control: flagshipController?.update, air: flagshipController?.update,
+       paradox: paradoxController?.update}[gameKey];
     if (update) pad.on('message', data => {
       if (data && Object.hasOwn(data, gameKey)) update(data[gameKey]);
     });
@@ -1100,6 +1102,14 @@ if (validCode && (lobby || game)) {
     }).catch(error => {
       $('status').textContent = 'Controller update unavailable. Refresh to retry.';
       console.error(error);
+    });
+  } else if (gameKey === 'paradox') {
+    import('./paradox-controller.js').then(({installParadoxPhone}) => {
+      paradoxController = installParadoxPhone({actions});
+      connect();
+    }).catch(error => {
+      console.error(error);
+      connect(); // The buttons still work without the lens.
     });
   } else if (gameKey === 'control' || gameKey === 'air') {
     import('./flagship-controller.js').then(({installFlagshipPhone}) => {
