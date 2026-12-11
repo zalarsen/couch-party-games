@@ -24,8 +24,8 @@ def build(output, relay):
     version_inputs = [ROOT / "joinstick-host.js", source / "index.html", source / "profiles.js",
                       source / "pad.js", ROOT / "Oscar Cafe/index.html"]
     version_inputs += [ROOT / "Oscar Cafe" / name for name in PAGES["Oscar Cafe"].split()]
-    version_inputs += [ROOT / game / name for game in ("Control Room", "Live on Air", "Paradox") for name in PAGES[game].split()]
-    version_inputs += [source / "paradox-controller.js"]
+    version_inputs += [ROOT / game / name for game in ("Control Room", "Live on Air", "Paradox", "Masquerade") for name in PAGES[game].split()]
+    version_inputs += [source / "paradox-controller.js", source / "masquerade-controller.js"]
     version_inputs += [source / "track-controller.js"] + [ROOT / "Blitz Track" / name for name in PAGES["Blitz Track"].split()]
     version_inputs += [source / "flagship-controller.js", source / "flagship-controller.css", ROOT / "index.html", ROOT / "lobby-world.js",
                        ROOT / "games.js", ROOT / "launcher.js"]
@@ -61,10 +61,12 @@ def build(output, relay):
             html = html.replace('src="/profiles.js"', f'src="{parent}{profiles}"')
             for asset in ("game.js", "simulation.js", "style.css", "controller.css", "cat.svg"):
                 html = html.replace(f'"{asset}"', f'"{asset}?v={revision}"')
-        if folder == "Paradox":
+        if folder == "Masquerade":
+            html = html.replace('href="../Paradox/style.css"', f'href="../Paradox/style.css?v={revision}"')
+        if folder in ("Paradox", "Masquerade"):
             for name in ("sim", "audio", "art"):
                 html = html.replace(f'src="./{name}.js"', f'src="./{name}.js?v={revision}"')
-        if folder in ("Control Room", "Live on Air", "Paradox"):
+        if folder in ("Control Room", "Live on Air", "Paradox", "Masquerade"):
             html = html.replace('src="./game.js"', f'src="./game.js?v={revision}"')
             html = html.replace('href="./style.css"', f'href="./style.css?v={revision}"')
         (destination / "index.html").write_text(html)
@@ -108,6 +110,7 @@ def build(output, relay):
         copyfile(source / "ringout-controller.js", phone / "ringout-controller.js")
         copyfile(source / "track-controller.js", phone / "track-controller.js")
         copyfile(source / "paradox-controller.js", phone / "paradox-controller.js")
+        copyfile(source / "masquerade-controller.js", phone / "masquerade-controller.js")
         copyfile(source / "flagship-controller.js", phone / "flagship-controller.js")
         copyfile(source / "flagship-controller.css", phone / "flagship-controller.css")
         phone_script = (f"const couchPhoneRelay = {json.dumps(relay)};\n" + (source / "pad.js").read_text())
@@ -115,6 +118,7 @@ def build(output, relay):
                                  .replace("./flagship-controller.js", f"./flagship-controller.js?v={revision}")
                                  .replace("./track-controller.js", f"./track-controller.js?v={revision}")
                                  .replace("./paradox-controller.js", f"./paradox-controller.js?v={revision}")
+                                 .replace("./masquerade-controller.js", f"./masquerade-controller.js?v={revision}")
                                  .replace("../Oscar%20Cafe/controller.js", f"../Oscar%20Cafe/controller.js?v={revision}"))
     (output / "joinstick-host.js").write_text(script)
     (output / ".nojekyll").touch()

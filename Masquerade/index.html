@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Masquerade | Couch Party Games</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../Paradox/style.css">
+<link rel="stylesheet" href="./style.css">
+<script src="../game-runtime.js" defer></script>
+<script src="/joinstick-host.js" data-game="masquerade" defer></script>
+<script src="../Paradox/three.min.js" defer></script>
+<script src="./sim.js" defer></script>
+<script src="./audio.js" defer></script>
+<script src="./art.js" defer></script>
+<script src="./game.js" defer></script>
+</head>
+<body>
+<canvas id="stage" aria-label="A candlelit ballroom full of masked guests"></canvas>
+<div id="labels" aria-hidden="true"></div>
+<div id="hud" hidden>
+  <p id="seconds">2:30</p>
+</div>
+<div id="secret" class="panel" hidden><p id="secret-self"></p><p id="secret-errand"></p><p id="secret-mark"></p></div>
+<div id="card" class="panel" role="status" hidden><small id="kicker"></small><h2 id="card-title"></h2><p id="card-text"></p></div>
+<p id="banner" role="status"></p>
+<section id="menu" class="panel" aria-labelledby="menu-title">
+  <h1 id="menu-title">MASQUERADE</h1>
+  <p id="pitch">Forty masked guests. A few of them are you. <b>Find your mark before someone finds you.</b></p>
+  <div id="options" role="group" aria-label="Match settings"></div>
+  <p id="blurb">Everyone needs a phone: your disguise and your secrets live there.</p>
+  <ul id="roster" aria-label="Joined players"></ul>
+  <div id="invite" hidden><img id="qr" alt="QR code to join with your phone"><p>Join code <strong id="code"></strong></p></div>
+  <button id="start" class="big" type="button">Play</button>
+  <details>
+    <summary>How to play</summary>
+    <dl>
+      <dt>Find yourself</dt><dd>Your phone shows your costume and where you stand. Walk like everyone else.</dd>
+      <dt>Your mark</dt><dd>You secretly hunt one player. Someone else secretly hunts you.</dd>
+      <dt>Errands</dt><dd>Linger where your phone sends you. Each errand scores 1 and reveals a clue about your mark's costume.</dd>
+      <dt>Strike</dt><dd>Unmask your mark for 8, or less if you needed clues. Strike an innocent and everyone sees you, for -2.</dd>
+      <dt>Hide</dt><dd>Bow like a guest, or vanish into a new disguise once. Never caught? +3.</dd>
+      <dt>Midnight</dt><dd>In the last 45 seconds errands go twice as fast and strikes recharge.</dd>
+      <dt>Controls</dt><dd>Stick, A strike, B bow, X vanish, Start pause. Without any phone you can practise alone: arrows, Space, B, X.</dd>
+    </dl>
+  </details>
+</section>
+<section id="results" class="panel" aria-labelledby="winner" hidden>
+  <h2 id="winner"></h2>
+  <ol id="ranking"></ol>
+  <ul id="medals" aria-label="Awards"></ul>
+  <p id="series"></p>
+  <div class="row">
+    <button id="again" class="big" type="button">Another night <small>A</small></button>
+    <button id="settings" type="button">Settings <small>X</small></button>
+    <button id="lobby" type="button">Lobby <small>B</small></button>
+  </div>
+</section>
+<section id="paused" class="panel" aria-labelledby="paused-title" hidden>
+  <h2 id="paused-title">Paused</h2>
+  <div class="row">
+    <button id="resume" class="big" type="button">Resume <small>A</small></button>
+    <button id="quit" type="button">Quit <small>X</small></button>
+  </div>
+</section>
+<nav class="corner"><button id="sound" type="button" aria-pressed="true">Sound on</button><a href="../">← All games</a></nav>
+</body>
+</html>

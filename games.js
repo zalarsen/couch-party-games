@@ -6,6 +6,22 @@
 // because the Python tools read it too. Order here is the order of the cards and pads.
 window.couchGames = [
   {
+    "key": "masquerade",
+    "title": "Masquerade",
+    "folder": "Masquerade",
+    "genre": "3D social deduction",
+    "players": "1–8 players",
+    "details": "Phones required · CPUs fill seats",
+    "pad": "2–8 · Hide in plain sight",
+    "accent": "#e8c36a",
+    "cover": "covers/masquerade.svg",
+    "coverAlt": "A gold half mask over a candlelit chequered ballroom full of masked guests",
+    "coverSize": [960, 450],
+    "files": ["sim.js", "audio.js", "art.js", "game.js", "style.css"],
+    "controller": {"title": "Masquerade", "move": "Walk", "actions": [[0, "Strike"], [1, "Bow"], [2, "Vanish"], [9, "Pause"]],
+      "hint": "Only your phone knows which guest you are."}
+  },
+  {
     "key": "paradox",
     "title": "Paradox",
     "folder": "Paradox",

@@ -1,0 +1,12 @@
+/* On top of Paradox's stylesheet: warmer panels and the few things a ballroom needs. */
+body { background: #120a18; }
+.panel { background: #24102ce8; border-color: #c9a24b; }
+#menu h1 { font-family: Georgia, serif; color: #f6e3b0; letter-spacing: .06em; font-size: clamp(2rem, min(8vh, 7vw), 4.2rem); text-shadow: 0 4px 20px #000; animation: none; }
+#options button { background: #3a1a45; border-color: #7d5a8c; }
+#banner { text-shadow: 0 3px 0 #7a1f3d, 0 6px 28px #000; font-family: Georgia, serif; }
+#banner.long { inset: auto 1rem 7vh; font-size: clamp(1.2rem, 2.8vw, 2.6rem); }
+#labels .sign { font: italic 700 clamp(.7rem, 1.1vw, 1rem) Georgia, serif; color: #f6e3b0; opacity: .75; }
+#labels .tag { z-index: 1; }
+#secret { left: auto; right: 1rem; top: 1rem; translate: none; width: min(22rem, 46vw); padding: .4rem .9rem; font-size: .9rem; text-align: left; }
+#secret p { margin: .2rem 0; }
+#ranking li { grid-template-columns: 1fr auto 3rem; }
