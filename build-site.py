@@ -62,7 +62,8 @@ def build(output, relay):
             for asset in ("game.js", "simulation.js", "style.css", "controller.css", "cat.svg"):
                 html = html.replace(f'"{asset}"', f'"{asset}?v={revision}"')
         if folder == "Paradox":
-            html = html.replace('src="./sim.js"', f'src="./sim.js?v={revision}"')
+            for name in ("sim", "audio", "art"):
+                html = html.replace(f'src="./{name}.js"', f'src="./{name}.js?v={revision}"')
         if folder in ("Control Room", "Live on Air", "Paradox"):
             html = html.replace('src="./game.js"', f'src="./game.js?v={revision}"')
             html = html.replace('href="./style.css"', f'href="./style.css?v={revision}"')

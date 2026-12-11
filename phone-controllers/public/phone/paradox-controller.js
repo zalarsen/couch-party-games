@@ -41,9 +41,32 @@ export function installParadoxPhone({actions}) {
     ctx.clearRect(0, 0, 320, 320);
     ctx.beginPath(); ctx.arc(160, 160, 150, 0, Math.PI * 2); ctx.fillStyle = '#1d1950'; ctx.fill();
     ctx.lineWidth = 5; ctx.strokeStyle = info.color; ctx.stroke();
-    ctx.beginPath(); ctx.arc(160, 160, 27, 0, Math.PI * 2); ctx.fillStyle = '#ffd16655'; ctx.fill();
-    ready(0, info.dash !== false); ready(1, info.phase === 'over'); ready(2, info.blink); ready(3, info.emp);
-    if (info.phase === 'join') { words('Your time lens', 'Press A to start. Watch here once you do.'); return; }
+    if (info.phase !== 'join' && info.phase !== 'over') { ctx.beginPath(); ctx.arc(160, 160, 27, 0, Math.PI * 2); ctx.fillStyle = '#ffd16655'; ctx.fill(); }
+    ready(0, info.dash !== false); ready(1, info.phase === 'over' || info.phase === 'join'); ready(2, info.blink); ready(3, info.emp);
+    if (info.phase === 'join') {
+      if (!info.rows) return words('Your time lens', 'Watch here once the match starts.');
+      info.rows.forEach(([label, text], i) => {
+        const y = 100 + i * 62;
+        ctx.textAlign = 'center';
+        ctx.font = '700 17px system-ui'; ctx.fillStyle = '#c8c4ff'; ctx.fillText(label.toUpperCase(), 160, y - 20);
+        ctx.font = '800 23px system-ui'; ctx.fillStyle = info.host && i === info.row ? '#ffd166' : '#fff';
+        ctx.fillText(info.host && i === info.row ? `‹ ${text} ›` : text, 160, y + 6, 270);
+      });
+      return words(info.host ? 'You pick the match' : 'Ready up', info.host ? 'Stick to choose, A to play.' : 'A to play.');
+    }
+    if (info.phase === 'over') {
+      ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '900 90px system-ui';
+      ctx.fillText('#' + info.rank, 160, 175);
+      ctx.fillStyle = '#ffd166'; ctx.font = '800 24px system-ui';
+      ctx.fillText(info.medal ?? `${info.score} points`, 160, 225, 260);
+      return words(info.rank === 1 ? 'You won!' : `You came ${info.rank} of ${info.of}`, `${info.score} points. A: rematch. X: arenas.`);
+    }
+    for (const [x, z, r] of info.pillars) dot([x, z], r * 12.5, '#ffffff38');
+    if (info.arm !== null && info.arm !== undefined) {
+      ctx.beginPath(); ctx.moveTo(...point([Math.sin(info.arm) * 2.5, Math.cos(info.arm) * 2.5]));
+      ctx.lineTo(...point([Math.sin(info.arm) * 12, Math.cos(info.arm) * 12]));
+      ctx.lineWidth = 8; ctx.strokeStyle = '#4de8ff'; ctx.stroke();
+    }
     for (const path of info.ghosts) {
       ctx.beginPath(); path.forEach((at, i) => ctx[i ? 'lineTo' : 'moveTo'](...point(at)));
       ctx.setLineDash([10, 8]); ctx.lineWidth = 7; ctx.strokeStyle = info.color + '99'; ctx.stroke(); ctx.setLineDash([]);
@@ -57,13 +80,13 @@ export function installParadoxPhone({actions}) {
     }
     dot(info.me, 19, '#fff'); dot(info.me, 14, info.color);
 
-    if (info.phase === 'over') words(info.rank === 1 ? 'You won!' : `You came ${info.rank} of ${info.of}`, `${info.score} points. A: play again.`);
+    if (info.phase === 'ready') words(info.twist ?? `Loop ${info.loop} of ${info.loops}`, 'Find your gold diamond. Get ready…');
     else if (info.phase === 'rewind') words('⏪ Rewinding', 'Plan your next loop. X blinks to your ghost, Y freezes theirs.');
     else {
       const late = info.secs <= 4 && info.carry > 0;
       words(`${info.secs}s · ${info.score} pts · ${'◆'.repeat(info.carry)}${'◇'.repeat(info.cap - info.carry)}`,
         late ? 'BANK NOW or lose your gems!' : info.carry === info.cap ? 'Full! Get to the middle.'
-          : info.secret ? 'Gold diamond: your secret gem.' : `Loop ${info.loop} of ${info.loops}`);
+          : info.power ? info.power : info.secret ? 'Gold diamond: your secret gem.' : info.twist ?? `Loop ${info.loop} of ${info.loops}`);
       if (late && warned !== info.loop) { warned = info.loop; navigator.vibrate?.([60, 60, 60]); }
     }
   }

@@ -5,29 +5,64 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Paradox | Couch Party Games</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="./style.css">
 <script src="../game-runtime.js" defer></script>
 <script src="/joinstick-host.js" data-game="paradox" defer></script>
 <script src="three.min.js" defer></script>
 <script src="./sim.js" defer></script>
+<script src="./audio.js" defer></script>
+<script src="./art.js" defer></script>
 <script src="./game.js" defer></script>
 </head>
 <body>
 <canvas id="stage" aria-label="Paradox arena: a floating island where players and their past selves race for gems"></canvas>
+<div class="vhs" aria-hidden="true"></div>
 <div id="labels" aria-hidden="true"></div>
 <div id="hud" hidden>
-  <p id="clock"><strong id="seconds">15</strong><span id="loop">Loop 1 of 4</span></p>
+  <p id="seconds">15</p>
+  <p id="loops" aria-hidden="true"></p>
   <ol id="scores" aria-label="Scores"></ol>
 </div>
+<div id="card" class="panel" role="status" hidden><small id="kicker"></small><h2 id="card-title"></h2><p id="card-text"></p></div>
 <p id="banner" role="status"></p>
-<section id="menu" aria-labelledby="menu-title">
+<section id="menu" class="panel" aria-labelledby="menu-title">
   <h1 id="menu-title">PARADOX</h1>
   <p id="pitch">Grab gems. Bank them in the middle. Every 15 seconds time rewinds, and <b>your past self does it all again</b>.</p>
-  <ul id="results" hidden></ul>
+  <div id="options" role="group" aria-label="Match settings"></div>
+  <p id="blurb"></p>
   <ul id="roster" aria-label="Joined players"></ul>
   <div id="invite" hidden><img id="qr" alt="QR code to join with your phone"><p>Join code <strong id="code"></strong></p></div>
-  <button id="start" type="button">Start</button>
-  <p id="how">Phone or gamepad: stick to run, A to dash. Dash into people to spill their gems. <b>Look at your phone:</b> it shows a secret gem and your ghosts’ next moves that nobody else can see. From loop 2, Blink (X) and Freeze (Y). Keyboard: arrows, Space, X, C.</p>
+  <button id="start" class="big" type="button">Play</button>
+  <details>
+    <summary>How to play</summary>
+    <dl>
+      <dt>Grab and bank</dt><dd>Carry up to five gems to the gold circle. Gems you are still holding when time runs out are lost.</dd>
+      <dt>Your past helps you</dt><dd>Ghosts repeat your old runs and bank points for you. They also shove, dash and steal.</dd>
+      <dt>Dash</dt><dd>Knock rivals' gems loose, or zap a ghost so it stops collecting.</dd>
+      <dt>Your phone</dt><dd>Only you can see your secret gem and where your ghosts are going.</dd>
+      <dt>From loop 2</dt><dd>Blink jumps to your newest ghost. Freeze stops every rival ghost. One each per loop.</dd>
+      <dt>Power-ups</dt><dd>Rush for speed, Magnet to pull gems, Bubble to block one hit.</dd>
+      <dt>Controls</dt><dd>Stick, A dash, X blink, Y freeze, Start pause. Keyboard: arrows, Space, X, C, P.</dd>
+    </dl>
+  </details>
+</section>
+<section id="results" class="panel" aria-labelledby="winner" hidden>
+  <h2 id="winner"></h2>
+  <ol id="ranking"></ol>
+  <ul id="medals" aria-label="Awards"></ul>
+  <p id="series"></p>
+  <div class="row">
+    <button id="again" class="big" type="button">Rematch <small>A</small></button>
+    <button id="settings" type="button">Change arena <small>X</small></button>
+    <button id="lobby" type="button">Lobby <small>B</small></button>
+  </div>
+</section>
+<section id="paused" class="panel" aria-labelledby="paused-title" hidden>
+  <h2 id="paused-title">Paused</h2>
+  <div class="row">
+    <button id="resume" class="big" type="button">Resume <small>A</small></button>
+    <button id="quit" type="button">Quit match <small>X</small></button>
+  </div>
 </section>
 <nav class="corner"><button id="sound" type="button" aria-pressed="true">Sound on</button><a href="../">← All games</a></nav>
 <script>
