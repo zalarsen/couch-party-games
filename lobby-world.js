@@ -5,8 +5,8 @@
 // kick a ball around. Standing on a game pad is a vote; when the group agrees
 // the game launches for everyone.
 (() => {
-  const W = 1600, H = 900;
-  const PAD_W = 300, PAD_H = 150, PAD_GAP = 24;
+  const W = 1760, H = 990;
+  const PAD_W = 300, PAD_H = 165, PAD_GAP = 24;
   const R = 26, BALL_R = 34;
   const RUN = 340, DASH = 820, DASH_COOLDOWN = .75;
   const ALL_IN = 3, MAJORITY = 7;
@@ -582,6 +582,13 @@
     keys.add(event.code);
   });
   canvas.addEventListener('keyup', event => keys.delete(event.code));
+  // Mouse and touch pick a game directly, since there is no card list under the plaza.
+  canvas.addEventListener('click', event => {
+    const box = canvas.getBoundingClientRect();
+    const x = (event.clientX - box.left) / box.width * W, y = (event.clientY - box.top) / box.height * H;
+    const pad = pads.find(p => x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h);
+    if (pad) launch(pad);
+  });
   canvas.addEventListener('blur', () => keys.clear());
   new ResizeObserver(resize).observe(canvas);
 
