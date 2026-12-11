@@ -61,7 +61,7 @@ export function installMasqueradePhone({actions}) {
   function map(info) {
     const point = ([x, z]) => [160 + x * 11.8, 102 + z * 11.8];
     ctx.beginPath(); ctx.roundRect(4, 1, 312, 202, 12); ctx.fillStyle = '#341740'; ctx.fill();
-    ctx.lineWidth = 4; ctx.strokeStyle = info.exposed ? '#ff3d5a' : info.color; ctx.stroke();
+    ctx.lineWidth = 4; ctx.strokeStyle = info.exposed ? '#ff3d5a' : info.watched ? '#ff90bd' : info.heat === 3 ? '#ffd166' : info.color; ctx.stroke();
     const errand = info.errand;
     for (const [x, z, name] of info.stations) {
       const [px, py] = point([x, z]), goal = name === errand.name;
@@ -81,6 +81,7 @@ export function installMasqueradePhone({actions}) {
     disc(px, py, 4, info.color);
   }
 
+  let watched = false;
   function update(info) {
     if (!info) return;
     ctx.clearRect(0, 0, 320, 356);
@@ -105,12 +106,16 @@ export function installMasqueradePhone({actions}) {
     }
     map(info);
     portrait(80, 208, info.self, 'YOU', info.color);
-    portrait(240, 208, info.clues, `MARK: ${info.mark}`, '#ff90bd');
+    portrait(240, 208, info.clues, 'YOUR TARGET', '#ff90bd');
     ctx.fillStyle = '#ffffff22'; ctx.fillRect(159, 230, 2, 115);
     const clock = `${Math.floor(info.secs / 60)}:${String(info.secs % 60).padStart(2, '0')}`;
     const title = info.phase === 'brief' ? `Find yourself · ${info.secs}` : `${clock} · ${info.score} pts`;
-    const note = info.exposed ? 'EXPOSED! Everyone can see your red ring.' : info.note;
-    words(title, note || (info.phase === 'brief' ? 'Move, and watch who moves.'
+    if (info.watched && !watched) navigator.vibrate?.([60, 40, 60]);
+    watched = info.watched;
+    const heat = ['', 'Target: getting warmer', 'Target: WARM, look around', 'Target: HOT, they are right here!'][info.heat];
+    const note = info.exposed ? 'EXPOSED! Everyone can see your red ring.' : info.note
+      || (info.watched ? 'Someone who hunts you is close. Keep moving, bow, or vanish (X).' : info.phase === 'play' && info.heat ? heat : '');
+    words(title, note || (info.phase === 'brief' ? 'You are the white arrow. Move, and find who moves on the TV.'
       : info.errand.done > 0 ? 'Stay here to finish your errand…' : info.charge ? `Strike ready in ${info.charge}s · ${info.errand.name}` : `Errand: ${info.errand.name}${info.midnight ? ' · MIDNIGHT' : ''}`));
   }
   update({phase: 'join', color: '#e8c36a'});

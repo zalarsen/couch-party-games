@@ -4,8 +4,9 @@
 // (and every CPU hunter) walks with the same movement code, so nothing gives a player away.
 (() => {
   const TICK = 1 / 60, SPEED = 1.7, HALF_W = 13, HALF_D = 8.5;
-  const REACH = 1.45, CHARGE = 8 * 60, BRIEF = 10 * 60, MIDNIGHT = 45 * 60, DWELL = 150, EXPOSED = 8 * 60, FAINT = 4 * 60;
-  const POINTS = [8, 6, 5, 4];   // for striking your mark with 0, 1, 2 or 3 clues
+  const REACH = 1.45, CHARGE = 8 * 60, BRIEF = 15 * 60, MIDNIGHT = 45 * 60, DWELL = 100, EXPOSED = 5 * 60, FAINT = 4 * 60;
+  // You always know your mark's coat to start, and each errand adds a clue.
+  const POINTS = [8, 7, 6, 5];   // for striking your mark with 0, 1, 2 or 3 clues
   const COATS = [['Crimson', '#d63a52'], ['Teal', '#1fb5a6'], ['Gold', '#e8b33a'], ['Violet', '#8a5cf0'], ['Ivory', '#efe6d2']];
   const HATS = ['Top hat', 'Plume', 'Tiara', 'Tricorn'];
   const MASKS = [['White mask', '#ffffff'], ['Black mask', '#17121f']];
@@ -23,9 +24,9 @@
   const SOLIDS = [...STATIONS, ...PILLARS].filter(o => o.solid);
 
   const LEVELS = {
-    easy: {nerve: .3, wait: 90, need: 2},
-    normal: {nerve: .6, wait: 50, need: 2},
-    hard: {nerve: .9, wait: 20, need: 1},
+    easy: {nerve: .25, wait: 120, need: 3, grace: 40},
+    normal: {nerve: .4, wait: 80, need: 2, grace: 25},
+    hard: {nerve: .9, wait: 20, need: 1, grace: 5},
   };
 
   const clamp = (v, limit) => Math.max(-limit, Math.min(limit, v));
@@ -48,7 +49,7 @@
   };
 
   function create(players, {random = Math.random, length = 150, level = 'normal', hunters = 4} = {}) {
-    const state = {random, level: LEVELS[level], tick: 0, phase: 'brief', left: length * 60, midnight: false, events: [], hunters: []};
+    const state = {random, level: LEVELS[level], tick: 0, phase: 'brief', left: length * 60, began: length * 60, midnight: false, events: [], hunters: []};
     const costumes = [];
     for (let coat = 0; coat < COATS.length; coat++) for (let hat = 0; hat < HATS.length; hat++) for (let mask = 0; mask < MASKS.length; mask++) costumes.push({coat, hat, mask});
     state.guests = [];
@@ -94,8 +95,8 @@
     // Prefer someone nobody else is chasing.
     const free = others.filter(o => state.hunters.every(x => x === h || x.mark !== o));
     h.mark = pick(state, free.length ? free : others.length ? others : state.hunters.filter(o => o !== h));
-    h.clues = 0;
-    h.order.sort(() => state.random() - .5);
+    h.order = ['coat', ...['hat', 'mask'].sort(() => state.random() - .5)];
+    h.clues = 1;
   }
 
   // The mark's traits this hunter has learned so far.
@@ -116,8 +117,8 @@
     h.trail.push(null);
     // Whoever was hunting them starts again: the costume they were learning is gone.
     for (const other of state.hunters) {
-      if (other.mark !== h || !other.clues) continue;
-      other.clues = 0;
+      if (other.mark !== h || other.clues <= 1) continue;
+      other.clues = 1;
       emit(state, 'lost', {by: other});
     }
   }
@@ -165,7 +166,8 @@
   // A CPU hunter walks like anyone, but chases a guest that fits its clues and sometimes strikes.
   function hunt(state, h) {
     const g = h.body, level = state.level;
-    if (h.clues >= level.need && !h.charge) {
+    // CPUs hold off for a while at the start, so players get to learn the room first.
+    if (h.clues >= level.need && !h.charge && state.began - state.left >= level.grace * 60) {
       const suspects = state.guests.filter(o => o !== g && !o.down && matches(h, o))
         .sort((a, b) => Math.hypot(a.x - g.x, a.z - g.z) - Math.hypot(b.x - g.x, b.z - g.z));
       // With every clue there is exactly one suspect; with fewer it has to guess.
@@ -202,13 +204,13 @@
       const points = POINTS[h.clues];
       h.score += points;
       h.stats.strikes++;
-      if (!h.clues) h.stats.blind++;
+      if (h.clues <= 1) h.stats.blind++;
       victim.stats.caught++;
       swapBody(state, victim);
       newMark(state, h);
       emit(state, 'caught', {victim, by: h, points, guest: near});
     } else {
-      h.score = Math.max(0, h.score - 2);
+      h.score = Math.max(0, h.score - 1);
       h.stats.wrong++;
       g.exposed = EXPOSED;
       emit(state, 'wrong', {by: h, guest: near});
@@ -315,9 +317,17 @@
     return state.events;
   }
 
+  // What a phone may tell its own player: how close their mark is, and whether a hunter is near.
+  function senses(state, h) {
+    const near = o => Math.hypot(o.body.x - h.body.x, o.body.z - h.body.z);
+    const d = near(h.mark);
+    return {heat: d < 2.5 ? 3 : d < 5 ? 2 : d < 9 ? 1 : 0,
+      watched: state.hunters.some(o => o.mark === h && near(o) < 4)};
+  }
+
   function awards(state) {
     const list = [
-      ['Sixth Sense', 'struck with no clues at all', 'blind'], ['Master Assassin', 'most marks struck', 'strikes'],
+      ['Sixth Sense', 'struck on a hunch', 'blind'], ['Master Assassin', 'most marks struck', 'strikes'],
       ['Social Butterfly', 'most errands run', 'errands'], ['Loose Cannon', 'most innocent guests floored', 'wrong'],
       ['Easy Target', 'caught the most', 'caught'],
     ];
@@ -334,7 +344,7 @@
     return out;
   }
 
-  const api = {create, addHunter, step, known, awards, costumeText, STATIONS, PILLARS, COATS, HATS, MASKS, LEVELS,
+  const api = {create, addHunter, step, known, senses, awards, BRIEF, costumeText, STATIONS, PILLARS, COATS, HATS, MASKS, LEVELS,
     HALF_W, HALF_D, TICK, REACH, DWELL, CHARGE, POINTS};
   if (typeof module !== 'undefined') module.exports = api;
   else window.masquerade = api;

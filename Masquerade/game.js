@@ -180,7 +180,7 @@
     $('#kicker').textContent = alone ? 'Practice' : 'Eyes on your phone';
     $('#card-title').textContent = 'Find yourself';
     $('#card-text').textContent = alone ? 'The gold arrow is you. Phones keep this secret in a real game.'
-      : 'Your phone shows your costume. Move a little and see who moves.';
+      : 'Your phone shows your costume. Move and see who moves. Then hunt your target: errands reveal clues, walk up and strike with A.';
     sounds.music('play');
   }
 
@@ -206,7 +206,7 @@
       switch (e.type) {
         case 'go': $('#card').hidden = true; say('Begin', 1.2); sounds.play('go'); break;
         case 'errand':
-          tell(e.by, e.by.clues === 3 && e.by.stats.errands > 3 ? 'Errand done.' : 'Errand done: new clue about your mark!');
+          tell(e.by, e.by.clues === 3 ? 'Errand done. You know their full costume!' : 'Errand done: new clue about your target!');
           break;
         case 'caught':
           // Only the victim is named. The attacker is whoever you saw lunge.
@@ -223,7 +223,7 @@
           popup(e.guest.x, e.guest.z, 'INNOCENT!', '#ff3d5a');
           say(`${nameOf(e.by)} struck an innocent!`);
           sounds.play('wrong');
-          tell(e.by, 'Wrong guest! Everyone can see you. -2');
+          tell(e.by, 'Wrong guest! Everyone can see you. -1');
           break;
         case 'lost': tell(e.by, 'Your mark changed disguise. Your clues are gone.'); break;
         case 'vanish': tell(e.by, 'You slipped away. Find your new costume.'); break;
@@ -328,7 +328,7 @@
   }
 
   function hud() {
-    const seconds = game.phase === 'brief' ? Math.ceil((600 - game.tick) / 60) : Math.ceil(game.left / 60);
+    const seconds = game.phase === 'brief' ? Math.ceil((sim.BRIEF - game.tick) / 60) : Math.ceil(game.left / 60);
     updateGameText($('#seconds'), `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
     $('#seconds').classList.toggle('late', game.midnight && game.phase === 'play');
     if (alone) {
@@ -359,11 +359,11 @@
     if (mode === 'results') return {...base, phase: 'over', medal: medals.find(m => m.hunter === me)?.title};
     const s = sim.STATIONS[me.errand];
     return {
-      ...base, phase: game.phase, secs: Math.ceil((game.phase === 'brief' ? 600 - game.tick : game.left) / 60), midnight: game.midnight,
+      ...base, phase: game.phase, secs: Math.ceil((game.phase === 'brief' ? sim.BRIEF - game.tick : game.left) / 60), midnight: game.midnight,
       me: [round(me.body.x), round(me.body.z), round(me.body.dir)], self: outfit(me.body.costume),
       errand: {name: s.name, at: [s.x, s.z], r: s.r, done: round(me.dwell / (game.midnight ? sim.DWELL / 2 : sim.DWELL))},
       stations: sim.STATIONS.map(o => [o.x, o.z, o.name]),
-      mark: nameOf(me.mark), clues: outfit(me.mark.body.costume, sim.known(me)),
+      mark: nameOf(me.mark), ...sim.senses(game, me), clues: outfit(me.mark.body.costume, sim.known(me)),
       charge: Math.ceil(me.charge / 60), vanish: me.vanish, exposed: me.body.exposed > 0, down: me.body.down > 0,
       note: performance.now() < seat.noteUntil ? seat.note : '',
     };

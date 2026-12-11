@@ -43,7 +43,7 @@ for (const level of Object.keys(sim.LEVELS)) {
 const duel = sim.create([{id: 'a'}, {id: 'b'}], {random, hunters: 2});
 const [a, b] = duel.hunters;
 const still = {x: 0, y: 0};
-for (let i = 0; i < 601; i++) sim.step(duel, {a: still, b: still});
+for (let i = 0; i < sim.BRIEF + 1; i++) sim.step(duel, {a: still, b: still});
 assert.strictEqual(duel.phase, 'play');
 const place = (g, x, z) => Object.assign(g, {x, z, vx: 0, vz: 0, down: 0, goal: null, wait: 999});
 duel.guests.forEach((g, i) => place(g, -12 + (i % 20) * 1.2, i < 20 ? 7 : -7.8));
@@ -51,7 +51,7 @@ const bystander = duel.guests.find(g => !g.owner);
 place(a.body, 2.5, 3); place(bystander, 2.5, 3.9);
 a.score = 3;
 sim.step(duel, {a: {x: 0, y: 0, strike: true}, b: still});
-assert(a.body.exposed > 0 && bystander.down > 0 && a.score === 1);
+assert(a.body.exposed > 0 && bystander.down > 0 && a.score === 2);
 for (let i = 0; i < sim.CHARGE; i++) sim.step(duel, {a: still, b: still});
 duel.guests.forEach((g, i) => place(g, -12 + (i % 20) * 1.2, i < 20 ? 7 : -7.8));
 const old = b.body;
@@ -59,7 +59,7 @@ place(a.body, 2.5, 3); place(old, 2.5, 3.9);
 a.clues = 1;
 sim.step(duel, {a: {x: 0, y: 0, strike: true}, b: still});
 assert.strictEqual(a.stats.strikes, 1);
-assert.strictEqual(a.score, 1 + sim.POINTS[1]);
+assert.strictEqual(a.score, 2 + sim.POINTS[1]);
 assert(b.body !== old && !old.owner);
 
 // Vanish hands you a different guest, once.
@@ -67,6 +67,13 @@ const before = b.body;
 a.clues = 2;
 sim.step(duel, {a: still, b: {x: 0, y: 0, vanish: true}});
 assert(b.body !== before && b.vanish === 0);
-assert.strictEqual(a.clues, 0, 'vanishing wipes the clues about you');
+assert.strictEqual(a.clues, 1, 'vanishing wipes everything but the free coat clue');
+
+// Phones can tell how close the mark is, and when the hunter behind you is near.
+assert(a.mark === b && b.mark === a);
+place(a.body, -10, 0); place(b.body, 10, 0);
+assert(sim.senses(duel, a).heat === 0 && !sim.senses(duel, a).watched);
+place(b.body, -9, 0);
+assert(sim.senses(duel, a).heat === 3 && sim.senses(duel, a).watched);
 
 console.log('masquerade sim ok');
