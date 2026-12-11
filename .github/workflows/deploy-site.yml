@@ -1,0 +1,28 @@
+name: Deploy to zacharylarsen.dev
+
+# The site lives in zacharylarsen-dev, whose deploy builds this repo's main branch.
+# Needs the SITE_DEPLOY_TOKEN secret: a fine-grained token for zalarsen/zacharylarsen-dev
+# with "Actions: Read and write".
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Start the site deploy
+        env:
+          TOKEN: ${{ secrets.SITE_DEPLOY_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Add the SITE_DEPLOY_TOKEN secret, or run the deploy by hand in zacharylarsen-dev."
+            exit 1
+          fi
+          curl --fail-with-body -sS -X POST \
+            -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/zalarsen/zacharylarsen-dev/actions/workflows/deploy.yml/dispatches \
+            -d '{"ref":"main"}'
