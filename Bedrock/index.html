@@ -4,33 +4,49 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>Bedrock Rivals</title>
+<title>Bedrock Rivals | Couch Party Games</title>
 <link rel="stylesheet" href="style.css">
 <script src="../game-runtime.js" defer></script>
 <script src="/joinstick-host.js" data-game="bedrock" defer></script>
+<script defer src="sim.js"></script>
 <script defer src="game.js"></script>
 </head>
 <body>
 <main>
-  <header><a href="/">← All games</a><span>CRYSTAL HEIST · 1–8 PLAYERS · TEAMS OF 2</span></header>
-  <section class="cabinet" aria-label="Bedrock Rivals game">
-    <canvas width="1248" height="700" aria-label="Side-view mining battlefield"></canvas>
-    <section id="overlay" class="overlay">
-      <div class="menu">
-        <p class="eyebrow" id="eyebrow"></p>
-        <h1 id="title">BEDROCK<span>RIVALS</span></h1>
-        <p id="brief"></p>
-        <div id="roster" aria-live="polite"></div>
-        <p id="prompt" aria-live="polite"></p>
-        <small id="hint"></small>
-      </div>
-    </section>
+  <canvas id="mine" width="1248" height="700" aria-label="Top-down mine where two teams dig ore and attack each other's core"></canvas>
+  <section id="menu" class="panel" aria-labelledby="menu-title">
+    <h1 id="menu-title">BEDROCK <span>RIVALS</span></h1>
+    <p><b>Farm</b> ore to get strong, or <b>fight</b> for it. Break the other core.</p>
+    <div id="roster" aria-label="Teams"></div>
+    <p class="small">Change team with <b>X</b></p>
+    <div id="invite" hidden><img id="qr" alt="QR code to join with your phone"><p>Join code <strong id="code"></strong></p></div>
+    <button id="start" class="big" type="button">Start digging</button>
+    <dl>
+      <dt>Dig</dt><dd>Just walk into rock.</dd>
+      <dt>Bank</dt><dd>Carry ore home to level up. Die and you drop it.</dd>
+      <dt>Build</dt><dd>Pick a perk each level. Three in one path unlocks its power.</dd>
+      <dt>Golems</dt><dd>Every 90 ore your team banks marches one at their core.</dd>
+      <dt>Controls</dt><dd>Stick · A strike · B dash · X power. Pad: d-pad picks perks. Keys: arrows, Space, Z, X, 1-3, P.</dd>
+    </dl>
   </section>
-  <footer aria-label="How to play">
-    <span><b>1 · MINE</b> Drill a route and buy a crew</span>
-    <span><b>2 · STEAL</b> Defeat the guard and grab their crystal</span>
-    <span><b>3 · ESCAPE</b> Carry it to your home lift</span>
-  </footer>
+  <section id="results" class="panel" aria-labelledby="winner" hidden>
+    <h2 id="winner"></h2>
+    <ul id="scores"></ul>
+    <p id="series"></p>
+    <div class="row">
+      <button id="again" class="big" type="button">Rematch <small>A</small></button>
+      <button id="teams" type="button">Teams <small>X</small></button>
+      <button id="lobby" type="button">Lobby <small>B</small></button>
+    </div>
+  </section>
+  <section id="paused" class="panel" aria-labelledby="paused-title" hidden>
+    <h2 id="paused-title">Paused</h2>
+    <div class="row">
+      <button id="resume" class="big" type="button">Resume <small>A</small></button>
+      <button id="quit" type="button">Quit <small>X</small></button>
+    </div>
+  </section>
 </main>
+<nav><a href="/">← All games</a><button id="sound" type="button">Sound on</button></nav>
 </body>
 </html>

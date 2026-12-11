@@ -251,19 +251,7 @@ body[data-game="ringout"] #actions {
 }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 body[data-game="track"] { --base: #21192b; --panel: #3c2c48; --edge: #786080; --accent: #d4fa87; }
-[data-game="bedrock"] main:has(.bedrock-picker:not([hidden])) :is(#actions, #utility-buttons) { visibility: hidden; }
 #utility-buttons:not(:has(.action:not([hidden]))) { display: none; }
-[data-game="bedrock"] .bedrock-picker {
-  grid-area: 1 / -2;
-  width: min(100%, 17rem);
-  max-height: 100%;
-  overflow: auto;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
-.bedrock-picker b, .bedrock-picker button:last-child { grid-column: 1 / -1; }
-.bedrock-picker button { font-size: .78rem; overflow-wrap: anywhere; }
 .bedrock-picker button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 [data-game="blitz"] main:has(#blitz-playbook:not([hidden])) #controls { visibility: hidden; }
 #blitz-playbook {

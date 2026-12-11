@@ -20,9 +20,9 @@ const games = {
     ], hint: 'Tap JOIN to grab a lane.',
   },
   bedrock: {
-    title: 'Bedrock Rivals', move: 'Move · up jets', aim: true, actions: [
-      [5, 'Pick minion'], [7, 'Pick upgrade'], [2, 'Summon'], [3, 'Upgrade'], [0, 'Join'], [1, 'Leave'],
-    ], hint: 'Tap Join to claim a player. Tap a picker to choose equipment.',
+    title: 'Bedrock Rivals', move: 'Move', actions: [
+      [0, 'Start'], [1, 'Dash'], [2, 'Bomb'], [7, 'Pause'],
+    ], hint: 'Walk into rock to dig. Carry ore home.',
   },
   cafe: {title: 'Oscar’s Cat Cafe', move: 'Walk', actions: [], hint: 'Waiting for the shared screen to open the café.'},
   control: {title: 'Control Room', actions: [], hint: 'Your department controls will appear here.'},
@@ -96,7 +96,8 @@ let trackController;
 let flagshipController;
 let paradoxController;
 let masqueradeController;
-let bedrockState, bedrockPicker, bedrockController, heartbeatTimer;
+let keepoutController;
+let bedrockController, heartbeatTimer;
 const heartbeats = {
   blitz: {interval: 400, message: {blitzActive: true}},
   track: {interval: 400, message: {trackPulse: true}},
@@ -184,7 +185,6 @@ function publish(force = false, motion = false) {
   const aimX = sticks.aim?.x ?? 0;
   const aimY = sticks.aim?.y ?? 0;
   let mask = 0;
-  if (gameKey==='bedrock' && bedrockController && Math.hypot(aimX,aimY)>.22 && (sticks.aim.pointer!==null || sticks.aim.keys.size) && !actions.get(0)?.held) mask |= 1<<1;
   for (const [number, action] of actions) if (action.held) mask |= 1 << number;
   const now = performance.now();
   const channel = direct?.channel;
@@ -218,7 +218,7 @@ function publish(force = false, motion = false) {
   lastRelayMotion = now;
   if (pad.status === 'connected' && sticks.aim && (lastAim[0] !== aimX || lastAim[1] !== aimY)) {
     lastAim = [aimX, aimY];
-    pad.send(gameKey==='bedrock' ? {bedrock:{aim:lastAim}} : {aim: lastAim});
+    pad.send({aim: lastAim});
   }
   const buttons = {};
   for (const [number] of actions) if (mask & (1 << number)) buttons['b' + number] = true;
@@ -377,7 +377,6 @@ function installAction(number, label) {
   element.addEventListener('click', event => {
     if (action.local) {
       if(typeof action.local==='function') action.local();
-      else openBedrockPicker(action.local);
       return;
     }
     if (event.detail !== 0 || action.held || element.getAttribute('aria-disabled') === 'true') return;
@@ -391,7 +390,6 @@ function neutral() {
     try { direct.channel.send('track-cancel'); } catch {}
   }
   send(cancellations[gameKey]);
-  if(gameKey==='bedrock') send({bedrock:{aim:[0,0]}});
   for (const stick of Object.values(sticks)) {
     stick.pointer = null;
     stick.keys.clear();
@@ -410,89 +408,8 @@ function neutral() {
   lastAim = [0, 0];
 }
 
-function closeBedrockPicker() {
-  if (!bedrockPicker) return;
-  bedrockPicker.hidden = true;
-  $('actions').inert = false;
-}
-
-function openBedrockPicker(kind) {
-  if (bedrockState?.phase !== 'play') return;
-  if (!bedrockPicker) {
-    bedrockPicker = document.createElement('section');
-    bedrockPicker.className = 'bedrock-picker';
-    bedrockPicker.setAttribute('aria-label', 'Choose equipment');
-    $('controls').append(bedrockPicker);
-  }
-  bedrockPicker.replaceChildren();
-  const heading = document.createElement('b');
-  heading.textContent = kind === 'minion' ? 'Choose minion' : 'Choose upgrade';
-  bedrockPicker.append(heading);
-  const current = bedrockState[kind];
-  const options = kind === 'minion' ? bedrockState.minions : bedrockState.upgrades;
-  options.forEach(({name, cost}, choice) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = name + ' · ' + (typeof cost === 'number' ? cost + ' ore' : cost);
-    button.setAttribute('aria-pressed', String(choice === current));
-    button.onclick = () => {
-      if (pad.status !== 'connected' || bedrockState?.phase !== 'play') return closeBedrockPicker();
-      pad.send({bedrock: {kind, choice}});
-      closeBedrockPicker();
-      actions.get(kind === 'minion' ? 5 : 7).element.focus();
-    };
-    bedrockPicker.append(button);
-  });
-  const back = document.createElement('button');
-  back.type = 'button';
-  back.textContent = 'Back';
-  back.onclick = () => {
-    closeBedrockPicker();
-    actions.get(kind === 'minion' ? 5 : 7).element.focus();
-  };
-  bedrockPicker.append(back);
-  bedrockPicker.hidden = false;
-  $('actions').inert = true;
-}
-
 function updateBedrock(info) {
-  if(bedrockController && info?.version===2) {bedrockController.update(info);return;}
-  const before = bedrockState;
-  bedrockState = info;
-  if (before?.phase !== info?.phase || before?.player !== info?.player) {
-    neutral();
-    closeBedrockPicker();
-  }
-  const hasSeat = Boolean(info?.player);
-  const waitingForRound = info?.phase === 'play' && !hasSeat;
-  const playing = info?.phase === 'play' && hasSeat;
-  const inLobby = info?.phase === 'lobby' || info?.phase === 'result';
-  const mainAction = actions.get(0);
-  const group = $(info?.host && inLobby ? 'system-buttons' : 'face-buttons');
-  if (mainAction.element.parentElement !== group) {
-    if (mainAction.held) neutral();
-    group.prepend(mainAction.element);
-  }
-  const labels = playing
-    ? {0:'Dig', 1:'Fire', 2:'Summon', 3:'Upgrade', 5:'Pick minion', 7:'Pick upgrade'}
-    : {0: info?.host && inLobby ? (info.phase === 'result' ? 'Rematch' : 'Start') : hasSeat || waitingForRound ? null : 'Join',
-       1: hasSeat ? 'Leave seat' : null, 2: info?.host && inLobby ? 'Match size' : null};
-  for (const [number, action] of actions) {
-    const label = labels[number];
-    setActionLabel(action, label);
-    action.local = playing && number === 5 ? 'minion' : playing && number === 7 ? 'upgrade' : null;
-  }
-  emphasizeAction();
-  $('movement').hidden = !playing;
-  $('controls').dataset.phase = playing ? 'play' : 'lobby';
-  $('player').textContent = hasSeat ? info.player + (info.host ? ' · Host' : '') : 'Phone ' + pad.slot;
-  $('status').textContent = info?.team ?? 'Connected';
-  $('hint').textContent = playing
-    ? 'Push up to jet. Hold Dig or Fire while aiming. ' +
-      'Summon ' + info.minions[info.minion].name + ' · Upgrade ' + info.upgrades[info.upgrade].name + '.'
-    : waitingForRound ? 'Round in progress. You can join the next one.'
-      : !hasSeat ? 'Tap Join to claim a player.'
-      : info.host ? info.size + 'v' + info.size + ' · CPUs fill empty seats.' : 'Waiting for the host.';
+  bedrockController?.update(info);
 }
 
 function roomStatus(status) {
@@ -528,7 +445,6 @@ function roomStatus(status) {
     if (heartbeats[gameKey]) heartbeatTimer = setInterval(heartbeat, heartbeats[gameKey].interval);
   } else {
     neutral();
-    closeBedrockPicker();
   }
 }
 
@@ -934,7 +850,8 @@ async function connect() {
       track: info => trackController?.update(info), ringout: updateRingout, cafe: cafeController?.update,
        control: flagshipController?.update, air: flagshipController?.update,
        paradox: paradoxController?.update,
-       masquerade: masqueradeController?.update}[gameKey];
+       masquerade: masqueradeController?.update,
+       keepout: keepoutController?.update}[gameKey];
     if (update) pad.on('message', data => {
       if (data && Object.hasOwn(data, gameKey)) update(data[gameKey]);
     });
@@ -1084,7 +1001,6 @@ if (validCode && (lobby || game)) {
   portrait.addEventListener('change', neutral);
   function suspendControls() {
     neutral();
-    closeBedrockPicker();
     if (gameKey === 'bedrock') send({bedrock: {live: false}});
   }
   addEventListener('pagehide', suspendControls);
@@ -1104,6 +1020,14 @@ if (validCode && (lobby || game)) {
     }).catch(error => {
       $('status').textContent = 'Controller update unavailable. Refresh to retry.';
       console.error(error);
+    });
+  } else if (gameKey === 'keepout') {
+    import('./keepout-controller.js').then(({installKeepoutPhone}) => {
+      keepoutController = installKeepoutPhone({actions, send});
+      connect();
+    }).catch(error => {
+      console.error(error);
+      connect(); // Raiders can still run and jump without the map.
     });
   } else if (gameKey === 'masquerade') {
     import('./masquerade-controller.js').then(({installMasqueradePhone}) => {
@@ -1140,7 +1064,7 @@ if (validCode && (lobby || game)) {
     });
   } else if(gameKey==='bedrock') {
     import('../Bedrock/phone-controller.js').then(({installBedrockPhone})=>{
-      bedrockController=installBedrockPhone({actions,sticks,send,neutral,installStick,setActionLabel,setStick,publish});
+      bedrockController=installBedrockPhone({actions,send,neutral,setActionLabel});
       connect();
     }).catch(error=>{
       $('status').textContent='Controller update unavailable. Refresh to retry.';

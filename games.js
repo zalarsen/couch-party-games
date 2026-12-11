@@ -6,6 +6,22 @@
 // because the Python tools read it too. Order here is the order of the cards and pads.
 window.couchGames = [
   {
+    "key": "keepout",
+    "title": "Keep Out!",
+    "folder": "Keep Out",
+    "genre": "3D tower defense platformer",
+    "players": "1–8 players",
+    "details": "One defends, the rest raid",
+    "pad": "2–8 · Raid the keep",
+    "accent": "#ffd166",
+    "cover": "covers/keepout.svg",
+    "coverAlt": "Raiders leaping between ledges of a floating fortress past cannons toward a glowing crystal",
+    "coverSize": [960, 450],
+    "files": ["sim.js", "audio.js", "art.js", "game.js", "style.css"],
+    "controller": {"title": "Keep Out!", "move": "Run", "actions": [[0, "Jump"], [2, "Dive"], [5, "Ready"], [9, "Pause"]],
+      "hint": "The defender builds on their phone. Raiders hold secrets."}
+  },
+  {
     "key": "masquerade",
     "title": "Masquerade",
     "folder": "Masquerade",
@@ -123,15 +139,15 @@ window.couchGames = [
     "key": "bedrock",
     "title": "Bedrock Rivals",
     "folder": "Bedrock",
-    "genre": "Mining tycoon versus",
+    "genre": "Farm or fight versus",
     "players": "1–8 players",
     "details": "Team versus · CPUs fill seats",
     "pad": "1–8 · Teams of two",
     "accent": "#67f2d3",
-    "cover": "covers/bedrock.webp",
-    "coverAlt": "Miners digging for ore between two underground bases",
+    "cover": "covers/bedrock.svg",
+    "coverAlt": "Two teams of miners digging toward each other’s crystal core",
     "coverSize": [1248, 700],
-    "files": ["game.js", "style.css", "phone-controller.js"]
+    "files": ["sim.js", "game.js", "style.css", "phone-controller.js"]
   },
   {
     "key": "cafe",

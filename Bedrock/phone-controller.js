@@ -1,189 +1,102 @@
-export function installBedrockPhone({actions, sticks, send, neutral, installStick, setActionLabel, setStick, publish}) {
-  const $=id=>document.getElementById(id);
-  let state, panelKind, request=0, lastReceipt, signature='';
-  document.body.classList.add('bedrock-v2');
-  const style=document.createElement('style');
-  style.textContent=`
-    body.bedrock-v2 .controller-viewport {overflow:auto}
-    body.bedrock-v2 {overflow:auto}
-    body.bedrock-v2 main {max-width:1000px;min-height:var(--pad-height);grid-template-rows:44px auto minmax(150px,1fr) 44px;gap:6px;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
-    body.bedrock-v2 header{display:flex;align-items:center} body.bedrock-v2 #controls {grid-area:3/1;grid-template-columns:1fr .65fr 1fr;position:relative;gap:10px}
-    body.bedrock-v2 #movement{grid-area:1/1}body.bedrock-v2 #aim{grid-area:1/3}
-    body.bedrock-v2 #actions{grid-area:1/2;width:100%}
-    body.bedrock-v2 #face-buttons {display:flex;flex-direction:column;gap:12px}
-    body.bedrock-v2 #face-buttons::before{display:none}
-    body.bedrock-v2 #face-buttons .action{width:100%;height:auto;min-height:62px;border-radius:16px;font-size:1rem}
-    body.bedrock-v2 .face-letter{display:none}
-    body.bedrock-v2 .stick{width:min(100%,190px,calc(var(--pad-height) * .43));min-width:90px}
-    body.bedrock-v2 #utility-buttons{width:auto;max-width:none;display:flex;gap:8px}
-    body.bedrock-v2 #utility-buttons .action{min-width:76px}
-    body.bedrock-v2 .controller-footer{grid-area:4/1;min-height:44px}
-    .br-status{grid-area:2/1;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:.8rem;color:#f2e4d4}
-    .br-objective{font-weight:900;color:var(--accent)}
-    .br-panel{grid-area:3/1;z-index:4;align-self:stretch;background:var(--base);border:1px solid var(--edge);border-radius:14px;padding:10px;overflow:auto;display:grid;align-content:start;gap:8px}
-    .br-panel header{min-height:44px}.br-panel button{min-height:44px;min-width:44px}.br-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-    .br-choices button{min-height:70px;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:5px}
-    .br-choices small{display:block;color:var(--muted);font-size:.75rem;font-weight:500}
-    .br-choices button[aria-pressed=true]{border:2px solid var(--accent)}
-    .br-choices button:disabled{opacity:.5}
-    .br-notice{color:#ffd494;font-size:.8rem;min-height:20px}
-    body.bedrock-v2[data-br-active=false] #controls{grid-template-columns:1fr}
-    body.bedrock-v2[data-br-active=false] #actions{grid-area:1/1;width:min(100%,380px)}
-    body.bedrock-v2[data-br-active=false] #face-buttons{flex-direction:row;flex-wrap:wrap}
-    body.bedrock-v2[data-br-active=false] #face-buttons .action{flex:1;min-width:120px}
-    body.bedrock-v2 .action[aria-disabled=true]{opacity:.5}
-    @media(max-height:390px) and (orientation:landscape),(max-width:390px) and (orientation:portrait){
-      body.bedrock-v2 main{grid-template-rows:34px 22px minmax(120px,1fr) 36px}
-      body.bedrock-v2 .stick{width:min(100%,140px)}
-      body.bedrock-v2 #face-buttons .action{min-height:46px}
-      body.bedrock-v2 #hint{font-size:.72rem}
-    }
+// Bedrock Rivals on the phone: one stick, three buttons, your build in the middle, and big cards
+// to tap when you level up.
+export function installBedrockPhone({actions, send, neutral, setActionLabel}) {
+  const controls = document.getElementById('controls');
+  const style = document.createElement('style');
+  style.textContent = `
+    body[data-game="bedrock"] { --base: #151022; --panel: #2a1f40; --edge: #8d6bd1; --accent: #ffd45c; }
+    body[data-game="bedrock"] #controls { grid-template-columns: .9fr 1.3fr .9fr; position: relative; }
+    body[data-game="bedrock"] #actions { grid-area: 1 / 3; --face-size: clamp(52px, min(12.5cqw, calc(var(--play-height) / 2.5)), 110px); }
+    #br { grid-area: 1 / 2; display: grid; align-content: center; gap: 5px; margin: 0; min-width: 0; text-align: center; }
+    #br strong { font-size: 1rem; } #br small { color: var(--muted); font-size: .72rem; line-height: 1.2; }
+    .br-bar { position: relative; height: 17px; border-radius: 9px; background: #ffffff1c; overflow: hidden; font-size: .68rem; font-weight: 800; line-height: 17px; }
+    .br-bar i { position: absolute; inset: 0 auto 0 0; } .br-bar b { position: relative; text-shadow: 0 1px 3px #000; }
+    .br-trees { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; font-size: .62rem; }
+    .br-trees span { border: 2px solid var(--c); border-radius: 8px; padding: 2px 0; color: var(--c); }
+    .br-cards { display: grid; gap: 5px; }
+    #br .br-cards button { display: grid; gap: 1px; min-height: 0; padding: 5px 8px; text-align: left; border: 3px solid var(--c); border-radius: 12px; background: var(--panel); touch-action: manipulation; }
+    #br .br-cards b { color: var(--c); font-size: .92rem; } #br .br-cards small { font-size: .7rem; color: #fff; }
   `;
   document.head.append(style);
-  const meters=document.createElement('div');meters.className='br-status';meters.setAttribute('aria-label','Player status');
-  const objective=document.createElement('span');objective.className='br-objective';
-  const resources=document.createElement('span');
-  meters.append(objective,resources);$('controls').before(meters);
-  const panel=document.createElement('section');panel.className='br-panel';panel.hidden=true;panel.setAttribute('aria-label','Equipment and match choices');
-  const header=document.createElement('header'), title=document.createElement('strong'), back=document.createElement('button');
-  back.textContent='Back';back.type='button';header.append(title,back);
-  const choices=document.createElement('div');choices.className='br-choices';
-  const notice=document.createElement('p');notice.className='br-notice';notice.setAttribute('role','status');
-  panel.append(header,choices,notice);$('controls').after(panel);
-  const aim=document.querySelector('[data-stick=aim]');
-  if(!sticks.aim) installStick(aim);
-  $('aim-label').textContent='Aim & fire';
-  $('leave').textContent='Leave';
-  const dig=actions.get(0).element;
-  let digPointer=null,origin;
-  dig.addEventListener('pointerdown',event=>{
-    if(actions.get(0).local || !state || state.hp<=0 || state.carrying || event.button!==0) return;
-    digPointer=event.pointerId;origin={x:event.clientX,y:event.clientY};
-  });
-  dig.addEventListener('pointermove',event=>{
-    if(event.pointerId!==digPointer || sticks.aim.pointer!==null) return;
-    const {x:dx,y:dy}=(window.couchPadVector??((x,y)=>({x,y})))(event.clientX-origin.x,event.clientY-origin.y);
-    if(Math.hypot(dx,dy)<12) return;
-    setStick(sticks.aim,dx/38,dy/38);
-    publish();
-  });
-  for(const type of ['pointerup','pointercancel','lostpointercapture']) dig.addEventListener(type,event=>{
-    if(event.pointerId!==digPointer) return;
-    digPointer=null;
-    if(sticks.aim.pointer===null){setStick(sticks.aim,0,0);publish();}
-  });
-  $('move-label').textContent='Move · up jets';
-  const command=(command,extra={})=>send({bedrock:{command,...extra}});
-  function close() {
-    neutral();panel.hidden=true;panelKind=null;
-    $('controls').inert=false;
+  const root = document.createElement('section');
+  root.id = 'br';
+  root.setAttribute('aria-live', 'polite');
+  controls.insertBefore(root, document.getElementById('actions'));
+
+  let signature = '', cardKey = '', hp = null;
+  const el = (tag, parent, text = '', className = '') => {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    node.className = className;
+    parent.append(node);
+    return node;
+  };
+  function bar(parent, share, color, label) {
+    const node = el('div', parent, '', 'br-bar');
+    const fill = el('i', node);
+    fill.style.width = Math.max(0, Math.min(1, share)) * 100 + '%';
+    fill.style.background = color;
+    el('b', node, label);
   }
-  back.onclick=close;
-  function option(label,detail,onClick,{disabled=false,selected=false}={}) {
-    const button=document.createElement('button');button.type='button';button.disabled=disabled;
-    const strong=document.createElement('strong');strong.textContent=label;
-    const small=document.createElement('small');small.textContent=detail;
-    button.append(strong,small);button.setAttribute('aria-pressed',String(selected));button.onclick=onClick;
-    choices.append(button);
-  }
-  function renderPanel() {
-    if(!panelKind || !state) return;
-    choices.replaceChildren();
-    const kind=panelKind;
-    if(kind==='gadget') {
-      title.textContent='Pick a gadget · '+state.remaining+'s';
-      state.gadgets.forEach((g,i)=>option(g.name,g.detail,()=>command('gadgetChoice',{choice:i}),{selected:state.gadget===i}));
-      back.hidden=true;
-    } else if(kind==='settings') {
-      title.textContent='Match options';back.hidden=false;
-      option(state.muted ? 'Sound off' : 'Sound on','Toggle game sound',()=>command('settings',{muted:!state.muted}));
-      option(state.reducedMotion ? 'Motion reduced' : 'Full effects','Toggle particle effects',()=>command('settings',{reducedMotion:!state.reducedMotion}));
-      option(state.format===1 ? 'Team size · 1v1' : 'Team size · 2v2',state.format===1 ? 'Switch to teams of two. CPUs fill empty seats.' : 'Switch to a one-on-one duel.',()=>command('format'));
-      option('Practice','20 seconds to learn movement and tools',()=>{close();command('practice');});
-    } else {
-      title.textContent=(kind==='minion' ? 'Crew' : 'Upgrades')+' · '+state.ore+' ore';
-      back.hidden=false;
-      option(kind==='minion' ? 'See upgrades →' : 'See crew →','Switch shop',()=>open(kind==='minion'?'upgrade':'minion'));
-      const options=kind==='minion' ? state.minions : state.upgrades;
-      options.forEach((item,i)=>{
-        const max=typeof item.cost!=='number';
-        const unavailable=max || state.ore<item.cost || (kind==='minion' && state.crew>=4) || state.hp<=0;
-        option(item.name+' · '+(max?'MAX':item.cost+' ore'),item.detail+(kind==='upgrade' ? ' · Level '+item.level+'/2' : ''),()=>{
-          request++;
-          send({bedrock:{kind,choice:i,buy:true,request:session+':'+request}});
-          notice.textContent='Buying…';
-        },{disabled:unavailable});
-      });
-    }
-  }
-  const session=crypto.randomUUID();
-  function open(kind) {
-    neutral();panelKind=kind;panel.hidden=false;$('controls').inert=true;
-    notice.textContent='';renderPanel();
-  }
-  for(const action of actions.values()) action.local=()=>{};
-  actions.get(0).local=null;
-  actions.get(2).local=()=>command('gadget');
-  actions.get(3).local=()=>open('minion');
-  actions.get(5).local=()=>state?.phase==='lobby' || state?.phase==='result' ? command('team') : command('crew');
-  actions.get(7).local=()=>command('ready');
-  const settings=document.createElement('button');settings.type='button';settings.textContent='Options';
-  settings.onclick=()=>open('settings');$('system-buttons').append(settings);
+  const labels = map => { for (const [number, action] of actions) setActionLabel(action, map[number] ?? null); };
+
   function update(info) {
-    if(!info || info.version!==2) return;
-    const before=state;state=info;
-    if(before?.phase!==info.phase || before?.player!==info.player || before?.carrying!==info.carrying || (before?.hp>0)!==(info.hp>0)) close();
-    const active=Boolean(info.player) && (info.phase==='play' || info.phase==='practice');
-    document.body.dataset.brActive=String(active);
-    $('movement').hidden=$('aim').hidden=!active || info.hp<=0;
-    $('controls').dataset.phase=info.phase;
-    settings.hidden=!info.host || active || info.phase==='loadout';
-    let labels;
-    if(active) {
-      labels={0:info.hp>0 && !info.carrying ? 'Dig' : null,
-        2:info.hp>0 ? info.gadgets[info.gadget].name+(info.cooldown?' · '+info.cooldown+'s':'') : null,
-        3:'Shop',5:info.holdCrew?'Hunters: HOLD':'Hunters: FOLLOW',7:info.host&&info.phase==='practice'?'Skip practice':null};
-      actions.get(7).local=()=>command('skip');
-      actions.get(0).local=null;
-      objective.textContent=info.hp<=0 ? 'Respawn in '+info.respawn+'s' : info.objective;
-      resources.textContent=info.hp+'/'+info.maxHp+' HP · Jet '+info.fuel*10+'% · '+info.ore+' ore · '+info.crew+'/4 crew';
-      $('hint').textContent=info.carrying ? 'Carry it to your home lift. You can shoot and use your gadget.'
-        : info.phase==='practice' ? 'Learn: '+['Move','Dig','Fire','Crystal'].map((name,i)=>(info.practice?.[i]?'✓ ':'')+name).join(' · ') : 'Right pad aims & fires. Drag Dig to steer your drill.';
-      actions.get(2).element.setAttribute('aria-disabled',String(info.cooldown>0));
+    if (!info || info.version !== 3) return;
+    const next = JSON.stringify(info);
+    if (next === signature) return;
+    signature = next;
+    document.getElementById('status').textContent = info.team;
+    document.getElementById('status').style.color = info.color;
+    const play = info.phase === 'play';
+    labels(play ? {0: 'Strike', 1: 'Dash' + (info.dash ? ` ${info.dash}` : ''), 2: info.power[1] + (info.power[3] ? ` ${info.power[3]}` : ''), 7: 'Pause'}
+      : info.phase === 'watch' ? {} : info.phase === 'paused' ? {0: 'Resume', 2: 'Quit'} : {0: info.phase === 'over' ? 'Rematch' : info.host ? 'Start' : null, 2: info.phase === 'over' ? 'Teams' : 'Switch team'});
+    if (play) {
+      actions.get(1).element.style.opacity = info.dash ? '.4' : '1';
+      actions.get(2).element.style.opacity = info.power[3] ? '.4' : '1';
+      if (hp !== null && info.hp < hp) navigator.vibrate?.(40);
+      hp = info.hp;
     } else {
-      const lobby=info.phase==='lobby' || info.phase==='result';
-      labels={0:!info.player && lobby ? 'Join' : info.host && lobby ? (info.phase==='result'?'Next mine':'Start') : null,
-        5:info.player && lobby ? 'Switch team' : null,
-        7:info.player && !info.host && lobby ? (info.ready?'Unready':'Ready') : null};
-      actions.get(0).local=null;
-      actions.get(7).local=()=>command('ready');
-      objective.textContent=info.phase==='loadout' ? info.map : !info.player ? 'STEAL THEIR CRYSTAL · BRING IT HOME' : info.ready ? 'READY' : 'PICK YOUR TEAM';
-      resources.textContent=info.player ? info.size+'v'+info.size : '';
-      $('hint').textContent=info.phase==='loadout' ? 'Pick a gadget. Watch the shared screen when the round starts.'
-        : info.player ? info.host && !info.allReady ? 'Waiting for everyone to tap Ready.' : info.host ? 'Tap Start when your crew is in. Options changes 1v1 or 2v2.' : 'Mine a route. Steal their crystal. Carry it home.'
-        : info.phase==='play' ? 'Join the next round from here.' : 'Tap Join. Your phone becomes your controller.';
+      hp = null;
+      for (const action of actions.values()) action.element.style.opacity = '1';
     }
-    for(const [number,action] of actions) {
-      if(number===1) {setActionLabel(action,null);continue;}
-      setActionLabel(action,labels[number]);
-      const group=number===5 || number===7 ? $('utility-buttons') : $('face-buttons');
-      if(action.element.parentElement!==group) group.append(action.element);
-    }
-    $('player').textContent=info.player || 'Paired';
-    $('status').textContent=info.team || 'Bedrock Rivals';
-    if(info.phase==='loadout') {if(panelKind!=='gadget')open('gadget');else renderPanel();}
-    if(info.receipt && info.receipt.id!==lastReceipt) {
-      lastReceipt=info.receipt.id;
-      notice.textContent=info.receipt.text;
-      if(info.receipt.ok) {
-        navigator.vibrate?.(25);
-        close();
+    // The cards are rebuilt only when they change, so a tap is never lost to a refresh.
+    const key = play && info.offer ? JSON.stringify(info.offer) : '';
+    if (key && key === cardKey) return;
+    cardKey = key;
+    root.replaceChildren();
+    if (key) {
+      neutral();
+      el('strong', root, `Level ${info.level}! Pick a perk`);
+      const cards = el('div', root, '', 'br-cards');
+      info.offer.forEach(([id, name, text, tree, color, owned], pick) => {
+        const card = el('button', cards);
+        card.type = 'button';
+        card.style.setProperty('--c', color);
+        el('b', card, `${name} · ${tree} ${owned + 1}/3`);
+        el('small', card, text);
+        card.addEventListener('pointerdown', () => { send({bedrock: {pick, perk: id}}); navigator.vibrate?.(20); });
+      });
+    } else if (play) {
+      el('strong', root, info.down ? `Respawning in ${info.down}…` : `Lv ${info.level} ${info.title}`);
+      bar(root, info.hp / info.maxHp, '#ff4d6a', `Health ${Math.max(0, info.hp)}`);
+      bar(root, info.bag / info.cap, '#c99312', info.bag >= info.cap ? 'BAG FULL, GO HOME' : `Bag ${info.bag}/${info.cap}`);
+      bar(root, info.xp, '#6a4fc0', 'Next level');
+      const trees = el('div', root, '', 'br-trees');
+      for (const [name, color, count, power] of info.builds) {
+        const node = el('span', trees, `${name} ${Math.min(count, 4)}`);
+        node.style.setProperty('--c', color);
+        node.title = `Three picks unlock ${power}`;
       }
+      el('small', root, info.power[2]);
+    } else if (info.phase === 'paused') {
+      el('strong', root, 'Paused');
+    } else if (info.phase === 'over') {
+      el('strong', root, info.headline);
+      el('small', root, info.detail);
+    } else {
+      el('strong', root, info.phase === 'watch' ? 'You join the next match' : `You are on ${info.team}`);
+      el('small', root, 'Walk into rock to dig. Carry ore home to level up. Three picks in one path unlocks its power.');
     }
-    const next=JSON.stringify([info.ore,info.crew,info.hp>0,info.upgrades,info.gadget,info.muted,info.reducedMotion,info.format]);
-    if(panelKind && signature!==next) renderPanel();
-    signature=next;
   }
-  function reset() {if(!panel.hidden)close();}
-  return {update,reset};
+  return {update, reset() { signature = cardKey = ''; }};
 }

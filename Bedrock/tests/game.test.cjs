@@ -1,156 +1,83 @@
-'use strict';
-const {readFileSync}=require('node:fs');
-const {resolve}=require('node:path');
-const vm=require('node:vm');
-const assert=require('node:assert/strict');
-const {test}=require('node:test');
+// Run: node --test Bedrock/tests/game.test.cjs
+const assert = require('node:assert/strict');
+const {test} = require('node:test');
+const sim = require('../sim.js');
 
-function game() {
-  const drawing=new Proxy({}, {get:(_,key)=>key==='createImageData' ? (w,h)=>({data:new Uint8ClampedArray(w*h*4)}) : ()=>{}});
-  const element=()=>({style:{},classList:{toggle(){},add(){},remove(){}},replaceChildren(){},append(){},getContext:()=>drawing});
-  const context=vm.createContext({
-    assert,console,URLSearchParams,Math,matchMedia:()=>({matches:false}),location:{search:'?dev'},
-    document:{querySelector:element,getElementById:element,createElement:element,addEventListener(){}},
-    window:{addEventListener(){},couchJoinstick:{describe(){},onBedrockMessage(){},label:i=>i>=1000000?'Phone':undefined}},
-    performance:{now:()=>1000},requestAnimationFrame(){},gameControllerInputs:()=>[],
-    gameElement:element,playGameTone(){}
-  });
-  vm.runInContext(readFileSync(resolve(__dirname,'../game.js'),'utf8'),context);
-  const run=code=>vm.runInContext(code,context);
-  run("roster=[{id:'pad:1000000',index:1000000,phone:true,number:1,side:0,ready:true,gadget:0},{id:'pad:1000001',index:1000001,phone:true,number:2,side:1,ready:true,gadget:1}];host=roster[0].id;startMatch();");
-  return run;
+const seeded = (n = 1) => () => (n = (n * 9301 + 49297) % 233280) / 233280;
+const still = {x: 0, y: 0, pick: -1};
+const quiet = state => Object.fromEntries(state.players.map(p => [p.id, still]));
+function duel(seed) {
+  const state = sim.create([{id: 'a', side: 0}, {id: 'b', side: 1}], {random: seeded(seed)});
+  const [a, b] = state.players;
+  return {state, a, b, run: (input, ticks = 1) => { for (let i = 0; i < ticks; i++) sim.step(state, {...quiet(state), ...input}); }};
 }
 
-test('crystals need a defeated guard, drop on death, return on touch and deny delivery while home crystal is stolen',()=>{
-  const run=game();
-  run(`
-    const a=players[0], b=players[1];
-    Object.assign(a,lift[1]);
-    updateCrystals();
-    assert.equal(carrying(a),undefined);
-    units.filter(u=>u.side===1&&u.guard==='lift').forEach(u=>u.hp=0);
-    updateCrystals();
-    assert.equal(crystals[1].carrier,a.id);
-    Object.assign(a,lift[0]);
-    Object.assign(crystals[0],{state:'carried',carrier:b.id});
-    updateCrystals();
-    assert.equal(mode,'play');
-    b.shield=0;
-    hurt(b,1000,0);
-    assert.equal(crystals[0].state,'dropped');
-    Object.assign(a,{x:crystals[0].x,y:crystals[0].y});
-    updateCrystals();
-    assert.equal(crystals[0].state,'home');
-    Object.assign(a,lift[0]);
-    updateCrystals();
-    assert.equal(result,0);
-    assert.equal(mode,'result');
-    assert.equal(wins[0],1);
-  `);
+test('both halves of the mine match, teams are even, and bases are open', () => {
+  const state = sim.create([{id: 'a'}], {random: seeded()});
+  for (let r = 0; r < sim.ROWS; r++) for (let c = 0; c < sim.COLS; c++) assert.equal(state.grid[r * sim.COLS + c], state.grid[r * sim.COLS + sim.COLS - 1 - c]);
+  assert.deepEqual([0, 1].map(side => state.players.filter(p => p.side === side).length), [2, 2]);
+  for (const p of state.players) assert.equal(state.grid[sim.cellAt(p.x, p.y)], sim.OPEN);
 });
 
-test('dropped crystals return after twelve seconds and carriers cannot drill',()=>{
-  const run=game();
-  run(`
-    const a=players[0];
-    Object.assign(crystals[1],{carrier:a.id,state:'carried'});
-    let before=terrain.slice();
-    dig(a);
-    assert.deepEqual(terrain,before);
-    dropCrystal(a);
-    assert.equal(crystals[1].returnAt,12);
-    players.forEach(p=>p.hp=0);
-    time=12.1;
-    updateCrystals();
-    assert.equal(crystals[1].state,'home');
-  `);
+test('walking into ore drills it, and only banking turns it into levels and golems', () => {
+  const {state, a, run} = duel();
+  const cell = sim.cellAt(10.5 * sim.TILE, 3.5 * sim.TILE);
+  state.grid[cell - 1] = sim.OPEN;
+  state.grid[cell] = sim.GOLD;
+  Object.assign(a, {x: 9.5 * sim.TILE, y: 3.5 * sim.TILE});
+  run({a: {x: 1, y: 0, pick: -1}}, 150);
+  assert.equal(a.bag, 10);
+  assert.equal(a.level, 1);
+  a.bag = 100;
+  Object.assign(a, {x: sim.BASES[0].x + 40, y: sim.BASES[0].y});
+  run({});
+  assert.equal(a.bag, 0);
+  assert(a.level > 1 && a.offer.length === 3);
+  assert.equal(state.golems.filter(g => g.side === 0).length, 1);
 });
 
-test('shopping validates requests, charges only the buyer, deduplicates and enforces crew limits',()=>{
-  const run=game();
-  run(`
-    const a=players[0], b=players[1], bank=b.ore;
-    const data={kind:'upgrade',choice:0,buy:true,request:'one'};
-    phoneCommand(a.index,data);
-    assert.equal(a.level[0],1);
-    assert.equal(a.ore,8);
-    assert.equal(b.ore,bank);
-    phoneCommand(a.index,data);
-    assert.equal(a.level[0],1);
-    phoneCommand(a.index,{...data,request:'two',choice:999});
-    assert.equal(a.ore,8);
-    a.ore=1000;
-    a.minion=1;
-    for(let i=0;i<8;i++) summon(a);
-    assert.equal(ownedUnits(a),4);
-    a.hp=0;
-    const balance=a.ore;
-    phoneCommand(a.index,{...data,request:'dead'});
-    assert.equal(a.ore,balance);
-    assert.equal(a.receipt.ok,false);
-  `);
+test('three picks in a tree shape an archetype and change the power', () => {
+  const {state, a} = duel();
+  for (const perk of ['bag', 'drill', 'fortune']) { a.offer = [perk]; a.picks = 1; assert(sim.choose(state, a, 0)); }
+  assert.equal(sim.title(a), 'Prospector');
+  assert.equal(sim.powerOf(a)[0], 'autodrill');
+  assert.equal(sim.capacity(a), 55);
+  assert(!sim.choose(state, a, 0), 'nothing left to choose');
 });
 
-test('gadgets respect collision, damage and cooldown; a shield and respawn upgrades persist correctly',()=>{
-  const run=game();
-  run(`
-    const a=players[0],b=players[1];
-    a.gadget=2;
-    assert.equal(useGadget(a),true);
-    const hp=a.hp;
-    hurt(a,80,1);
-    assert.equal(a.hp,hp);
-    assert.equal(useGadget(a),false);
-    time=16;a.gadget=1;
-    useGadget(a);
-    assert.equal(bombs.length,1);
-    assert.equal(useGadget(a),false);
-    time=18;updateBombs(1/60);
-    assert.equal(bombs.length,0);
-    a.level=[2,1,1,2];a.hp=0;
-    spawn(a);
-    assert.equal(a.hp,125);
-    assert.equal(a.level[0],2);
-  `);
+test('a takedown drops the whole bag, which the winner can take', () => {
+  const {state, a, b, run} = duel();
+  for (const p of [a, b]) p.safe = 0;
+  Object.assign(a, {x: 400, y: 100}); Object.assign(b, {x: 430, y: 100, bag: 20});
+  state.grid.fill(sim.OPEN);
+  for (let i = 0; i < 400 && !b.down; i++) { Object.assign(b, {x: 430, y: 100}); run({a: {x: 0, y: 0, strike: true, pick: -1}}); }
+  assert(b.down > 0 && a.stats.kos === 1);
+  run({a: {x: 1, y: 0, pick: -1}}, 20);
+  assert.equal(a.bag, 20);
 });
 
-test('a disconnected phone clears controls, uses a CPU after three seconds and regains control on neutral reconnect',()=>{
-  const run=game();
-  run(`
-    const a=players[0];
-    let x=a.x;
-    step(new Map(),1/60);
-    assert.equal(a.missingSince,1/60);
-    assert.ok(Math.abs(a.x-x)<1);
-    time+=3.1;
-    for(let i=0;i<45;i++) step(new Map(),1/60);
-    assert.ok(a.x>x+10);
-    step(new Map([[a.id,empty]]),1/60);
-    assert.equal(a.missingSince,null);
-  `);
+test('a destroyed core ends the match', () => {
+  const {state, a, run} = duel();
+  state.teams[1].core = 1;
+  Object.assign(a, {x: sim.BASES[1].x - 30, y: sim.BASES[1].y, safe: 99});
+  run({a: {x: 0, y: 0, strike: true, pick: -1}});
+  assert(state.over && state.winner === 0);
 });
 
-test('short ledges stay traversable, ordinary terrain yields wider tunnels, map rotation and overtime terminate rounds',()=>{
-  const run=game();
-  run(`
-    const a=players[0];
-    terrain.fill(0);
-    for(let ix=0;ix<NX;ix++) for(let iy=Math.floor((ix*STEP<156?260:248)/STEP);iy<NY;iy++) terrain[iy*NX+ix]=Infinity;
-    Object.assign(a,{x:121,y:249,vx:0,vy:0});
-    for(let i=0;i<30;i++) move(a,{x:1,y:0,b:[]},1/60);
-    assert.ok(a.x>175);
-    const first=mapIndex;
-    startMatch();
-    assert.equal(mapIndex,(first+1)%3);
-    startMatch();
-    assert.equal(mapIndex,(first+2)%3);
-    time=180;
-    step(new Map(players.map(p=>[p.id,empty])),1/60);
-    assert.equal(overtime,true);
-    time=210;
-    step(new Map(players.map(p=>[p.id,empty])),1/60);
-    assert.equal(mode,'result');
-    assert.equal(result,null);
-    scene(time);dashboard();
-  `);
+test('CPU matches farm, level, fight, build golems and finish', () => {
+  const total = {level: 0, kos: 0, banked: 0, golems: 0, early: 0, time: 0};
+  for (let seed = 1; seed <= 4; seed++) {
+    const state = sim.create([], {random: seeded(seed * 17)});
+    while (!state.over) {
+      for (const e of sim.step(state)) if (e.type === 'golem') total.golems++;
+      for (const p of state.players) assert([p.x, p.y, p.hp, p.bag].every(Number.isFinite) && p.x > 0 && p.x < sim.W && p.y > 0 && p.y < sim.H);
+    }
+    total.time += state.time;
+    if (state.left > 0) total.early++;
+    for (const p of state.players) { total.level += p.level / 4; total.kos += p.stats.kos; total.banked += p.stats.banked; }
+  }
+  console.log('per match', {level: +(total.level / 4).toFixed(1), kos: total.kos / 4, banked: total.banked / 4, golems: total.golems / 4, seconds: Math.round(total.time / 4), coreKills: total.early});
+  assert(total.level / 4 >= 4, 'players level up');
+  assert(total.kos >= 8, 'players fight');
+  assert(total.golems >= 8, 'golems march');
 });

@@ -225,6 +225,9 @@
         if (data.cafeCancel === true) player.heartbeat = -Infinity;
         if (data.cafe && room.connected(slot)) cafeMessage?.(player.index, data.cafe);
         break;
+      case 'keepout':
+        if (data.keepout && room.connected(slot)) studioMessage?.(player.index, data.keepout);
+        break;
       case 'control':
         if (data.control && room.connected(slot)) studioMessage?.(player.index, data.control);
         break;
@@ -241,9 +244,6 @@
         break;
       case 'bedrock':
         if (!data.bedrock || !room.connected(slot)) break;
-        if (Array.isArray(data.bedrock.aim) && data.bedrock.aim.length===2 && data.bedrock.aim.every(Number.isFinite)) {
-          player.aim=data.bedrock.aim.map(v=>Math.max(-1,Math.min(1,v)));
-        }
         if (data.bedrock.live === false) {
           player.aim=undefined;
           player.heartbeat = -Infinity;

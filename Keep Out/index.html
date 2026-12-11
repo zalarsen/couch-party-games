@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keep Out! | Couch Party Games</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../Paradox/style.css">
+<link rel="stylesheet" href="./style.css">
+<script src="../game-runtime.js" defer></script>
+<script src="/joinstick-host.js" data-game="keepout" defer></script>
+<script src="../Paradox/three.min.js" defer></script>
+<script src="./sim.js" defer></script>
+<script src="./audio.js" defer></script>
+<script src="./art.js" defer></script>
+<script src="./game.js" defer></script>
+</head>
+<body>
+<canvas id="stage" aria-label="A floating stone fortress where raiders climb past towers toward a crystal"></canvas>
+<div id="labels" aria-hidden="true"></div>
+<div id="hud" hidden>
+  <p id="phase"></p>
+  <p id="clock">0</p>
+  <p id="gold"></p>
+  <p id="hp" aria-label="Crystal health"></p>
+</div>
+<p id="help" hidden></p>
+<div id="card" class="panel" role="status" hidden><small id="kicker"></small><h2 id="card-title"></h2><p id="card-text"></p></div>
+<p id="banner" role="status"></p>
+<section id="menu" class="panel" aria-labelledby="menu-title">
+  <h1 id="menu-title">KEEP OUT!</h1>
+  <p id="pitch">One of you is drawn to <b>defend the keep</b>. Everyone else has to jump, dive and climb through the towers to smash the crystal.</p>
+  <div id="options" role="group" aria-label="Match settings"></div>
+  <ul id="roster" aria-label="Joined players"></ul>
+  <div id="invite" hidden><img id="qr" alt="QR code to join with your phone"><p>Join code <strong id="code"></strong></p></div>
+  <button id="start" class="big" type="button">Draw the defender</button>
+  <details>
+    <summary>How to play</summary>
+    <dl>
+      <dt>Raiders</dt><dd>Stick to run, A to jump (hold for higher), X to dive further. Touch the crystal to crack it. Grab shield orbs on the risky ledges.</dd>
+      <dt>Defender</dt><dd>On a phone, tap your map to build. On a pad or keyboard: stick picks a spot, A build or upgrade, Y change tower, X sell, B meteor, R ready.</dd>
+      <dt>Gold</dt><dd>Knockouts pay a bounty. Gold you keep earns interest between waves.</dd>
+      <dt>Secrets</dt><dd>Spikes and springs stay invisible until sprung. Each raider's phone knows where one is.</dd>
+      <dt>Winning</dt><dd>Raiders win by shattering the crystal. The defender wins if it survives three waves.</dd>
+    </dl>
+  </details>
+</section>
+<section id="results" class="panel" aria-labelledby="winner" hidden>
+  <h2 id="winner"></h2>
+  <ol id="ranking"></ol>
+  <p id="series"></p>
+  <div class="row">
+    <button id="again" class="big" type="button">Next defender <small>A</small></button>
+    <button id="settings" type="button">Settings <small>X</small></button>
+    <button id="lobby" type="button">Lobby <small>B</small></button>
+  </div>
+</section>
+<section id="paused" class="panel" aria-labelledby="paused-title" hidden>
+  <h2 id="paused-title">Paused</h2>
+  <div class="row">
+    <button id="resume" class="big" type="button">Resume <small>A</small></button>
+    <button id="quit" type="button">Quit <small>X</small></button>
+  </div>
+</section>
+<nav class="corner"><button id="sound" type="button" aria-pressed="true">Sound on</button><a href="../">← All games</a></nav>
+</body>
+</html>
