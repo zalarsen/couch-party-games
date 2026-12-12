@@ -160,8 +160,22 @@ function releaseWake() {
 }
 
 // When the link to the shared screen stays down, offer one large button to rejoin the same seat.
-let rejoinTimer = 0;
+let rejoinTimer = 0, stuckTimer = 0, noReload = false;
+// Phones (iPhones especially) can end up with a dead socket after a page change. If we are still not connected after
+// a few seconds, reload once to rejoin the same seat; give up after three tries so the manual button stays.
+function watchStuck(status) {
+  clearTimeout(stuckTimer);
+  if (status === 'connected') { try { sessionStorage.removeItem('couch-reloads'); } catch {} return; }
+  if (noReload) return;
+  stuckTimer = setTimeout(() => {
+    if (document.hidden || pad?.status === 'connected' || noReload) return;
+    let tries = 0;
+    try { tries = Number(sessionStorage.getItem('couch-reloads')) || 0; sessionStorage.setItem('couch-reloads', tries + 1); } catch {}
+    if (tries < 3) location.reload();
+  }, 7000);
+}
 function showRejoin(status) {
+  watchStuck(status);
   clearTimeout(rejoinTimer);
   const box = document.querySelector('.join-recovery');
   if (status === 'connected') {
@@ -818,6 +832,7 @@ async function connect() {
       }
     });
     pad.on('error', error => {
+      noReload = true;   // kicked, replaced or room closed: reloading would only fight it
       $('status').textContent = error.code === 'kicked' ? 'The host disconnected this phone.' : 'Connection lost.';
     });
     if (managed) pad.on('message', data => {
@@ -867,6 +882,7 @@ async function connect() {
     setInterval(probe, 6000);
     addEventListener('pagehide', () => direct?.close());
   } catch (error) {
+    noReload = ['room-not-found', 'slot-taken', 'bad-slot', 'kicked'].includes(error.code);
     roomStatus('closed');
     $('status').textContent = error.code === 'room-not-found' ? 'Room not found. Check the code or ask the host for a new one.'
       : error.code === 'slot-taken' ? 'This room or player slot is full.' : 'Could not connect to the game.';

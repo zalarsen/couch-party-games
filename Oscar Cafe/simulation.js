@@ -74,6 +74,23 @@
       {kind: 'stack', label: 'Layer the sunset syrups', station: 'espresso'},
       {kind: 'pour', label: 'Float the cold foam', station: 'espresso'},
     ]},
+    // The Arcade Cart (party menu only) brings four new minigames.
+    {name: 'Pantry Pie', icon: '🥧', value: 40, extraTime: 30, stages: [
+      {kind: 'whack', label: 'Chase the mice out of the pantry', station: 'kitchen'},
+      {kind: 'stack', label: 'Stack the pie layers', station: 'espresso'},
+    ]},
+    {name: 'Single-Origin Flight', icon: '🫘', value: 36, extraTime: 28, stages: [
+      {kind: 'sort', label: 'Sort the beans into light and dark', station: 'espresso'},
+      {kind: 'pour', label: 'Pour the tasting flight', station: 'espresso'},
+    ]},
+    {name: 'Rainbow Macaron Box', icon: '🌈', value: 46, extraTime: 38, stages: [
+      {kind: 'slide', label: 'Slide the macarons into order', station: 'kitchen'},
+      {kind: 'recipe', label: 'Glaze and box', station: 'espresso', ingredients: ['Berry', 'Lemon', 'Pistachio', 'Ribbon']},
+    ]},
+    {name: 'Tip Jar Tart', icon: '🍯', value: 42, extraTime: 34, stages: [
+      {kind: 'knead', label: 'Roll the tart dough', station: 'kitchen'},
+      {kind: 'change', label: 'Count out the change', station: 'espresso'},
+    ]},
   ];
   const expansionRecipe = recipe => recipe >= 10 && recipe <= 15;
   // Foster personalities change how quickly needs drain and what an adoption takes.
@@ -88,6 +105,32 @@
   // Pastry Cart minigames.
   const kneadWindow = 4000;
   const stackPeriod = 1500;
+  const whackWindow = 9000;
+  const coins = [1, 2, 5];
+  // A solved sliding board is 1..8 then the gap (0); a short random walk away from it is always solvable.
+  const slideNeighbors = cell => [cell % 3 ? cell - 1 : -1, cell % 3 < 2 ? cell + 1 : -1, cell > 2 ? cell - 3 : -1, cell < 6 ? cell + 3 : -1].filter(n => n >= 0);
+  function slideBoard(random, walk = 14) {
+    const board = [1, 2, 3, 4, 5, 6, 7, 8, 0];
+    let gap = 8, last = -1;
+    for (let i = 0; i < walk; i++) {
+      const options = slideNeighbors(gap).filter(n => n !== last);
+      const next = options[Math.floor(random() * options.length)];
+      [board[gap], board[next]] = [board[next], board[gap]];
+      last = gap;
+      gap = next;
+    }
+    return board.every((v, i) => v === (i + 1) % 9) ? slideBoard(random, walk) : board;
+  }
+  // Replays a player's taps (the cell tapped each time) and reports whether the board ends solved.
+  function slideSolved(board, moves) {
+    const grid = [...board];
+    for (const cell of moves) {
+      const gap = grid.indexOf(0);
+      if (!slideNeighbors(gap).includes(cell)) return false;
+      [grid[gap], grid[cell]] = [grid[cell], grid[gap]];
+    }
+    return grid.every((v, i) => v === (i + 1) % 9);
+  }
   const stackTolerance = [.2, .16, .13];
   const stackPosition = elapsed => {
     const phase = (elapsed % stackPeriod) / stackPeriod;
@@ -532,7 +575,7 @@
     const [, , , revenue, {orders}] = shiftFor(partyDay);
     const scale = 1 + .45 * (size - 2);
     // Pastry orders take more steps but pay more: fewer orders and tables, the same earnings.
-    const pastry = menu === 'pastry';
+    const pastry = menu !== 'rush';
     const targets = [Math.round(revenue * scale / 5) * 5, Math.round(orders * scale * (pastry ? .7 : 1)), Math.round(6 * scale * (pastry ? .7 : 1))];
     return [
       {label: 'Earn $' + targets[0], done: stats.earned >= targets[0]},
@@ -542,7 +585,7 @@
   }
 
   // Party menus: the classic rush, or a dessert rush built on the Pastry Cart minigames.
-  const partyMenus = {rush: null, pastry: [2, 18, 16, 5, 17]};
+  const partyMenus = {rush: null, pastry: [2, 18, 16, 5, 17], arcade: [19, 20, 21, 22, 2]};
   function createCafe(saved = {}, random = Math.random, training = false, {crewSize = 2, party = false, partyMenu = 'rush'} = {}) {
     const partyRecipes = party ? partyMenus[partyMenu] ?? null : null;
     const state = {
@@ -802,6 +845,10 @@
         measure: () => [20, 35, 65].map(base => base + Math.floor(random() * 5) * 5),
         knead: () => [10, 14],
         stack: () => [0, 1, 2],
+        whack: () => [4, 5, 6],
+        sort: () => [4, 6, 8],
+        change: () => [3, 8, 13].map((base, i) => base + Math.floor(random() * (3 + i))),
+        slide: () => [slideBoard(random)],
       };
       order.pattern = patterns[work.kind]?.() ?? (work.ingredients ?? []).map((_, i) => i);
       order.step = 0;
@@ -1035,6 +1082,29 @@
               else if (++order.step === order.pattern.length) advance(order);
               return true;
             }
+            // The four arcade minigames: the phone plays, the café checks the numbers it reports.
+            if (action === work.kind && ['whack', 'sort', 'change', 'slide'].includes(action)) {
+              const bad = () => { order.attempt++; order.lastMiss = true; fumble(order); return true; };
+              let good;
+              if (action === 'whack') {
+                if (!Number.isInteger(value.hits) || value.hits < 0 || value.hits > 30 || !Number.isFinite(value.ms) || value.ms < 0) return false;
+                good = value.hits >= order.pattern[order.step] && value.ms <= whackWindow + 500;
+              } else if (action === 'sort') {
+                if (!Number.isInteger(value.right) || !Number.isInteger(value.wrong) || value.right < 0 || value.right > 40 || value.wrong < 0 || value.wrong > 40) return false;
+                good = value.wrong === 0 && value.right >= order.pattern[order.step];
+              } else if (action === 'change') {
+                if (!Number.isInteger(value.sum) || value.sum < 0 || value.sum > 99) return false;
+                good = value.sum === order.pattern[order.step];
+              } else {
+                if (!Array.isArray(value.moves) || value.moves.length > 80 || !value.moves.every(cell => Number.isInteger(cell) && cell >= 0 && cell <= 8)) return false;
+                good = slideSolved(order.pattern[0], value.moves);
+              }
+              if (!good) return bad();
+              order.attempt++;
+              order.lastMiss = false;
+              if (++order.step === order.pattern.length) advance(order);
+              return true;
+            }
             if (action === 'decorate' && work.kind === 'decorate' && Array.isArray(value.cells) &&
                 value.cells.length <= 9 && value.cells.every(cell => Number.isInteger(cell) && cell >= 0 && cell <= 8)) {
               order.attempt++;
@@ -1177,6 +1247,6 @@
 
   globalThis.oscarCafe = {difficulties, difficultyOrder, difficultyId, sandbox, godCash, totalShifts, renovations, renovationsAt, unlocksAt, availability, upgrades, stationOpen, tierDay, decorOpen,
     createCafe, readCheckpoint, menu, shifts, shiftFor, chapterFor, baseCampaignSeconds, chapters,
-    expansionRecipe, partyMenus, fosterTraits, fosterTrait, kneadWindow, stackPeriod, stackTolerance, stackPosition, decor, achievements,
+    expansionRecipe, partyMenus, fosterTraits, fosterTrait, kneadWindow, stackPeriod, stackTolerance, stackPosition, whackWindow, coins, slideBoard, slideSolved, decor, achievements,
     shopItems, recipeIds, goal, stations, partyGoals, partyDay, prepStation, workFor, medals, tableLimit, coatFor, adoptionReward, orbitPeriod, balanceWeights, signalNames, trailMaps};
 })();

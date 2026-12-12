@@ -6,7 +6,7 @@ import {createCafeAudio} from './audio.js';
 import {floatText, burst, banner, countdown} from './fx.js';
 import {createFloor} from './floor.js';
 
-const {createCafe, readCheckpoint, menu, shifts, shiftFor, chapterFor, shopItems, recipeIds, goal, stations, workFor, medals, partyGoals, tableLimit, adoptionReward, coatFor, baseCampaignSeconds, orbitPeriod, balanceWeights, signalNames, trailMaps,
+const {whackWindow, coins, createCafe, readCheckpoint, menu, shifts, shiftFor, chapterFor, shopItems, recipeIds, goal, stations, workFor, medals, partyGoals, tableLimit, adoptionReward, coatFor, baseCampaignSeconds, orbitPeriod, balanceWeights, signalNames, trailMaps,
   expansionRecipe, fosterTrait, kneadWindow, stackPeriod, stackTolerance, decor, achievements, difficulties, difficultyOrder, renovationsAt, unlocksAt,
   availability, stationOpen, decorOpen, tierDay, upgrades, chapters, sandbox, totalShifts} = globalThis.oscarCafe;
 const godMode = () => sandbox(cafe.state.pace);
@@ -314,7 +314,8 @@ function showPeek(player, {target, value}) {
   floorView.peek(player, clean);
 }
 
-const missWords = {pour: 'Spilled!', fizz: 'Fizzled!', brew: 'Too bitter!', measure: 'Not quite!', decorate: 'Smudged!',
+const partyName = menu => ({pastry: 'Pastry party', arcade: 'Arcade party'})[menu];
+const missWords = {whack: 'Missed them!', sort: 'Mis-sorted!', change: 'Wrong change!', slide: 'Stuck!', pour: 'Spilled!', fizz: 'Fizzled!', brew: 'Too bitter!', measure: 'Not quite!', decorate: 'Smudged!',
   orbit: 'Missed it!', balance: 'Tipped!', trail: 'Lost the trail!', signal: 'Wrong signal!', pack: 'Wrong slot!',
   knead: 'Too slow!', stack: 'Wobbly!'};
 const timingCenters = {pour: () => 945, fizz: step => [530, 930, 1240][step]};
@@ -449,6 +450,8 @@ function describe(ids = activeSeats()) {
         weights: work.kind === 'balance' ? balanceWeights : undefined,
         trail: trail ? {start: trail.path[0], end: trail.path.at(-1), walls: trail.walls} : undefined,
         kneadWindow: work.kind === 'knead' ? kneadWindow : undefined,
+        whackWindow: work.kind === 'whack' ? whackWindow : undefined,
+        coins: work.kind === 'change' ? coins : undefined,
         stackPeriod: work.kind === 'stack' ? stackPeriod : undefined,
         stackTolerance: work.kind === 'stack' ? (training ? .4 : stackTolerance[order.step]) : undefined,
         vip: order.vip === true,
@@ -629,7 +632,10 @@ function paintNotice() {
     const pastry = actionButton('Pastry party', () => startParty('pastry'));
     pastry.disabled = phones < 2;
     pastry.title = 'A 3-minute dessert rush: knead, stack and bake. It does not touch your campaign save.';
-    row.append(party, pastry, actionButton(relay && !ready ? 'Learn on this screen' : 'Learn the café', () => start(localMode(), true)));
+    const arcade = actionButton('Arcade party', () => startParty('arcade'));
+    arcade.disabled = phones < 2;
+    arcade.title = 'A 3-minute rush of new minigames: whack, sort, slide and make change. It does not touch your campaign save.';
+    row.append(party, pastry, arcade, actionButton(relay && !ready ? 'Learn on this screen' : 'Learn the café', () => start(localMode(), true)));
   } else if (isPaused() && !countingDown()) {
     $('notice').hidden = true;
     return;
@@ -740,7 +746,7 @@ function menuOptions(forPhone = false) {
   const previewDay = day + Number(resume?.phase === 'shop');
   if (phase === 'results') {
     return [
-      {id: 'again', label: 'Play again', detail: cafe.state.partyMenu === 'pastry' ? 'Another pastry party' : 'Another 3-minute rush', primary: true, disabled: phones < 2},
+      {id: 'again', label: 'Play again', detail: partyName(cafe.state.partyMenu) ? 'Another ' + partyName(cafe.state.partyMenu).toLowerCase() : 'Another 3-minute rush', primary: true, disabled: phones < 2},
       {id: 'campaign', label: 'Back to the café', detail: 'Story and menu'},
       ...(relay?.backToLobby ? [{id: 'lobby', label: 'Pick another game', detail: 'Back to the plaza'}] : []),
     ];
@@ -813,6 +819,8 @@ function menuOptions(forPhone = false) {
     : 'A 3-minute rush for 2 to 4 phones', primary: slotUsed && !ready && phones >= 2 && !!relay, disabled: phones < 2});
   options.push({id: 'pastry-party', label: 'Pastry party', detail: phones >= 2 ? 'Knead, stack and bake · ' + Math.min(4, phones) + ' players'
     : 'A dessert rush for 2 to 4 phones', disabled: phones < 2});
+  options.push({id: 'arcade-party', label: 'Arcade party', detail: phones >= 2 ? 'Whack, sort, slide and make change · ' + Math.min(4, phones) + ' players'
+    : 'A minigame rush for 2 to 4 phones', disabled: phones < 2});
   options.push({id: 'learn', label: 'Learn the café', detail: 'A short, untimed tutorial'});
   if (!forPhone) options.push({id: 'journal', label: 'Café journal', detail: 'Story, recipes and forever homes'});
   if (slotUsed && !godMode()) {
@@ -950,6 +958,7 @@ function chooseMenu(id) {
   if (id === 'screen') start('practice');
   if (id === 'party') startParty('rush');
   if (id === 'pastry-party') startParty('pastry');
+  if (id === 'arcade-party') startParty('arcade');
   if (id === 'learn') start(localMode(), true);
   if (id === 'journal') $('journal-open').click();
 }
@@ -1337,7 +1346,7 @@ function paintJournal() {
       const heading = element('strong', recipe.name, 'recipe-heading');
       heading.prepend(recipeArt(recipe.icon));
       const debut = expansionRecipe(id) ? shifts.findIndex(shift => shift[4].featured === id) : -1;
-      const availability = active.has(id) ? 'On the menu' : debut >= 0
+      const availability = id >= 19 ? 'Arcade party only' : active.has(id) ? 'On the menu' : debut >= 0
         ? chapterFor(debut).name + ' · Shift ' + (debut + 1) : 'Unlock in the campaign';
       card.append(heading, element('p', steps),
         element('p', availability + ' · $' + recipe.value, 'journal-stats'));
@@ -1407,7 +1416,7 @@ function paintPartyResults(report, stats) {
   actions.append(again, actionButton('Back to the campaign', leaveParty));
   if (relay?.backToLobby) actions.append(actionButton('Next game', () => relay.backToLobby()));
   body.append(starRow(stars), summary, objectives, crew, actions);
-  report.replaceChildren(element('span', (cafe.state.partyMenu === 'pastry' ? 'Pastry party · ' : 'Party shift · ') + cafe.state.crewSize + ' baristas', 'report-label'), title, body);
+  report.replaceChildren(element('span', (partyName(cafe.state.partyMenu) ?? 'Party shift') + ' · ' + cafe.state.crewSize + ' baristas', 'report-label'), title, body);
   again.focus({preventScroll: true});
 }
 
@@ -1759,7 +1768,7 @@ function startCountdown() {
   countdownEnd = performance.now() + 3000;
   const resumed = time > 0;
   stopCountdown = countdown(shell.querySelector('.arena'), {
-    kicker: party ? (cafe.state.partyMenu === 'pastry' ? 'Pastry party · ' : 'Party shift · ') + crewSize + ' baristas' : resumed ? 'Back on shift'
+    kicker: party ? (partyName(cafe.state.partyMenu) ?? 'Party shift') + ' · ' + crewSize + ' baristas' : resumed ? 'Back on shift'
       : day >= shifts.length ? 'Open café' : meta.finale ? 'Chapter finale · ' + chapterFor(day).name : 'Shift ' + (day + 1) + ' · ' + chapterFor(day).name,
     title: party ? 'Three-minute rush' : title,
     detail: party ? 'Serve, clear tables, and keep the crowd happy.' : meta.finale && !resumed
@@ -1906,7 +1915,7 @@ function render() {
       return tag;
     }));
   }
-  setText($('clock-label'), training ? 'Training' : phase === 'shop' || phase === 'final' ? 'Closed' : cafe.state.partyMenu === 'pastry' ? 'Pastry party' : name);
+  setText($('clock-label'), training ? 'Training' : phase === 'shop' || phase === 'final' ? 'Closed' : partyName(cafe.state.partyMenu) ?? name);
   $('cash').textContent = '$' + cash;
   $('homes').textContent = adopted.length + ' / ' + goal;
   const earningsGoal = (cafe.state.party ? partyGoals(cafe.state.crewSize, stats ?? {earned: 0, served: 0, cleaned: 0}, cafe.state.partyMenu)

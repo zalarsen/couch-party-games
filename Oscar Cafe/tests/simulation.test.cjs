@@ -662,6 +662,83 @@ test('the Pastry Cart unlocks its recipes in order and they play as everyday spe
   assert.equal(restored.state.resume.orders[0].recipe, 16);
 });
 
+test('the arcade party plays whack, sort, change and slide, and the café checks each result', () => {
+  const {workFor, slideBoard, slideSolved, whackWindow} = globalThis.oscarCafe;
+  // Any scramble is short and solvable: undoing the taps in reverse order solves it.
+  let seed = 7;
+  const random = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < 50; i++) {
+    const board = slideBoard(random);
+    assert.equal(slideSolved(board, []), false);
+    assert.equal(board.slice().sort().join(''), '012345678');
+  }
+  const cafe = createCafe({}, () => .5, false, {party: true, partyMenu: 'arcade'});
+  cafe.start();
+  const order = cafe.state.orders[0];
+  assert.ok([19, 20, 21, 22, 2].includes(order.recipe));
+  const open = (recipe, station) => {
+    Object.assign(order, {recipe, stage: 0, status: 'new'});
+    delete order.player;
+    delete order.pattern;
+    cafe.state.hands.fill(null);
+    if (cafe.state.crew[0].station !== 'tickets') walk(cafe, 0, 'tickets');
+    assert.equal(play(cafe, 0, 'claim', order.id), true);
+    if (cafe.state.crew[0].station !== station) walk(cafe, 0, station);
+    return workFor(order);
+  };
+  assert.equal(open(19, 'kitchen').kind, 'whack');
+  const go = (action, value) => play(cafe, 0, action, order.id, {attempt: order.attempt, ...value});
+  assert.equal(go('whack', {hits: 3, ms: 5000}), true);
+  assert.equal(order.lastMiss, true);
+  assert.equal(go('whack', {hits: 4, ms: whackWindow + 2000}), true);
+  assert.equal(order.lastMiss, true);
+  assert.equal(go('whack', {hits: 4.5, ms: 100}), false);
+  for (const hits of [4, 5, 6]) assert.equal(go('whack', {hits, ms: 6000}), true);
+  assert.equal(workFor(order).kind, 'stack');
+
+  assert.equal(open(20, 'espresso').kind, 'sort');
+  assert.equal(go('sort', {right: 4, wrong: 1}), true);
+  assert.equal(order.lastMiss, true);
+  for (const right of [4, 6, 8]) assert.equal(go('sort', {right, wrong: 0}), true);
+  assert.equal(workFor(order).kind, 'pour');
+
+  assert.equal(open(22, 'kitchen').kind, 'knead');
+  for (const taps of order.pattern.slice()) assert.equal(go('knead', {taps, ms: 2500}), true);
+  if (cafe.state.crew[0].station !== 'espresso') walk(cafe, 0, 'espresso');
+  const sums = order.pattern.slice();
+  assert.equal(workFor(order).kind, 'change');
+  assert.equal(go('change', {sum: sums[0] + 1}), true);
+  assert.equal(order.lastMiss, true);
+  for (const sum of sums) assert.equal(go('change', {sum}), true);
+  assert.equal(order.status, 'ready');
+
+  const slide = open(21, 'kitchen');
+  assert.equal(slide.kind, 'slide');
+  const board = order.pattern[0];
+  assert.equal(go('slide', {moves: [0, 1, 2]}), true);
+  assert.equal(order.lastMiss, true);
+  // Reverse the scramble: find a solving path by search over the tiny state space.
+  const solve = () => {
+    const key = b => b.join('');
+    const goal = '123456780', seen = new Map([[key(board), null]]), queue = [[board, []]];
+    while (queue.length) {
+      const [b, path] = queue.shift();
+      if (key(b) === goal) return path;
+      const gap = b.indexOf(0);
+      for (const cell of [gap % 3 ? gap - 1 : -1, gap % 3 < 2 ? gap + 1 : -1, gap > 2 ? gap - 3 : -1, gap < 6 ? gap + 3 : -1].filter(n => n >= 0)) {
+        const next = b.slice();
+        [next[gap], next[cell]] = [next[cell], next[gap]];
+        if (!seen.has(key(next))) { seen.set(key(next), 1); queue.push([next, [...path, cell]]); }
+      }
+    }
+  };
+  const moves = solve();
+  assert.ok(moves.length > 0 && moves.length <= 14);
+  assert.equal(go('slide', {moves}), true);
+  assert.equal(order.lastMiss, false);
+  assert.equal(workFor(order).kind, 'recipe');
+});
+
 test('VIP critics arrive from shift 3, wait a little less, and tip half the menu price', () => {
   const early = createCafe({day: 1}, () => .5);
   early.start();

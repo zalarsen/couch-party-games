@@ -40,7 +40,7 @@ const ingredientIcons = {
   Sesame: '🌾', 'Red bean': '🫘', Custard: '🍮', Chocolate: '🍫', 'Berry sauce': '🍒', Wafer: '🧇', Spoon: '🥄',
   Napkin: '🧻', Ribbon: '🎀', Icing: '🧁', Cinnamon: '🪵', Caramel: '🍯', Oats: '🌾', Banana: '🍌', Apple: '🍎', Pumpkin: '🎃',
   Marshmallow: '☁️', Sprinkles: '✨', Cherry: '🍒', Vanilla: '🌼', Rose: '🌹', Lavender: '💜', Coconut: '🥥',
-  Mango: '🥭', Kiwi: '🥝', Toast: '🍞', Egg: '🥚', Cheese: '🧀', Basil: '🌿', Tomato: '🍅', Sprig: '🌱',
+  Berry: '🍓', Pistachio: '🥜', Mango: '🥭', Kiwi: '🥝', Toast: '🍞', Egg: '🥚', Cheese: '🧀', Basil: '🌿', Tomato: '🍅', Sprig: '🌱',
 };
 export const ingredientIcon = name => ingredientIcons[name] ?? '•';
 
@@ -738,6 +738,7 @@ export function createCafeController(root, send, {haptics = true} = {}) {
     card.append(head, make('i', '', 'patience-strip'));
     if (status !== 'ready' && stageLabel !== recipe) card.append(make('p', stageLabel, 'minigame-label'));
     r.el.append(card);
+    if (status === 'prep') showTip(card, kind, step, attempt);
     const area = make('div', '', 'minigame-area');
     card.append(area);
     const builders = {
@@ -745,6 +746,7 @@ export function createCafeController(root, send, {haptics = true} = {}) {
       bake: buildBake, signal: buildTeam, sync: buildTeam, orbit: buildOrbit, balance: buildPuzzle, trail: buildPuzzle,
       measure: buildMeasure, whisk: buildWhisk, pack: buildPack, decorate: buildDecorate, pour: buildTiming, fizz: buildTiming,
       brew: buildTiming, recipe: buildIngredients, memory: buildIngredients,
+      whack: buildWhack, sort: buildSort, change: buildChange, slide: buildSlide,
     };
     if (status === 'ready') {
       area.append(make('p', 'Order ready!', 'ready-banner'));
@@ -828,6 +830,274 @@ export function createCafeController(root, send, {haptics = true} = {}) {
       peek(id, {kind: 'knead', fill: Math.min(1, taps / target), zone: [.97, 1]});
       if (taps >= target) finish();
     };
+  }
+
+  // A one-line how-to the first time each minigame shows up, remembered on this phone.
+  const kindTips = {
+    knead: 'Tap fast! Reach the count before the sand runs out.',
+    stack: 'Tap Drop when the sliding layer is over the plate.',
+    bake: 'Load the tray, then go do other work. Collect it when the oven rings.',
+    signal: 'One of you reads the clue, the other calls it out. Talk to each other!',
+    sync: 'Both baristas must act together. Call it out, then go!',
+    orbit: 'Tap when the comet crosses the gold window.',
+    balance: 'Pick weights that add up to the target.',
+    trail: 'Tap the tiles in order from the start to the end. Walls are off limits.',
+    measure: 'Fill to the line, then let go.',
+    whisk: 'Swipe around the bowl, or tap the marks in order.',
+    pack: 'Pack the box in ticket order.',
+    decorate: 'Copy the stencil: tap the same spots.',
+    pour: 'Hold to pour and let go in the green.', fizz: 'Stop in the green. Each round gets quicker.', brew: 'Stop each steep in the green.',
+    recipe: 'Tap the ingredients in order.', memory: 'Peek, then tap the toppings from memory.',
+    whack: 'Tap each mouse when it pops up. Be quick, they hide fast!',
+    sort: 'Tap Light or Dark to match each bean. One mistake and the batch is spoiled.',
+    change: 'Tap coins to add up the exact change, then press Give change.',
+    slide: 'Tap a macaron next to the gap to slide it. Put them in order, 1 to 8.',
+  };
+  const seenTips = (() => { try { return new Set(JSON.parse(localStorage.getItem('cafe-tips') || '[]')); } catch { return new Set(); } })();
+  const rememberTip = kind => { seenTips.add(kind); try { localStorage.setItem('cafe-tips', JSON.stringify([...seenTips])); } catch {} };
+  function showTip(card, kind, step, attempt) {
+    if (!kindTips[kind] || seenTips.has(kind)) return;
+    if (step > 0 || attempt > 0) return rememberTip(kind);   // they have clearly got the idea
+    const tip = make('div', '', 'kind-tip');
+    tip.append(make('span', kindTips[kind]));
+    const got = make('button', 'Got it', 'cafe-button quiet-button');
+    got.type = 'button';
+    got.onclick = () => { rememberTip(kind); tip.remove(); };
+    tip.append(got);
+    card.append(tip);
+  }
+
+  // Whack: mice pop out of a 3 x 3 board for a moment each. Hit enough of them before the sand runs out.
+  function buildWhack(area, r, {id, pattern, step, attempt, held}) {
+    const need = info.training ? 3 : pattern[step];
+    const limit = held.whackWindow ?? 9000, life = Math.max(620, 1050 - step * 140), spare = 4;
+    area.append(make('p', 'Round ' + (step + 1) + ' of ' + pattern.length + ' · Whack ' + need + ' mice before the sand runs out.', 'minigame-hint'));
+    if (held.lastMiss) area.append(make('p', 'They got away with the crumbs. Try again!', 'miss-note'));
+    const count = make('b', '🐭 0 / ' + need, 'whack-count');
+    const timer = make('div', '', 'knead-timer'), sand = make('i');
+    timer.append(sand);
+    const board = make('div', '', 'whack-board');
+    const holes = Array.from({length: 9}, () => {
+      const hole = make('button', '', 'whack-hole');
+      hole.type = 'button';
+      hole.setAttribute('aria-label', 'Mouse hole');
+      board.append(hole);
+      return hole;
+    });
+    const start = make('button', 'Start!', 'cafe-button primary big-action');
+    start.type = 'button';
+    area.append(count, timer, board, start);
+    let hits = 0, spawned = 0, begun = null, done = false, active = -1, hideTimer, popTimer, frame;
+    r.onCleanup(() => { clearTimeout(hideTimer); clearTimeout(popTimer); cancelAnimationFrame(frame); });
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(hideTimer);
+      clearTimeout(popTimer);
+      cancelAnimationFrame(frame);
+      holes.forEach(hole => { hole.disabled = true; hole.className = 'whack-hole'; hole.textContent = ''; });
+      const good = hits >= need;
+      feedback(good, good ? (hits >= need && spawned <= need + 1 ? '★ Pantry cleared!' : '✓ Mice chased off!') : '✗ They escaped');
+      peek(id, {kind: 'whack', fill: Math.min(1, hits / need)}, true);
+      lockUntilReply(r, [start]);
+      send({action: 'whack', target: id, value: {attempt, hits, ms: Math.round(performance.now() - begun)}});
+    };
+    const hide = () => {
+      if (active >= 0) { holes[active].className = 'whack-hole'; holes[active].textContent = ''; }
+      active = -1;
+    };
+    const pop = () => {
+      if (done) return;
+      hide();
+      if (spawned >= need + spare) return finish();
+      let cell;
+      do cell = Math.floor(Math.random() * 9); while (cell === active);
+      active = cell;
+      spawned++;
+      holes[cell].className = 'whack-hole up';
+      holes[cell].textContent = '🐭';
+      hideTimer = setTimeout(() => { hide(); popTimer = setTimeout(pop, 160); }, life);
+    };
+    holes.forEach((hole, index) => {
+      hole.onpointerdown = event => {
+        event.preventDefault();
+        if (done || begun === null || index !== active) return;
+        hits++;
+        clearTimeout(hideTimer);
+        hole.className = 'whack-hole hit';
+        hole.textContent = '💥';
+        active = -1;
+        tap(14);
+        count.textContent = '🐭 ' + hits + ' / ' + need;
+        peek(id, {kind: 'whack', fill: Math.min(1, hits / need)});
+        if (hits >= need) return setTimeout(finish, 180);
+        popTimer = setTimeout(pop, 220);
+      };
+    });
+    start.onclick = () => {
+      if (begun !== null) return;
+      begun = performance.now();
+      start.hidden = true;
+      const tick = now => {
+        const left = Math.max(0, 1 - (now - begun) / limit);
+        sand.style.transform = `scaleX(${left.toFixed(4)})`;
+        if (left <= 0) finish();
+        else frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
+      pop();
+    };
+  }
+
+  // Sort: beans roll in one at a time. Tap the bin that matches before the next one pushes it off the belt.
+  function buildSort(area, r, {id, pattern, step, attempt, held}) {
+    const goal = pattern[step], allow = Math.max(900, 1600 - step * 250);
+    area.append(make('p', 'Batch ' + (step + 1) + ' of ' + pattern.length + ' · Sort ' + goal + ' beans without a mistake.', 'minigame-hint'));
+    if (held.lastMiss) area.append(make('p', 'A bean landed in the wrong bin. New batch!', 'miss-note'));
+    const count = make('b', 'Sorted 0 / ' + goal, 'sort-count');
+    const timer = make('div', '', 'knead-timer'), sand = make('i');
+    timer.append(sand);
+    const belt = make('div', '', 'sort-belt'), bean = make('span', '', 'sort-bean');
+    belt.append(bean);
+    const bins = make('div', '', 'sort-bins');
+    const light = make('button', '☀ Light', 'cafe-button sort-bin light'), dark = make('button', '🌙 Dark', 'cafe-button sort-bin dark');
+    light.type = dark.type = 'button';
+    light.dataset.gamepad = dark.dataset.gamepad = '';
+    bins.append(light, dark);
+    area.append(count, timer, belt, bins);
+    let right = 0, wrong = 0, kind = Math.random() < .5 ? 'light' : 'dark', begun = false, done = false, since = 0, frame;
+    const show = () => { bean.className = 'sort-bean ' + kind; since = performance.now(); sand.style.transform = 'scaleX(1)'; };
+    show();
+    r.onCleanup(() => cancelAnimationFrame(frame));
+    const finish = () => {
+      if (done) return;
+      done = true;
+      cancelAnimationFrame(frame);
+      const good = wrong === 0 && right >= goal;
+      feedback(good, good ? (allow < 1300 ? '★ Sharp sorting!' : '✓ Sorted!') : '✗ Spoiled batch');
+      peek(id, {kind: 'sort', fill: Math.min(1, right / goal)}, true);
+      lockUntilReply(r, [light, dark]);
+      send({action: 'sort', target: id, value: {attempt, right, wrong}});
+    };
+    const tick = now => {
+      if (done) return;
+      const left = Math.max(0, 1 - (now - since) / allow);
+      sand.style.transform = `scaleX(${left.toFixed(4)})`;
+      if (left <= 0) { wrong++; bean.classList.add('lost'); return finish(); }
+      frame = requestAnimationFrame(tick);
+    };
+    const choose = which => () => {
+      if (done || light.disabled) return;
+      if (!begun) { begun = true; frame = requestAnimationFrame(tick); }
+      if (which !== kind) { wrong++; tap([40, 30, 40]); return finish(); }
+      right++;
+      tap(10);
+      count.textContent = 'Sorted ' + right + ' / ' + goal;
+      peek(id, {kind: 'sort', fill: Math.min(1, right / goal)});
+      if (right >= goal) return finish();
+      kind = Math.random() < .5 ? 'light' : 'dark';
+      belt.classList.remove('shift'); void belt.offsetWidth; belt.classList.add('shift');
+      show();
+    };
+    light.onclick = choose('light');
+    dark.onclick = choose('dark');
+  }
+
+  // Change: tap coins to count out exactly what the guest is owed.
+  function buildChange(area, r, {id, pattern, step, attempt, held}) {
+    const due = pattern[step], paid = due <= 7 ? 10 : 20, price = paid - due;
+    area.append(make('p', 'Guest ' + (step + 1) + ' of ' + pattern.length + ' · The order is $' + price + ' and they paid $' + paid + '.', 'minigame-hint'));
+    area.append(make('p', 'Count out $' + due + ' in change.', 'change-due'));
+    if (held.lastMiss) area.append(make('p', 'That was not the right change. Try again!', 'miss-note'));
+    const tray = make('div', '', 'change-tray'), total = make('b', '$0', 'change-total');
+    const pile = make('span', '', 'change-pile');
+    tray.append(pile, total);
+    const coinRow = make('div', '', 'change-coins');
+    const taken = [];
+    const paint = () => {
+      const sum = taken.reduce((a, b) => a + b, 0);
+      total.textContent = '$' + sum;
+      total.classList.toggle('over', sum > due);
+      pile.replaceChildren(...taken.map(value => make('i', '$' + value, 'coin coin-' + value)));
+      give.disabled = !taken.length;
+      peek(id, {kind: 'change', fill: Math.min(1, sum / due)});
+    };
+    for (const value of held.coins ?? [1, 2, 5]) {
+      const coin = make('button', '$' + value, 'coin-button coin-' + value);
+      coin.type = 'button';
+      coin.dataset.gamepad = '';
+      coin.onclick = () => { if (taken.length < 24) { taken.push(value); tap(8); paint(); } };
+      coinRow.append(coin);
+    }
+    const row = make('div', '', 'change-actions');
+    const undo = make('button', 'Undo', 'cafe-button quiet-button');
+    undo.type = 'button';
+    undo.onclick = () => { taken.pop(); paint(); };
+    const give = make('button', 'Give change', 'cafe-button primary big-action');
+    give.type = 'button';
+    give.dataset.gamepad = '';
+    row.append(undo, give);
+    area.append(tray, coinRow, row);
+    paint();
+    give.onclick = () => {
+      const sum = taken.reduce((a, b) => a + b, 0);
+      const good = sum === due;
+      feedback(good, good ? (taken.length <= Math.ceil(due / 5) + 1 ? '★ Exact, and tidy!' : '✓ Exact change!') : sum > due ? '✗ Too much' : '✗ Not enough');
+      peek(id, {kind: 'change', fill: 1}, true);
+      lockUntilReply(r, [give, undo]);
+      send({action: 'change', target: id, value: {attempt, sum}});
+    };
+  }
+
+  // Slide: a 3 x 3 box of macarons with one gap. Slide them into order. The café replays your taps to check.
+  function buildSlide(area, r, {id, pattern, attempt, held}) {
+    const start = pattern[0], hues = ['#ff8a8a', '#ffb86b', '#ffe36b', '#9fe37b', '#6fe3c9', '#6fb7ff', '#a58bff', '#ff8bd8'];
+    const neighbours = cell => [cell % 3 ? cell - 1 : -1, cell % 3 < 2 ? cell + 1 : -1, cell > 2 ? cell - 3 : -1, cell < 6 ? cell + 3 : -1].filter(n => n >= 0);
+    const draft = drafts.get('slide')?.key === id + '/' + attempt ? drafts.get('slide') : {key: id + '/' + attempt, board: [...start], moves: []};
+    drafts.set('slide', draft);
+    area.append(make('p', 'Put the macarons in order, 1 to 8, with the gap in the corner.', 'minigame-hint'));
+    if (held.lastMiss) area.append(make('p', 'Not in order yet. The box was reset. Try again!', 'miss-note'));
+    const box = make('div', '', 'slide-box');
+    const status = make('b', '', 'slide-count');
+    const reset = make('button', 'Reset box', 'cafe-button quiet-button');
+    reset.type = 'button';
+    area.append(box, status, reset);
+    let done = false;
+    const solved = () => draft.board.every((v, i) => v === (i + 1) % 9);
+    const paint = () => {
+      box.replaceChildren(...draft.board.map((tile, cell) => {
+        const node = make('button', tile ? String(tile) : '', 'slide-tile' + (tile ? '' : ' gap'));
+        node.type = 'button';
+        if (tile) { node.style.setProperty('--hue', hues[tile - 1]); node.dataset.gamepad = ''; node.setAttribute('aria-label', 'Macaron ' + tile); }
+        else node.disabled = true;
+        node.onclick = () => move(cell);
+        return node;
+      }));
+      const home = draft.board.filter((v, i) => v && v === i + 1).length;
+      status.textContent = 'Moves ' + draft.moves.length + ' · ' + home + ' of 8 in place';
+      peek(id, {kind: 'slide', fill: home / 8});
+    };
+    const move = cell => {
+      if (done) return;
+      const gap = draft.board.indexOf(0);
+      if (!neighbours(gap).includes(cell)) return;
+      [draft.board[gap], draft.board[cell]] = [draft.board[cell], draft.board[gap]];
+      draft.moves.push(cell);
+      tap(8);
+      paint();
+      if (solved() || draft.moves.length >= 80) finish();
+    };
+    const finish = () => {
+      done = true;
+      const good = solved();
+      feedback(good, good ? (draft.moves.length <= 30 ? '★ Tidy box!' : '✓ All in order!') : '✗ Too many moves');
+      peek(id, {kind: 'slide', fill: good ? 1 : .5}, true);
+      lockUntilReply(r, [reset]);
+      drafts.delete('slide');
+      send({action: 'slide', target: id, value: {attempt, moves: draft.moves}});
+    };
+    reset.onclick = () => { draft.board = [...start]; draft.moves = []; paint(); };
+    paint();
   }
 
   // Stack: a layer glides back and forth over the plate. Drop it when it is centred.
