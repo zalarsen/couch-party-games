@@ -11,11 +11,19 @@
 
   const settings = [
     {key: 'defender', label: 'Defender', options: [['random', 'Drawn at random'], ['cpu', 'CPU (everyone raids)']]},
+    {key: 'map', label: 'Map', options: [['random', 'Random'], ...sim.MAPS.map((m, i) => [i, m.course.name])]},
     {key: 'crew', label: 'CPU raiders', options: [[3, 'Fill to three'], [1, 'Only if needed'], [5, 'Fill to five']]},
   ];
   for (const setting of settings) setting.at = 0;
   const chosen = key => { const s = settings.find(x => x.key === key); return s.options[s.at][0]; };
 
+  // Anyone who has joined can be picked to defend by name.
+  function syncDefenders(list) {
+    const setting = settings[0], current = setting.options[setting.at][0];
+    setting.options = [...setting.options.slice(0, 2), ...list.map(s => [s.id, s.name + ' defends'])];
+    setting.at = Math.max(0, setting.options.findIndex(o => o[0] === current));
+    renderOptions();
+  }
   let game = null, mode = 'menu', paused = false, keyboardJoined = false, row = 0, banner = 0;
   let last = performance.now(), owed = 0, rematchAt = 0, finishAt = 0, rounds = 0, popups = [], note = '', noteUntil = 0;
   let cursor = 0, kind = 'cannon', soloDefends = false;
@@ -139,7 +147,10 @@
   // ---------- the round ----------
   // Whoever has defended least goes next; ties are drawn from a hat.
   function drawDefender(humans) {
-    if (chosen('defender') === 'cpu') return null;
+    const wanted = chosen('defender');
+    if (wanted === 'cpu') return null;
+    const named = humans.find(s => s.id === wanted);
+    if (named) return named;
     if (humans.length === 1) {   // alone, you take turns raiding and defending
       soloDefends = !soloDefends;
       return soloDefends ? null : humans[0];
@@ -161,7 +172,8 @@
     const keeper = drawDefender(humans);
     if (keeper) keeper.turns++;
     const players = humans.map(s => ({id: s.id}));
-    game = sim.create(players, {defender: keeper?.id, cpuRunners: chosen('crew')});
+    const map = chosen('map') === 'random' ? Math.floor(Math.random() * sim.MAPS.length) : chosen('map');
+    game = sim.create(players, {defender: keeper?.id, cpuRunners: chosen('crew'), map});
     cast = new Map(humans.map(s => [s.id, s]));
     game.runners.filter(r => r.cpu).forEach((r, i) => cast.set(r.id, {id: r.id, name: cpuNames[i % 4] + (i > 3 ? ' 2' : ''), color: palette[7 - i % 8], score: 0}));
     if (!keeper) cast.set(game.defender.id, {id: game.defender.id, name: 'THE WARDEN', color: '#ff5a5a', score: 0});
@@ -224,6 +236,7 @@
         case 'build': case 'upgrade': case 'sell':
           if (!e.hidden) sounds.play(e.type);   // hidden traps stay silent
           break;
+        case 'wreck': sounds.play('snap'); say('A raider wrecked a gold mine!', 1.8); break;
         case 'meteorCall': sounds.play('meteorCall'); break;
         case 'meteor': sounds.play('meteor'); break;
         case 'hurt': sounds.play('hurt'); buzz(e.runner.id, 90); break;
@@ -381,11 +394,11 @@
       note: performance.now() < noteUntil && defends ? note : ''};
     if (defends) {
       const d = game.defender;
-      return {...shared, gold: Math.floor(d.gold), income: sim.INCOME + game.wave, interest: Math.min(sim.INTEREST_CAP, Math.round(d.gold * sim.INTEREST)),
+      return {...shared, gold: Math.floor(d.gold), income: Math.round((sim.INCOME + game.wave + sim.mineRate(game)) * 10) / 10, interest: Math.min(sim.INTEREST_CAP, Math.round(d.gold * sim.INTEREST)),
         meteorCost: sim.METEOR.cost, meteorWait: Math.ceil(d.cooldown),
         pads: sim.COURSE.pads.map(p => [p.id, p.type, p.x, p.y, p.z]),
-        shop: Object.entries(sim.TOWERS).map(([id, t]) => [id, t.name, t.pad, t.cost, t.text]),
-        towers: game.towers.map(t => [t.pad, t.kind, t.level, t.level < 3 ? sim.upgradeCost(t) : 0, Math.round(t.paid * sim.SELL)])};
+        shop: Object.entries(sim.TOWERS).map(([id, t]) => [id, t.name, t.pad, t.cost, t.text, sim.effect(id, 1)]),
+        towers: game.towers.map(t => [t.pad, t.kind, t.level, t.level < 3 ? sim.upgradeCost(t) : 0, Math.round(t.paid * sim.SELL), sim.effect(t.kind, t.level), t.level < 3 ? sim.effect(t.kind, t.level + 1) : ''])};
     }
     const trap = game.towers.find(t => t.pad === runner.intel && !t.seen);
     return {...shared, health: runner.hp, shield: runner.shield, down: runner.down > 0, me: [round(runner.x), round(runner.y), round(runner.z)],
@@ -407,6 +420,7 @@
     const signature = JSON.stringify(list.map(s => [s.name, s.score]));
     if ($('#roster').dataset.signature !== signature) {
       $('#roster').dataset.signature = signature;
+      syncDefenders(list);
       $('#roster').replaceChildren(...list.map(s => {
         const li = gameElement('li', {text: s.name + (s.score ? ` · ${s.score}` : '')});
         li.style.setProperty('--c', s.color);

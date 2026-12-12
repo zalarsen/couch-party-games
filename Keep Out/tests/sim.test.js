@@ -7,14 +7,15 @@ const random = () => (n = (n * 9301 + 49297) % 233280) / 233280;
 const skip = (state, phase) => { while (state.phase !== phase && state.phase !== 'over') sim.step(state, {}); };
 
 // With nothing in the way, CPU runners climb the whole fortress without falling and break the crystal.
-{
-  const state = sim.create([], {random});
+for (const map of sim.MAPS.keys()) {
+  const state = sim.create([], {random, map});
   state.defender.cpu = false;
   let falls = 0;
   while (state.phase !== 'over') falls += sim.step(state).filter(e => e.type === 'ko').length;
-  assert.strictEqual(falls, 0, 'runners can do the course');
+  assert.strictEqual(falls, 0, 'runners can do ' + sim.COURSE.name);
   assert.strictEqual(state.winner, 'runners');
 }
+sim.setCourse(0);
 
 // Orders are checked: money, pad type, occupancy, phase and junk.
 {
@@ -58,6 +59,7 @@ const skip = (state, phase) => { while (state.phase !== phase && state.phase !==
 
 // Every tower hurts or moves a runner who stands in its way.
 for (const [kind, spec] of Object.entries(sim.TOWERS)) {
+  if (kind === 'mine') continue;
   const state = sim.create([{id: 'a'}], {random, cpuRunners: 1});
   const r = state.runners[0];
   state.defender.cpu = false;
@@ -77,6 +79,44 @@ for (const [kind, spec] of Object.entries(sim.TOWERS)) {
   }
   assert(affected, kind + ' does its job');
 }
+
+// Gold mines pay while the round runs, and a raider who lingers wrecks one.
+{
+  const state = sim.create([{id: 'd'}, {id: 'a'}], {random, defender: 'd', cpuRunners: 1});
+  const plot = sim.COURSE.pads.find(p => p.type === 'mine');
+  assert(!sim.command(state, {type: 'build', pad: sim.COURSE.pads.find(p => p.type === 'floor').id, kind: 'mine'}), 'mines need a mine plot');
+  assert(!sim.command(state, {type: 'build', pad: plot.id, kind: 'hammer'}), 'floor towers do not fit a mine plot');
+  skip(state, 'build');
+  assert(sim.command(state, {type: 'build', pad: plot.id, kind: 'mine'}));
+  const gold = state.defender.gold;
+  for (let i = 0; i < 120; i++) sim.step(state, {});
+  assert(state.defender.gold > gold + 2 * sim.MINE.rate[1] * .9, 'a mine pays in the break');
+  assert(sim.mineRate(state) === sim.MINE.rate[1]);
+  skip(state, 'raid');
+  const r = state.runners[0];
+  Object.assign(r, {x: plot.x, y: plot.y, z: plot.z, vx: 0, vz: 0, ground: sim.COURSE.solids.find(s => plot.x > s.x0 && plot.x < s.x1 && plot.z > s.z0 && plot.z < s.z1 && s.y === plot.y), safe: 99});
+  for (let i = 0; i < 60 * 2; i++) { Object.assign(r, {x: plot.x, y: plot.y, z: plot.z, vy: 0}); sim.step(state, {a: {x: 0, y: 0}}); }
+  assert(!sim.towerAt(state, plot.id) && state.defender.stats.wrecked === 1, 'a raider can wreck it');
+}
+
+// A sprung spring throws the raider off the path, never up onto a higher tier, on every map.
+for (const map of sim.MAPS.keys()) for (const pad of (sim.setCourse(map), sim.COURSE.pads).filter(p => p.type === 'floor' && p.y < 5)) {
+  const state = sim.create([{id: 'a'}], {random, cpuRunners: 1, map});
+  state.defender.cpu = false;
+  state.defender.gold = 999;
+  const r = state.runners[0];
+  skip(state, 'build');
+  assert(sim.command(state, {type: 'build', pad: sim.COURSE.pads[pad.id].id, kind: 'spring'}));
+  skip(state, 'raid');
+  const ground = sim.COURSE.solids.find(s => pad.x > s.x0 && pad.x < s.x1 && pad.z > s.z0 && pad.z < s.z1 && s.y === pad.y);
+  Object.assign(r, {x: pad.x, y: pad.y, z: pad.z, vx: 3, vz: 0, ground, safe: 0, check: 0});
+  let best = pad.y;
+  for (let i = 0; i < 90; i++) { sim.step(state, {a: {x: 0, y: 0}}); best = Math.max(best, r.y); }
+  assert(best < pad.y + 2.2, 'springs cannot launch past a tier step');
+  assert(!r.ground || r.y <= pad.y + .01, 'and never land on higher ground');
+  assert(Math.abs(r.x - pad.x) < 1.5, 'and carry no forward speed');
+}
+sim.setCourse(0);
 
 // Jump plus dive must not climb a whole tier and skip the course.
 for (const [y, z] of [[0, 4], [2.4, -2.5]]) for (let when = 14; when < 34; when++) for (let back = 0; back < 3; back += .1) {

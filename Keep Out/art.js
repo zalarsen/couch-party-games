@@ -51,93 +51,114 @@
     const lips = [lit('#35d0b0', .45), lit('#ffb03a', .45), lit('#c07bff', .45)];
     const lipFor = y => lips[y < 2 ? 0 : y < 4.4 ? 1 : 2];
 
-    // ---------- the fortress ----------
-    for (const s of COURSE.solids) {
-      const w = s.x1 - s.x0, d = s.z1 - s.z0, x = (s.x0 + s.x1) / 2, z = (s.z0 + s.z1) / 2;
-      mesh(shape.box, side, scene, [x, s.y - .42, z], [w, .6, d]);
-      const nx = Math.max(1, Math.round(w / 2)), nz = Math.max(1, Math.round(d / 2));
-      for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++)
-        mesh(shape.box, stone[(i * 2 + k + Math.round(s.y)) % 3], scene, [s.x0 + (i + .5) * w / nx, s.y - .08, s.z0 + (k + .5) * d / nz], [w / nx - .06, .16, d / nz - .06]);
-      mesh(shape.box, lipFor(s.y), scene, [x, s.y - .2, s.z1 + .02], [w, .12, .08]);
-      if (w < 6 || d < 4) continue;
-      for (let i = 0, n = Math.round(w / 4); i < n; i++) {
-        const h = 1.6 + (i * 7 + Math.round(w)) % 3 * .7;
-        mesh(shape.keel, rock, scene, [s.x0 + (i + .5) * w / n, s.y - .72 - h / 2, z], [w / n * .55, h, d * .42], false).rotation.x = Math.PI;
-      }
-    }
-    // Perches for the side towers.
-    for (const p of COURSE.pads) if (p.type === 'side') {
-      mesh(shape.tube, side, scene, [p.x, p.y - .25, p.z], [1.05, .5, 1.05]);
-      mesh(shape.keel, rock, scene, [p.x, p.y - 1.2, p.z], [.95, 1.4, .95], false).rotation.x = Math.PI;
-    }
-    // Drifting rubble and stars far below, so the fortress reads as floating.
-    for (let i = 0; i < 26; i++) {
-      const a = i * 2.4;
-      mesh(shape.rock, rock, scene, [Math.cos(a) * (12 + i * 1.4), -12 - (i * 5) % 17, Math.sin(a) * (8 + i)], .5 + i % 4 * .45, false).rotation.set(a, i, 0);
-    }
-    const starAt = new Float32Array(350 * 3);
-    for (let i = 0; i < 350; i++) starAt.set([(Math.random() - .5) * 160, -18 - Math.random() * 35, (Math.random() - .6) * 130], i * 3);
-    const starGeometry = new THREE.BufferGeometry();
-    starGeometry.setAttribute('position', new THREE.BufferAttribute(starAt, 3));
-    scene.add(new THREE.Points(starGeometry, new THREE.PointsMaterial({color: '#9fb0ff', size: .3, fog: false})));
-
-    const movers = COURSE.movers.map(m => {
-      const g = group(), w = m.x1 - m.x0, d = m.z1 - m.z0, trim = lit(m.move.axis === 'y' ? '#ff7ad9' : '#55e6ff', .9);
-      mesh(shape.box, wood, g, [0, -.2, 0], [w, .4, d]);
-      for (const z of [-1, 1]) mesh(shape.box, trim, g, [0, -.02, z * (d / 2 - .08)], [w, .1, .16]);
-      for (const x of [-1, 1]) mesh(shape.box, trim, g, [x * (w / 2 - .08), -.02, 0], [.16, .1, d]);
-      mesh(shape.gem, trim, g, [0, -.7, 0], [.35, .55, .35]);
-      return g;
-    });
-
-    const flags = COURSE.checkpoints.map((c, i) => {
-      const at = [c.x - 1.6, c.y, c.z - 1.8];
-      mesh(shape.tube, iron, scene, [at[0], at[1] + 1.1, at[2]], [.07, 2.2, .07]);
-      return mesh(shape.box, i ? white : lips[0], scene, [at[0] + .48, at[1] + 1.85, at[2]], [.9, .55, .06]);
-    });
-
-    const gate = group(scene, -13.5, 0, 6.5);
-    for (let z = -2.4; z <= 2.4; z += .6) {
-      mesh(shape.tube, iron, gate, [0, 1.15, z], [.08, 2.3, .08]);
-      mesh(shape.cone, gold, gate, [0, 2.45, z], [.13, .3, .13]);
-    }
-    for (const y of [.5, 1.7]) mesh(shape.box, iron, gate, [0, y, 0], [.14, .14, 5]);
-    for (const z of [3.9, 9.1]) {
-      mesh(shape.box, side, scene, [-13.5, 1.2, z], [.7, 2.8, .5]);
-      mesh(shape.gem, lips[1], scene, [-13.5, 3, z], [.25, .4, .25]);
-    }
-
-    // The keep and its crystal.
-    const C = COURSE.crystal;
-    for (const [x, z, h] of [[12.5, -9.5, 3], [20.5, -9.5, 3], [20.5, -3.5, 1.4]]) {
-      mesh(shape.tube, side, scene, [x, C.y + h / 2, z], [.55, h, .55]);
-      mesh(shape.cone, red, scene, [x, C.y + h + .55, z], [.8, 1.1, .8]);
-    }
-    mesh(shape.box, side, scene, [16.5, C.y + .55, -9.8], [7, 1.1, .4]);
-    for (let x = 13.5; x < 20; x += 1.5) mesh(shape.box, stone[2], scene, [x, C.y + 1.3, -9.8], [.7, .45, .45]);
-    flat(shape.halo, lips[2], scene, [C.x, C.y + .03, C.z], 1.4);
-    const heart = lit('#5ff2ff', .9), crystal = mesh(shape.gem, heart, scene, [C.x, C.y + 1.7, C.z], [.8, 1.3, .8]);
-    const aura = mesh(shape.ball, glow('#5ff2ff', .13, {blending: THREE.AdditiveBlending}), scene, [C.x, C.y + 1.7, C.z], 1.6);
-    const shards = Array.from({length: 12}, () => mesh(shape.gem, heart, scene, [0, 0, 0], [.14, .28, .14]));
-    const healthy = new THREE.Color('#5ff2ff'), dying = new THREE.Color('#ff2b4d');
-
+    // ---------- the map: rebuilt whenever a different fortress is chosen ----------
+    const heart = lit('#5ff2ff', .9), healthy = new THREE.Color('#5ff2ff'), dying = new THREE.Color('#ff2b4d');
     const bubble = glow('#7fd8ff', .26, {blending: THREE.AdditiveBlending});
-    const shields = COURSE.shields.map(s => {
-      const g = group(scene, s.x, s.y, s.z);
-      mesh(shape.gem, lit('#6fc8ff', .8), g, [0, .9, 0], [.38, .5, .18]);
-      mesh(shape.ring, gold, g, [0, .9, 0], .6, false);
-      return g;
-    });
+    const padSkin = {floor: glow('#ffe08a', .4), side: glow('#8affc8', .4), drop: glow('#ff9a7a', .45), mine: glow('#ffd45c', .5)};
+    let world, movers, flags, gate, C, crystal, aura, shards, shields, pads, builtFor = null;
+    const FRAME = [];
+    const towers = new Map();   // "pad:kind" -> parts, made on first sight and reused until the map changes
+    function build() {
+      if (world) scene.remove(world);
+      for (const t of towers.values()) scene.remove(t.g);
+      towers.clear();
+      world = new THREE.Group();
+      scene.add(world);
+      builtFor = COURSE.name;
+      const sx = COURSE.sx, sz = COURSE.sz;
+      scene.background.set(COURSE.sky);
+      scene.fog.color.set(COURSE.sky);
+      FRAME.length = 0;
+      for (const x of [-21.4, 21.4]) FRAME.push([x, -.5, 12.5 * sz], [x, 0, 4 * sz], [x, 4.8, -10 * sz], [x, 6, -4 * sz]);
+      for (const x of [-12, 12.5, 20.5]) FRAME.push([x * sx, x < 0 ? 5 : 10, -10 * sz]);
+      // ---------- the fortress ----------
+      for (const s of COURSE.solids) {
+        const w = s.x1 - s.x0, d = s.z1 - s.z0, x = (s.x0 + s.x1) / 2, z = (s.z0 + s.z1) / 2;
+        mesh(shape.box, side, world, [x, s.y - .42, z], [w, .6, d]);
+        const nx = Math.max(1, Math.round(w / 2)), nz = Math.max(1, Math.round(d / 2));
+        for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++)
+          mesh(shape.box, stone[(i * 2 + k + Math.round(s.y)) % 3], world, [s.x0 + (i + .5) * w / nx, s.y - .08, s.z0 + (k + .5) * d / nz], [w / nx - .06, .16, d / nz - .06]);
+        mesh(shape.box, lipFor(s.y), world, [x, s.y - .2, s.z1 + .02], [w, .12, .08]);
+        if (w < 6 || d < 4) continue;
+        for (let i = 0, n = Math.round(w / 4); i < n; i++) {
+          const h = 1.6 + (i * 7 + Math.round(w)) % 3 * .7;
+          mesh(shape.keel, rock, world, [s.x0 + (i + .5) * w / n, s.y - .72 - h / 2, z], [w / n * .55, h, d * .42], false).rotation.x = Math.PI;
+        }
+      }
+      // Perches for the side towers.
+      for (const p of COURSE.pads) if (p.type === 'side') {
+        mesh(shape.tube, side, world, [p.x, p.y - .25, p.z], [1.05, .5, 1.05]);
+        mesh(shape.keel, rock, world, [p.x, p.y - 1.2, p.z], [.95, 1.4, .95], false).rotation.x = Math.PI;
+      }
+      // Drifting rubble and stars far below, so the fortress reads as floating.
+      for (let i = 0; i < 26; i++) {
+        const a = i * 2.4;
+        mesh(shape.rock, rock, world, [Math.cos(a) * (12 + i * 1.4), -12 - (i * 5) % 17, Math.sin(a) * (8 + i)], .5 + i % 4 * .45, false).rotation.set(a, i, 0);
+      }
+      const starAt = new Float32Array(350 * 3);
+      for (let i = 0; i < 350; i++) starAt.set([(Math.random() - .5) * 160, -18 - Math.random() * 35, (Math.random() - .6) * 130], i * 3);
+      const starGeometry = new THREE.BufferGeometry();
+      starGeometry.setAttribute('position', new THREE.BufferAttribute(starAt, 3));
+      world.add(new THREE.Points(starGeometry, new THREE.PointsMaterial({color: '#9fb0ff', size: .3, fog: false})));
 
-    // ---------- pads ----------
-    const padSkin = {floor: glow('#ffe08a', .4), side: glow('#8affc8', .4), drop: glow('#ff9a7a', .45)};
-    const pads = COURSE.pads.map(p => {
-      const g = group(scene, p.x, p.y + .04, p.z);
-      flat(shape.halo, padSkin[p.type], g, [0, 0, 0], .8);
-      mesh(shape.box, padSkin[p.type], g, [0, 0, 0], [.5, .02, .1]);
-      mesh(shape.box, padSkin[p.type], g, [0, 0, 0], [.1, .02, .5]);
-      return g;
-    });
+      movers = COURSE.movers.map(m => {
+        const g = group(world), w = m.x1 - m.x0, d = m.z1 - m.z0, trim = lit(m.move.axis === 'y' ? '#ff7ad9' : '#55e6ff', .9);
+        mesh(shape.box, wood, g, [0, -.2, 0], [w, .4, d]);
+        for (const z of [-1, 1]) mesh(shape.box, trim, g, [0, -.02, z * (d / 2 - .08)], [w, .1, .16]);
+        for (const x of [-1, 1]) mesh(shape.box, trim, g, [x * (w / 2 - .08), -.02, 0], [.16, .1, d]);
+        mesh(shape.gem, trim, g, [0, -.7, 0], [.35, .55, .35]);
+        return g;
+      });
+
+      flags = COURSE.checkpoints.map((c, i) => {
+        const at = [c.x - 1.6, c.y, c.z - 1.8];
+        mesh(shape.tube, iron, world, [at[0], at[1] + 1.1, at[2]], [.07, 2.2, .07]);
+        return mesh(shape.box, i ? white : lips[0], world, [at[0] + .48, at[1] + 1.85, at[2]], [.9, .55, .06]);
+      });
+
+      gate = group(world, COURSE.gate.x + .5 * sx, 0, COURSE.gate.z);
+      for (let z = -2.4; z <= 2.4; z += .6) {
+        mesh(shape.tube, iron, gate, [0, 1.15, z], [.08, 2.3, .08]);
+        mesh(shape.cone, gold, gate, [0, 2.45, z], [.13, .3, .13]);
+      }
+      for (const y of [.5, 1.7]) mesh(shape.box, iron, gate, [0, y, 0], [.14, .14, 5]);
+      for (const z of [COURSE.gate.z - 2.6, COURSE.gate.z + 2.6]) {
+        mesh(shape.box, side, world, [COURSE.gate.x + .5 * sx, 1.2, z], [.7, 2.8, .5]);
+        mesh(shape.gem, lips[1], world, [COURSE.gate.x + .5 * sx, 3, z], [.25, .4, .25]);
+      }
+
+      // The keep and its crystal.
+      C = COURSE.crystal;
+      for (const [bx, bz, h] of [[12.5, -9.5, 3], [20.5, -9.5, 3], [20.5, -3.5, 1.4]]) {
+        const x = bx * sx, z = bz * sz;
+        mesh(shape.tube, side, world, [x, C.y + h / 2, z], [.55, h, .55]);
+        mesh(shape.cone, red, world, [x, C.y + h + .55, z], [.8, 1.1, .8]);
+      }
+      mesh(shape.box, side, world, [16.5 * sx, C.y + .55, -9.8 * sz], [7, 1.1, .4]);
+      for (let x = 13.5; x < 20; x += 1.5) mesh(shape.box, stone[2], world, [x * sx, C.y + 1.3, -9.8 * sz], [.7, .45, .45]);
+      flat(shape.halo, lips[2], world, [C.x, C.y + .03, C.z], 1.4);
+      crystal = mesh(shape.gem, heart, world, [C.x, C.y + 1.7, C.z], [.8, 1.3, .8]);
+      aura = mesh(shape.ball, glow('#5ff2ff', .13, {blending: THREE.AdditiveBlending}), world, [C.x, C.y + 1.7, C.z], 1.6);
+      shards = Array.from({length: 12}, () => mesh(shape.gem, heart, world, [0, 0, 0], [.14, .28, .14]));
+
+      shields = COURSE.shields.map(s => {
+        const g = group(world, s.x, s.y, s.z);
+        mesh(shape.gem, lit('#6fc8ff', .8), g, [0, .9, 0], [.38, .5, .18]);
+        mesh(shape.ring, gold, g, [0, .9, 0], .6, false);
+        return g;
+      });
+
+      // ---------- pads ----------
+      pads = COURSE.pads.map(p => {
+        const g = group(world, p.x, p.y + .04, p.z);
+        flat(shape.halo, padSkin[p.type], g, [0, 0, 0], .8);
+        mesh(shape.box, padSkin[p.type], g, [0, 0, 0], [.5, .02, .1]);
+        mesh(shape.box, padSkin[p.type], g, [0, 0, 0], [.1, .02, .5]);
+        return g;
+      });
+    }
+    build();
+
     const pick = group();
     const pickRing = flat(shape.halo, glow('#ffffff', .95), pick, [0, .08, 0], 1.2);
     const pickGem = mesh(shape.gem, lit('#ffffff', .8), pick, [0, 2, 0], [.3, .5, .3], false);
@@ -196,6 +217,17 @@
         for (let i = 0; i < 7; i++) mesh(shape.gem, frost, sheet, [Math.cos(i * 2.4) * .8, .06, Math.sin(i * 2.4) * .8], [.07, .14, .07]);
         return {sheet};
       },
+      mine(g) {
+        mesh(shape.box, side, g, [0, .12, 0], [1.7, .24, 1.7]);
+        mesh(shape.box, wood, g, [-.45, .65, 0], [.12, 1.1, .12]);
+        mesh(shape.box, wood, g, [.45, .65, 0], [.12, 1.1, .12]);
+        mesh(shape.box, wood, g, [0, 1.25, 0], [1.1, .12, .14]);
+        const wheel = group(g, 0, .75, 0);
+        mesh(shape.ring, gold, wheel, [0, 0, 0], .42);
+        for (let i = 0; i < 4; i++) mesh(shape.box, gold, wheel, [0, 0, 0], [.04, .8, .04]).rotation.z = i * Math.PI / 4;
+        const nuggets = [[-.4, .36, .5], [.1, .36, .6], [.5, .36, .45], [0, .55, .55]].map(([x, y, z]) => mesh(shape.rock, gold, g, [x, y, z], .2));
+        return {wheel, nuggets};
+      },
       boulder(g) {
         const chute = group(g);
         for (const z of [-1.35, 1.35]) {
@@ -206,7 +238,6 @@
         return {chute};
       },
     };
-    const towers = new Map();   // "pad:kind" -> parts, made on first sight and reused ever after
     function tower(t) {
       const key = t.pad + ':' + t.kind;
       let parts = towers.get(key);
@@ -237,7 +268,13 @@
         p.plate.position.y = .16 + up;
         p.coils.forEach((coil, i) => { coil.position.y = .08 + (up + .06) * i / 3; });
       } else if (t.kind === 'ice') p.sheet.scale.set(1.8 + t.level * .5, 1, 1.8 + t.level * .5);
-      else {
+      else if (t.kind === 'mine') {
+        p.wheel.rotation.z = clock * (1 + t.level);
+        const shake = t.wreck ? Math.sin(clock * 60) * .06 * t.wreck : 0;
+        p.g.position.x = t.x + shake;
+        p.nuggets.forEach((n, i) => { n.visible = i <= t.level; });
+      }
+      else if (t.kind === 'boulder') {
         p.chute.rotation.y = t.dir < 0 ? Math.PI : 0;
         p.chute.position.y = still ? 0 : Math.sin(p.kick * 30) * p.kick * .12;
       }
@@ -336,6 +373,7 @@
       else if (e.type === 'shield') burst(r.x, r.y + 1, r.z, '#7fd8ff', 30, 3);
       else if (e.type === 'checkpoint') burst(r.x, r.y + 1.2, r.z, '#ffe27a', 40, 4);
       else if (e.type === 'strike') { burst(C.x, C.y + 1.7, C.z, '#5ff2ff', 90, 9); burst(C.x, C.y + 1.7, C.z, '#ff4a6a', 40, 6); flash = 1; jolt(.6); }
+      else if (e.type === 'wreck') { const p = COURSE.pads[e.pad]; burst(p.x, p.y + .8, p.z, '#ffc84a', 50, 6); jolt(.3); }
       else if (e.type === 'meteorCall') burst(e.x, e.y + .2, e.z, '#ff7a2a', 20, 3);
       else if (e.type === 'meteor') { burst(e.x, e.y + .3, e.z, '#ff7a2a', 90, 9); burst(e.x, e.y + .3, e.z, '#ffe08a', 30, 5); jolt(.7); }
       else if (e.type === 'over') { for (let i = 0; i < 5; i++) burst(C.x - i * 7, C.y + 2, C.z + i * 3, e.winner === 'runners' ? spare[i] : '#ffc84a', 60, 8); jolt(.5); }
@@ -354,9 +392,6 @@
 
     // ---------- camera ----------
     // Points that must stay on screen: path edges, side perches, the keep's roofs.
-    const FRAME = [];
-    for (const x of [-21.4, 21.4]) FRAME.push([x, -.5, 12.5], [x, 0, 4], [x, 4.8, -10], [x, 6, -4]);
-    for (const x of [-12, 12.5, 20.5]) FRAME.push([x, x < 0 ? 5 : 10, -10]);
     const eye = new THREE.Vector3(), look = new THREE.Vector3(), wantEye = new THREE.Vector3(), wantLook = new THREE.Vector3();
     const HOME = [0, 2, 0], PITCH = .82;
     let width = 1, height = 1;
@@ -398,6 +433,7 @@
 
     // ---------- every frame ----------
     function draw(state, now, dt, view) {
+      if (builtFor !== COURSE.name) { build(); snap = true; }
       clock += dt;
       if (state !== shown) {   // a new round: nothing from the last one carries over
         shown = state;

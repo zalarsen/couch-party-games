@@ -9,6 +9,12 @@ export function installKeepoutPhone({actions, send}) {
     ${game} #actions { grid-area: 1 / 3; --face-size: clamp(46px, min(11cqw, calc(var(--play-height) / 2.7)), 96px); }
     ${def} #controls { grid-template-columns: minmax(0, 1fr); }
     ${def} :is(#movement, #actions) { display: none; }
+    /* Raiders get big buttons; with the minimap off they get huge ones. */
+    ${game}[data-keepout="runner"] #controls { grid-template-columns: .8fr 1.1fr 1.25fr; }
+    ${game}[data-keepout="runner"] #actions { --face-size: clamp(64px, min(15cqw, calc(var(--play-height) / 1.9)), 124px); }
+    ${game}[data-keepout="runner"][data-ko-map="off"] #controls { grid-template-columns: .9fr .6fr 1.7fr; }
+    ${game}[data-keepout="runner"][data-ko-map="off"] #actions { --face-size: clamp(84px, min(24cqw, calc(var(--play-height) / 1.5)), 176px); }
+    #keepout .ko-toggle { padding: 4px 12px; font-size: .75rem; border-radius: 99px; }
     #keepout { grid-area: 1 / 2; display: grid; justify-items: center; gap: 3px; width: 100%; min-width: 0; text-align: center; }
     ${def} #keepout { grid-area: 1 / 1; grid-template-columns: minmax(0, 1fr) clamp(210px, 36cqw, 330px); align-items: center; gap: 8px; }
     #keepout [hidden] { display: none !important; }
@@ -42,6 +48,10 @@ export function installKeepoutPhone({actions, send}) {
   };
   const root = el('div');
   root.id = 'keepout';
+  let mapOn = localStorage.getItem('keepoutMap') !== 'off';
+  const toggle = el('button', 'ko-toggle', root);
+  toggle.type = 'button';
+  toggle.addEventListener('click', () => { mapOn = !mapOn; localStorage.setItem('keepoutMap', mapOn ? 'on' : 'off'); render(); });
   const mapBox = el('div', 'ko-map', root), canvas = el('canvas', '', mapBox), warn = el('div', 'ko-warn', mapBox);
   const side = el('div', 'ko-side', root);
   const message = el('div', 'ko-message', root);
@@ -104,12 +114,13 @@ export function installKeepoutPhone({actions, send}) {
   };
   const point = (x, z) => [(x + 22) * 20, (z + 13) * 20];
 
-  const SHORT = {cannon: 'CAN', fan: 'FAN', hammer: 'HAM', spikes: 'SPK', spring: 'SPR', ice: 'ICE', boulder: 'BLD'};
+  const SHORT = {cannon: 'CAN', fan: 'FAN', hammer: 'HAM', spikes: 'SPK', spring: 'SPR', ice: 'ICE', boulder: 'BLD', mine: 'MINE'};
   function pad([id, type, x, , z]) {
     const [px, py] = point(x, z), tower = info.towers.find(t => t[0] === id);
     if (id === selected) disc(px, py, 34, '#ffffffaa');
     ctx.beginPath();
     if (type === 'side') ctx.arc(px, py, 22, 0, Math.PI * 2);
+    else if (type === 'mine') { for (let i = 0; i < 6; i++) ctx[i ? 'lineTo' : 'moveTo'](px + Math.cos(i * Math.PI / 3) * 25, py + Math.sin(i * Math.PI / 3) * 25); ctx.closePath(); }
     else if (type === 'drop') { ctx.moveTo(px, py - 27); ctx.lineTo(px + 27, py); ctx.lineTo(px, py + 27); ctx.lineTo(px - 27, py); ctx.closePath(); }
     else ctx.rect(px - 21, py - 21, 42, 42);
     ctx.fillStyle = tower ? '#f2c45a' : '#12141daa'; ctx.fill();
@@ -183,7 +194,7 @@ export function installKeepoutPhone({actions, send}) {
     manage.hidden = !tower;
     if (tower) {
       const [, , level, cost, value] = tower;
-      text(upgrade, cost ? `Upgrade ${cost}g` : 'Max level');
+      text(upgrade, cost ? `Upgrade to L${level + 1} · ${cost}g` : 'Max level');
       text(sell, `Sell +${value}g`);
       upgrade.disabled = !cost || cost > info.gold || level >= 3;
     }
@@ -195,7 +206,7 @@ export function installKeepoutPhone({actions, send}) {
     text(head, `${info.gold}g · Wave ${info.wave}/${info.waves} · ${info.phase} ${Math.ceil(info.left)}s`);
     text(sub, `Crystal ${info.hp}/${info.maxHp} · +${info.income}g/s in raids · save for +${info.interest}g interest`);
     const card = tower && cards.get(tower[1]);
-    text(tip, card ? `${card.name} level ${tower[2]}. ${card.about}`
+    text(tip, tower ? `${card.name} L${tower[2]}: ${tower[5]}.${tower[6] ? ` Upgrade → ${tower[6]}.` : ' Fully upgraded.'}`
       : spot ? 'Tap a card to build it here.'
         : info.note || 'Tap a pad to build. Hidden traps show only on this screen.');
     canvas.setAttribute('aria-label', 'Your fortress map');
@@ -218,7 +229,12 @@ export function installKeepoutPhone({actions, send}) {
     const playing = info.phase === 'intro' || info.phase === 'build' || info.phase === 'raid';
     const role = playing ? info.role : null;
     document.body.dataset.keepout = role ?? '';
-    mapBox.hidden = side.hidden = !role;
+    mapBox.hidden = !role || (role === 'runner' && !mapOn);
+    side.hidden = !role;
+    toggle.hidden = role !== 'runner';
+    toggle.textContent = mapOn ? 'Hide map for bigger buttons' : 'Show map';
+    toggle.setAttribute('aria-pressed', String(mapOn));
+    document.body.dataset.koMap = mapOn ? 'on' : 'off';
     message.hidden = Boolean(role);
 
     const ready = actions.get(5);
