@@ -4,7 +4,8 @@
 (() => {
   const sim = window.bedrock;
   const $ = selector => document.querySelector(selector);
-  const canvas = $('#mine'), ctx = canvas.getContext('2d');
+  const canvas = $('#mine'), screen = canvas.getContext('2d');
+  let ctx = screen;   // briefly points at the HUD's own canvas while it is repainted
   const TOP = 60, T = sim.TILE;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const names = ['Rocco', 'Pip', 'Marlo', 'Juniper', 'Tank', 'Sprout', 'Nova', 'Flint'];
@@ -215,14 +216,13 @@
     if (paused) return {...base, phase: 'paused'};
     const [kind, power, about] = sim.powerOf(p);
     return {...base, phase: 'play', hp: Math.ceil(p.hp), maxHp: Math.round(sim.maxHp(p)), bag: p.bag, cap: sim.capacity(p), level: p.level,
-      xp: p.level < sim.MAX_LEVEL ? Math.round(p.xp / sim.nextXp(p) * 100) / 100 : 1, title: sim.title(p), down: Math.ceil(p.down),
+      xp: p.level < sim.MAX_LEVEL ? Math.round(p.xp / sim.nextXp(p) * 40) / 40 : 1, title: sim.title(p), down: Math.ceil(p.down),
       power: [kind, power, about, Math.ceil(p.power)], dash: Math.ceil(p.dash), offer: cards(p),
-      cores: state.teams.map(t => Math.ceil(t.core / sim.CORE_HP * 100) / 100), left: Math.ceil(state.left),
       builds: Object.entries(sim.TREES).map(([id, t]) => [t.name, t.color, p.perks.filter(x => sim.PERKS[x].tree === id).length, t.power[1]])};
   }
   function publish(now, pads) {
     if (now < lensAt) return;
-    lensAt = now + 125;
+    lensAt = now + 200;   // five updates a second is plenty for bars, and light on a slow connection
     lenses = {};
     const host = pads[0]?.index;
     for (const [index, seat] of seats) if (typeof index === 'number') lenses[index] = lens(seat, index === host);
@@ -286,10 +286,20 @@
     ctx.lineWidth = Math.max(3, size / 5); ctx.strokeStyle = '#120d1acc'; ctx.lineJoin = 'round';
     ctx.strokeText(value, x, y); ctx.fillStyle = color; ctx.fillText(value, x, y);
   }
+  // Glows are painted once per colour and size, then stamped; building a gradient every frame was the biggest cost.
+  const glows = new Map();
   function glow(x, y, r, color) {
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, color + '30'); g.addColorStop(1, color + '00');
-    circle(x, y, r, g);
+    const key = color + r;
+    let sprite = glows.get(key);
+    if (!sprite) {
+      sprite = document.createElement('canvas');
+      sprite.width = sprite.height = r * 2;
+      const c = sprite.getContext('2d'), g = c.createRadialGradient(r, r, 0, r, r, r);
+      g.addColorStop(0, color + '30'); g.addColorStop(1, color + '00');
+      c.fillStyle = g; c.fillRect(0, 0, r * 2, r * 2);
+      glows.set(key, sprite);
+    }
+    ctx.drawImage(sprite, x - r, y - r);
   }
 
   function drawBase(map, side, now) {
@@ -392,7 +402,25 @@
     hud(map, dt);
   }
 
+  // The top bar only changes a few times a second, so it is repainted when its numbers change and stamped otherwise.
+  const bar = document.createElement('canvas');
+  bar.width = sim.W; bar.height = TOP;
+  const barCtx = bar.getContext('2d');
+  let barKey = '';
   function hud(map, dt) {
+    const lines = mode === 'play' && banner && (banner.left -= paused ? 0 : dt) > 0 ? banner : null;
+    const key = [map.teams[0].core | 0, map.teams[1].core | 0, Math.round(map.teams[0].golem / sim.GOLEM_COST * 440), Math.round(map.teams[1].golem / sim.GOLEM_COST * 440), Math.ceil(map.left)].join();
+    if (key !== barKey) {
+      barKey = key;
+      ctx = barCtx;
+      barCtx.clearRect(0, 0, sim.W, TOP);
+      paintHud(map);
+      ctx = screen;
+    }
+    ctx.drawImage(bar, 0, 0);
+    if (lines) text(lines.text, sim.W / 2, TOP + 26, 24, lines.color);
+  }
+  function paintHud(map) {
     ctx.fillStyle = '#1b1427'; ctx.fillRect(0, 0, sim.W, TOP);
     for (const side of [0, 1]) {
       const team = map.teams[side], color = sim.TEAMS[side].color, x = side ? sim.W - 16 : 16, to = side ? -1 : 1, width = 440;
@@ -406,7 +434,6 @@
     const left = Math.ceil(map.left), overtime = left <= 60;
     text(`${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, sim.W / 2, 26, 34, overtime ? '#ff6178' : '#fff');
     if (overtime) text('OVERTIME · cores crack ×2', sim.W / 2, 50, 11, '#ff6178');
-    if (mode === 'play' && banner && (banner.left -= paused ? 0 : dt) > 0) text(banner.text, sim.W / 2, TOP + 26, 24, banner.color);
   }
 
   // ---------- loop ----------

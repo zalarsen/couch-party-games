@@ -91,7 +91,11 @@
   // ---------- builds ----------
   const has = (p, perk) => p.perks.includes(perk);
   const treeCount = (p, tree) => p.perks.filter(id => PERKS[id].tree === tree).length;
-  const topTree = p => Object.keys(TREES).sort((a, b) => treeCount(p, b) - treeCount(p, a))[0];
+  const topTree = p => {   // first tree with the most picks; no sort, this runs every frame
+    let best = null, most = -1;
+    for (const id in TREES) { const n = treeCount(p, id); if (n > most) { best = id; most = n; } }
+    return best;
+  };
   const title = p => p.perks.length ? TREES[topTree(p)].name : 'Rookie';
   // Three picks in one tree swaps the basic bomb for that tree's power.
   const powerOf = p => {
@@ -369,25 +373,41 @@
 
   // ---------- paths and CPU players ----------
   // Cheapest route to a cell, counting rock as slow rather than closed.
+  const cost = new Float32Array(COLS * ROWS), back = new Int16Array(COLS * ROWS);
   function route(state, from, to) {
-    const cost = new Float32Array(COLS * ROWS).fill(Infinity), back = new Int16Array(COLS * ROWS).fill(-1);
-    const open = [[0, from]];
+    cost.fill(Infinity); back.fill(-1);
+    // Binary min-heap of [price, cell]: the old linear scan made every path search quadratic.
+    const heap = [[0, from]];
+    const push = item => { let i = heap.push(item) - 1; while (i) { const up = (i - 1) >> 1; if (heap[up][0] <= item[0]) break; heap[i] = heap[up]; i = up; } heap[i] = item; };
+    const pop = () => {
+      const top = heap[0], last = heap.pop();
+      if (heap.length) {
+        let i = 0;
+        for (;;) {
+          let child = 2 * i + 1;
+          if (child >= heap.length) break;
+          if (child + 1 < heap.length && heap[child + 1][0] < heap[child][0]) child++;
+          if (heap[child][0] >= last[0]) break;
+          heap[i] = heap[child]; i = child;
+        }
+        heap[i] = last;
+      }
+      return top;
+    };
     cost[from] = 0;
-    while (open.length) {
-      let best = 0;
-      for (let i = 1; i < open.length; i++) if (open[i][0] < open[best][0]) best = i;
-      const [c, cell] = open.splice(best, 1)[0];
+    while (heap.length) {
+      const [c, cell] = pop();
       if (cell === to) break;
       if (c > cost[cell]) continue;
       for (const next of [cell - 1, cell + 1, cell - COLS, cell + COLS]) {
         if (next < 0 || next >= COLS * ROWS || state.grid[next] === BEDROCK) continue;
         const price = c + 1 + (state.grid[next] ? BLOCKS[state.grid[next]].hp / 30 : 0);
-        if (price < cost[next]) { cost[next] = price; back[next] = cell; open.push([price, next]); }
+        if (price < cost[next]) { cost[next] = price; back[next] = cell; push([price, next]); }
       }
     }
     const path = [];
-    for (let at = to; at !== from && at >= 0; at = back[at]) path.unshift(at);
-    return path;
+    for (let at = to; at !== from && at >= 0; at = back[at]) path.push(at);
+    return path.reverse();
   }
 
   function follow(state, body, goal) {
