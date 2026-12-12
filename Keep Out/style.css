@@ -13,3 +13,4 @@ body { background: #0e1420; }
 #banner.long { inset: auto 1rem 12vh; }
 #card { bottom: 9vh; }
 #ranking li { grid-template-columns: 1fr auto 3.5rem; }
+#options button canvas { display: block; width: 100%; max-width: 132px; height: auto; margin: 4px auto 0; border-radius: 6px; }

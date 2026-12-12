@@ -92,11 +92,39 @@
       const button = $('#options').children[i];
       button.classList.toggle('focus', i === row);
       button.querySelector('strong').textContent = setting.options[setting.at][1];
+      if (setting.key === 'map') preview(button.querySelector('canvas'), setting.options[setting.at][0]);
     });
+  }
+  // A tiny top-down picture of the chosen fortress ("?" for a random one).
+  function preview(canvas, pick) {
+    const c = canvas.getContext('2d'), k = canvas.width / 44;
+    c.clearRect(0, 0, canvas.width, canvas.height);
+    c.fillStyle = '#0b0d14'; c.fillRect(0, 0, canvas.width, canvas.height);
+    if (pick === 'random') {
+      c.fillStyle = '#f2c45a'; c.font = `800 ${canvas.height * .7}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('?', canvas.width / 2, canvas.height / 2 + 2);
+      return;
+    }
+    const course = sim.MAPS[pick].course, at = (x, z) => [(x + 22) * k, (z + 13) * k];
+    for (const o of [...course.solids].sort((a, b) => a.y - b.y)) {
+      const [x, z] = at(o.x0, o.z0);
+      c.fillStyle = `hsl(225 14% ${28 + o.y * 6}%)`; c.fillRect(x, z, (o.x1 - o.x0) * k, (o.z1 - o.z0) * k);
+    }
+    for (const o of course.movers) { const [x, z] = at(o.x0, o.z0); c.fillStyle = '#9a6a3c'; c.fillRect(x, z, (o.x1 - o.x0) * k, (o.z1 - o.z0) * k); }
+    const [x, z] = at(course.crystal.x, course.crystal.z);
+    c.fillStyle = '#6fe6ff'; c.beginPath(); c.moveTo(x, z - 5); c.lineTo(x + 3.5, z); c.lineTo(x, z + 5); c.lineTo(x - 3.5, z); c.fill();
+    const [gx, gz] = at(course.spawn.x, course.spawn.z);
+    c.fillStyle = '#7dffb0'; c.fillRect(gx - 2, gz - 2, 4, 4);
   }
   for (const [i, setting] of settings.entries()) {
     const button = gameElement('button');
     button.append(gameElement('span', {text: setting.label}), gameElement('strong'));
+    if (setting.key === 'map') {
+      const thumb = gameElement('canvas');
+      thumb.width = 132; thumb.height = 78;
+      thumb.setAttribute('aria-hidden', 'true');
+      button.append(thumb);
+    }
     button.addEventListener('click', () => { row = i; change(setting, 1); });
     $('#options').append(button);
   }
