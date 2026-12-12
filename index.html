@@ -33,6 +33,14 @@
     .invite { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center;
       gap: clamp(.7rem, 2vw, 1.25rem); margin-top: .85rem; }
     .phone-invite { display: block; padding: 4px; border-radius: .55rem; background: white; }
+    /* Hover to enlarge, click to pin big enough to scan from the couch. */
+    .phone-invite { position: relative; z-index: 5; cursor: zoom-in; transform-origin: top left; transition: transform .18s ease; }
+    .phone-invite:is(:hover, :focus-visible) { transform: scale(2.4); box-shadow: 0 10px 40px #000a; }
+    .phone-invite.pinned { position: fixed; inset: 0; margin: auto; width: fit-content; height: fit-content; padding: 14px;
+      transform: none; cursor: zoom-out; z-index: 50; box-shadow: 0 0 0 100vmax #000c; }
+    #phone-room .phone-invite.pinned img { width: min(80vmin, 560px); }
+    @media (prefers-reduced-motion: reduce) { .phone-invite { transition: none; } }
+    #phone-room:has(.phone-invite:is(:hover, :focus-visible, .pinned)) { overflow: visible; }
     #phone-room img { display: block; width: clamp(5.5rem, 18vw, 8.5rem); height: auto; }
     .code-line { display: grid; gap: .15rem; }
     .room-code { color: #f8f7f5; font: 800 clamp(1.8rem, 5vw, 2.55rem)/1 ui-monospace, monospace; letter-spacing: .12em; }

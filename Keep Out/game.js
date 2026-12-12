@@ -165,6 +165,7 @@
     let pads = controllers();
     if (!pads.length) { keyboardJoined = true; pads = controllers(); }   // a mouse click on Play
     const humans = pads.map(seatFor);
+    mapKey++;
     sounds.resume();
     clearPopups();
     for (const tag of tags.values()) tag.remove();
@@ -324,6 +325,7 @@
     if (pressed('ready')) sim.command(game, {type: 'ready'});
   }
   window.couchJoinstick?.onStudioMessage((index, order) => {
+    if (order?.need === 'map') { sentMap.delete(index); return; }   // a phone that missed the fixed map asks again
     if (mode === 'play' && !paused && seats.get(index)?.id === game.defender.id) sim.command(game, order);
   });
 
@@ -372,9 +374,10 @@
 
   // ---------- phones ----------
   const round = n => Math.round(n * 10) / 10;
+  const half = n => Math.round(n * 2) / 2;   // positions on a small map: half a unit is under 3 pixels
   const flat = list => list.map(s => [s.x0, s.x1, s.z0, s.z1, s.y].map(round));
-  const spot = (r, color) => [round(r.x), round(r.y), round(r.z), color];
-  function lens(seat, host) {
+  const spot = (r, color) => [half(r.x), round(r.y), half(r.z), color];
+  function lens(seat, host, index) {
     if (mode === 'menu') {
       return {phase: 'join', color: seat.color, host, row, rows: settings.map(s => [s.label, s.options[s.at][1]])};
     }
@@ -387,30 +390,39 @@
       return {...base, phase: 'over', won, headline: won ? 'Victory!' : 'Defeated', score: seat.score,
         detail: defends ? `${game.defender.stats.kos} knockouts, ${game.defender.stats.spent} gold spent` : `${runner.stats.hits} crystal hits`};
     }
-    const shared = {...base, left: Math.max(0, Math.ceil(game.left)), wave: game.wave + 1, waves: sim.WAVES, hp: game.hp, maxHp: game.maxHp,
-      solids: flat(sim.COURSE.solids), movers: flat(game.movers),
-      crystal: [sim.COURSE.crystal.x, sim.COURSE.crystal.y, sim.COURSE.crystal.z],
+    // Everything that never changes during a round is sent once (and again if the phone asks), so a slow connection
+    // only carries what moved.
+    const needsMap = sentMap.get(index) !== mapKey;
+    const fixed = {solids: flat(sim.COURSE.solids), crystal: [sim.COURSE.crystal.x, sim.COURSE.crystal.y, sim.COURSE.crystal.z]};
+    if (defends) {
+      fixed.pads = sim.COURSE.pads.map(p => [p.id, p.type, p.x, p.y, p.z]);
+      fixed.shop = Object.entries(sim.TOWERS).map(([id, t]) => [id, t.name, t.pad, t.cost, t.text]);
+      fixed.fx = Object.fromEntries(Object.keys(sim.TOWERS).map(id => [id, [1, 2, 3].map(level => sim.effect(id, level))]));
+    }
+    if (needsMap) sentMap.set(index, mapKey);
+    const shared = {...base, m: mapKey, ...(needsMap && {map: fixed}),
+      left: Math.max(0, Math.ceil(game.left)), wave: game.wave + 1, waves: sim.WAVES, hp: game.hp, maxHp: game.maxHp,
+      movers: flat(game.movers),
       runners: game.runners.filter(r => r.down <= 0 && r !== runner).map(r => spot(r, seatOf(r.id).color)),
       note: performance.now() < noteUntil && defends ? note : ''};
     if (defends) {
       const d = game.defender;
       return {...shared, gold: Math.floor(d.gold), income: Math.round((sim.INCOME + game.wave + sim.mineRate(game)) * 10) / 10, interest: Math.min(sim.INTEREST_CAP, Math.round(d.gold * sim.INTEREST)),
         meteorCost: sim.METEOR.cost, meteorWait: Math.ceil(d.cooldown),
-        pads: sim.COURSE.pads.map(p => [p.id, p.type, p.x, p.y, p.z]),
-        shop: Object.entries(sim.TOWERS).map(([id, t]) => [id, t.name, t.pad, t.cost, t.text, sim.effect(id, 1)]),
-        towers: game.towers.map(t => [t.pad, t.kind, t.level, t.level < 3 ? sim.upgradeCost(t) : 0, Math.round(t.paid * sim.SELL), sim.effect(t.kind, t.level), t.level < 3 ? sim.effect(t.kind, t.level + 1) : ''])};
+        towers: game.towers.map(t => [t.pad, t.kind, t.level, t.level < 3 ? sim.upgradeCost(t) : 0, Math.round(t.paid * sim.SELL)])};
     }
     const trap = game.towers.find(t => t.pad === runner.intel && !t.seen);
-    return {...shared, health: runner.hp, shield: runner.shield, down: runner.down > 0, me: [round(runner.x), round(runner.y), round(runner.z)],
+    return {...shared, health: runner.hp, shield: runner.shield, down: runner.down > 0, me: [half(runner.x), round(runner.y), half(runner.z)],
       intel: trap ? [trap.x, trap.y, trap.z, sim.TOWERS[trap.kind].name] : null};
   }
-  let lenses = {}, lensAt = 0;
+  let lenses = {}, lensAt = 0, mapKey = 0;
+  const sentMap = new Map();   // controller index -> the round whose fixed map it already has
   function publish(now, pads) {
     if (now < lensAt) return;
-    lensAt = now + 125;
+    lensAt = now + 200;   // five a second is plenty for a small map, and kind to slow wifi
     lenses = {};
     const host = pads[0]?.index;
-    for (const [index, seat] of seats) if (typeof index === 'number') lenses[index] = lens(seat, index === host);
+    for (const [index, seat] of seats) if (typeof index === 'number') lenses[index] = lens(seat, index === host, index);
   }
   window.couchJoinstick?.describe(() => lenses);
 

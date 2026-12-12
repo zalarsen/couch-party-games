@@ -288,6 +288,13 @@ function setupLauncher(hostedPhone) {
   const qr = invite.querySelector('img');
   const link = invite.querySelector('.phone-invite');
   const codeUrl = invite.querySelector('.code-url');
+  // Click the QR code to pin it large (click again or press Escape to put it back); Ctrl/Cmd-click still opens the invite.
+  link.addEventListener('click', event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    link.classList.toggle('pinned');
+  });
+  addEventListener('keydown', event => { if (event.key === 'Escape') link.classList.remove('pinned'); });
   const roomCode = invite.querySelector('.room-code');
   const copy = document.querySelector('#copy-phone-invite');
   const start = panel.querySelector('#start-phone-room');

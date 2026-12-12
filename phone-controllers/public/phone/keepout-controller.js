@@ -1,7 +1,7 @@
 /* Keep Out!: the defender builds on a private map; runners get a small map and their secret trap intel. */
 export function installKeepoutPhone({actions, send}) {
   const controls = document.getElementById('controls');
-  const game = 'body[data-game="keepout"]', def = `${game}[data-keepout="defender"]`;
+  const game = 'body[data-game="keepout"]', def = `${game}[data-keepout="defender"]`, run = `${game}[data-keepout="runner"]`;
   const style = document.createElement('style');
   style.textContent = `
     ${game} { --base: #12141d; --panel: #262a3a; --edge: #646c8a; --accent: #f2c45a; }
@@ -9,12 +9,17 @@ export function installKeepoutPhone({actions, send}) {
     ${game} #actions { grid-area: 1 / 3; --face-size: clamp(46px, min(11cqw, calc(var(--play-height) / 2.7)), 96px); }
     ${def} #controls { grid-template-columns: minmax(0, 1fr); }
     ${def} :is(#movement, #actions) { display: none; }
-    /* Raiders get big buttons; with the minimap off they get huge ones. */
-    ${game}[data-keepout="runner"] #controls { grid-template-columns: .8fr 1.1fr 1.25fr; }
-    ${game}[data-keepout="runner"] #actions { --face-size: clamp(64px, min(15cqw, calc(var(--play-height) / 1.9)), 124px); }
-    ${game}[data-keepout="runner"][data-ko-map="off"] #controls { grid-template-columns: .9fr .6fr 1.7fr; }
-    ${game}[data-keepout="runner"][data-ko-map="off"] #actions { --face-size: clamp(84px, min(24cqw, calc(var(--play-height) / 1.5)), 176px); }
-    #keepout .ko-toggle { padding: 4px 12px; font-size: .75rem; border-radius: 99px; }
+    /* Raiders: two big round buttons side by side instead of the diamond, so nothing can spill out of its column. */
+    ${run} #controls { grid-template-columns: .8fr 1.1fr 1.3fr; }
+    ${run}[data-ko-map="off"] #controls { grid-template-columns: .9fr .8fr 1.5fr; }
+    ${run} #actions { --face-size: min(18cqw, calc(var(--play-height) * .8)); }
+    ${run}[data-ko-map="off"] #actions { --face-size: min(22cqw, calc(var(--play-height) * .9)); }
+    ${run} #face-buttons { grid-template: var(--face-size) / repeat(2, var(--face-size)); gap: 8px; }
+    ${run} #face-buttons::before { display: none; }
+    ${run} #face-buttons [data-action="2"] { grid-area: 1 / 1; }
+    ${run} #face-buttons [data-action="0"] { grid-area: 1 / 2; }
+    ${run} #face-buttons .action { font-size: clamp(.9rem, calc(var(--face-size) * .2), 1.5rem); }
+    #keepout .ko-toggle { min-height: 30px; padding: 2px 10px; font-size: .72rem; border-radius: 99px; }
     #keepout { grid-area: 1 / 2; display: grid; justify-items: center; gap: 3px; width: 100%; min-width: 0; text-align: center; }
     ${def} #keepout { grid-area: 1 / 1; grid-template-columns: minmax(0, 1fr) clamp(210px, 36cqw, 330px); align-items: center; gap: 8px; }
     #keepout [hidden] { display: none !important; }
@@ -31,8 +36,18 @@ export function installKeepoutPhone({actions, send}) {
     #keepout strong { font-size: .9rem; } #keepout span { font-size: .74rem; line-height: 1.15; color: var(--muted); }
     .ko-bar { height: 7px; width: 100%; border-radius: 4px; background: #ffffff22; overflow: hidden; }
     .ko-bar i { display: block; height: 100%; background: #6fe6ff; }
-    .ko-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+    .ko-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(62px, 1fr)); gap: 4px; }
+    .ko-card { display: grid; grid-template-rows: auto auto auto; justify-items: center; align-content: center; gap: 1px; min-height: 58px; }
+    .ko-card i { font-style: normal; font-size: 1.35rem; line-height: 1.1; }
+    .ko-card b { font-size: .64rem; line-height: 1.05; }
+    .ko-card u { text-decoration: none; font-size: .8rem; font-weight: 800; color: #ffd45c; }
+    .ko-card:disabled u { color: #ff8d8d; }
+    .ko-legend { display: grid; gap: 3px; text-align: left; }
+    .ko-legend p { margin: 0; font-size: .72rem; line-height: 1.2; }
+    .ko-legend b { font-size: .95rem; margin-right: 4px; }
+    .ko-where { font-size: .78rem; font-weight: 800; }
     #keepout button { padding: 3px 4px; font-size: .78rem; line-height: 1.15; touch-action: none; }
+    ${def} .ko-side { max-height: var(--play-height); overflow-y: auto; }
     #keepout button:disabled { opacity: .4; }
     #keepout .ko-meteor[aria-pressed="true"] { color: #141b22; background: #ff9a62; border-color: #ff9a62; }
     .ko-message { align-self: center; display: grid; gap: 8px; }
@@ -56,6 +71,7 @@ export function installKeepoutPhone({actions, send}) {
   const side = el('div', 'ko-side', root);
   const message = el('div', 'ko-message', root);
   const head = el('strong', '', side), sub = el('span', '', side), bar = el('div', 'ko-bar', side), fill = el('i', '', bar);
+  const where = el('span', 'ko-where', side), legend = el('div', 'ko-legend', side);
   const shopBox = el('div', 'ko-cards', side), manage = el('div', 'ko-cards', side);
   const tip = el('span', '', side);
   tip.setAttribute('aria-live', 'polite');
@@ -82,11 +98,19 @@ export function installKeepoutPhone({actions, send}) {
     node.addEventListener('click', event => { if (event.detail === 0) run(); }); // keyboard
     return node;
   }
+  // An icon, a short name, and the price underneath.
+  const card = (node, icon, name, price) => {
+    node.classList.add('ko-card');
+    node.replaceChildren();
+    el('i', '', node).textContent = icon;
+    el('b', '', node).textContent = name;
+    el('u', '', node).textContent = price;
+  };
   const upgrade = button(manage, () => order({type: 'upgrade', pad: selected}));
   const sell = button(manage, () => order({type: 'sell', pad: selected}));
   const meteor = button(side, () => { armed = !armed; render(); });
   meteor.classList.add('ko-meteor');
-  side.insertBefore(meteor, tip);
+  side.insertBefore(tip, legend);   // what the picked tower does sits right under its name
 
   canvas.addEventListener('pointerdown', event => {
     if (info?.role !== 'defender' || info.phase === 'over' || event.button !== 0) return;
@@ -114,7 +138,9 @@ export function installKeepoutPhone({actions, send}) {
   };
   const point = (x, z) => [(x + 22) * 20, (z + 13) * 20];
 
-  const SHORT = {cannon: 'CAN', fan: 'FAN', hammer: 'HAM', spikes: 'SPK', spring: 'SPR', ice: 'ICE', boulder: 'BLD', mine: 'MINE'};
+  const ICON = {cannon: '💣', fan: '💨', hammer: '🔨', spikes: '🔱', spring: '🦘', ice: '🧊', boulder: '🪨', mine: '⛏️'};
+  // Each kind of pad has its own shape and colour; the legend and the build cards use the same ones.
+  const SPOT = {floor: ['■', 'Floor pad', '#f2c45a'], side: ['●', 'Wall perch', '#7dffb0'], drop: ['◆', 'Chute', '#ff9a62'], mine: ['⬢', 'Mine plot', '#ffd45c']};
   function pad([id, type, x, , z]) {
     const [px, py] = point(x, z), tower = info.towers.find(t => t[0] === id);
     if (id === selected) disc(px, py, 34, '#ffffffaa');
@@ -123,11 +149,12 @@ export function installKeepoutPhone({actions, send}) {
     else if (type === 'mine') { for (let i = 0; i < 6; i++) ctx[i ? 'lineTo' : 'moveTo'](px + Math.cos(i * Math.PI / 3) * 25, py + Math.sin(i * Math.PI / 3) * 25); ctx.closePath(); }
     else if (type === 'drop') { ctx.moveTo(px, py - 27); ctx.lineTo(px + 27, py); ctx.lineTo(px, py + 27); ctx.lineTo(px - 27, py); ctx.closePath(); }
     else ctx.rect(px - 21, py - 21, 42, 42);
-    ctx.fillStyle = tower ? '#f2c45a' : '#12141daa'; ctx.fill();
-    ctx.lineWidth = 3; ctx.strokeStyle = '#f2c45a'; ctx.stroke();
-    if (!tower) return write('+', px, py, 28, '#f2c45a');
-    write(SHORT[tower[1]] ?? tower[1], px, py - 3, 17, '#141b22');
-    write('•'.repeat(tower[2]), px, py + 13, 18, '#141b22');
+    const color = SPOT[type]?.[2] ?? '#f2c45a';
+    ctx.fillStyle = tower ? color : '#12141daa'; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = color; ctx.stroke();
+    if (!tower) return write('+', px, py, 28, color);
+    write(ICON[tower[1]] ?? '?', px, py - 3, 24);
+    write('•'.repeat(tower[2]), px, py + 15, 16, '#141b22');
   }
 
   function map() {
@@ -175,11 +202,21 @@ export function installKeepoutPhone({actions, send}) {
       shopKey = key;
       shopBox.replaceChildren();
       cards.clear();
-      for (const [kind, name, padType, cost, about] of info.shop) {
+      for (const [kind, name, padType, price, about] of info.shop) {
         const node = button(shopBox, () => order({type: 'build', pad: selected, kind}));
-        node.textContent = `${name} ${cost}g`;
+        card(node, ICON[kind] ?? '?', name.replace(/ (Cannon|Chute)$/, ''), `${price}g`);
         node.title = about;
-        cards.set(kind, {node, name, padType, cost, about});
+        cards.set(kind, {node, name, padType, price, about});
+      }
+      // What can go where, in the same shapes and colours as the map.
+      legend.replaceChildren();
+      for (const type of Object.keys(SPOT)) {
+        const kinds = info.shop.filter(item => item[2] === type);
+        if (!kinds.length) continue;
+        const row = el('p', '', legend), mark = el('b', '', row);
+        mark.textContent = SPOT[type][0];
+        mark.style.color = SPOT[type][2];
+        row.append(`${SPOT[type][1]}: ${kinds.map(item => ICON[item[0]]).join(' ')}`);
       }
     }
     const spot = info.pads.find(p => p[0] === selected);
@@ -187,28 +224,34 @@ export function installKeepoutPhone({actions, send}) {
     const usable = info.phase === 'raid' && info.gold >= info.meteorCost && !(info.meteorWait > 0);
     if (!usable) armed = false;
     shopBox.hidden = !spot || Boolean(tower);
-    for (const card of cards.values()) {
-      card.node.hidden = card.padType !== spot?.[1];
-      card.node.disabled = !playing || card.cost > info.gold;
+    legend.hidden = Boolean(spot);
+    where.hidden = !spot;
+    for (const item of cards.values()) {
+      item.node.hidden = item.padType !== spot?.[1];
+      item.node.disabled = !playing || item.price > info.gold;
     }
     manage.hidden = !tower;
+    if (spot) {
+      const [mark, label, color] = SPOT[spot[1]] ?? ['■', 'Pad', '#f2c45a'];
+      text(where, tower ? `${ICON[tower[1]]} ${cards.get(tower[1])?.name} on this ${label.toLowerCase()}` : `${mark} ${label}: pick what to build`);
+      where.style.color = color;
+    }
     if (tower) {
-      const [, , level, cost, value] = tower;
-      text(upgrade, cost ? `Upgrade to L${level + 1} · ${cost}g` : 'Max level');
-      text(sell, `Sell +${value}g`);
-      upgrade.disabled = !cost || cost > info.gold || level >= 3;
+      const [, kind, level, price, value] = tower;
+      card(upgrade, '⬆️', price ? `Upgrade to L${level + 1}` : 'Max level', price ? `${price}g` : '✔');
+      card(sell, '💰', 'Sell', `+${value}g`);
+      upgrade.disabled = !price || price > info.gold || level >= 3;
     }
     meteor.disabled = !usable;
     meteor.setAttribute('aria-pressed', String(armed));
-    text(meteor, armed ? 'TAP THE MAP to strike' : info.meteorWait > 0 ? `Meteor in ${Math.ceil(info.meteorWait)}s` : `Meteor ${info.meteorCost}g`);
+    text(meteor, armed ? '☄️ TAP THE MAP to strike' : info.meteorWait > 0 ? `☄️ Meteor in ${Math.ceil(info.meteorWait)}s` : `☄️ Meteor · ${info.meteorCost}g`);
     mapBox.classList.toggle('ko-armed', armed);
 
     text(head, `${info.gold}g · Wave ${info.wave}/${info.waves} · ${info.phase} ${Math.ceil(info.left)}s`);
     text(sub, `Crystal ${info.hp}/${info.maxHp} · +${info.income}g/s in raids · save for +${info.interest}g interest`);
-    const card = tower && cards.get(tower[1]);
-    text(tip, tower ? `${card.name} L${tower[2]}: ${tower[5]}.${tower[6] ? ` Upgrade → ${tower[6]}.` : ' Fully upgraded.'}`
-      : spot ? 'Tap a card to build it here.'
-        : info.note || 'Tap a pad to build. Hidden traps show only on this screen.');
+    const kind = tower && cards.get(tower[1]);
+    text(tip, tower ? `${kind.name} L${tower[2]}: ${info.fx[tower[1]]?.[tower[2] - 1] ?? ''}.${tower[2] < 3 ? ` Next: ${info.fx[tower[1]]?.[tower[2]] ?? ''}.` : ' Fully upgraded.'}`
+      : spot ? '' : info.note || 'Tap a pad on the map. Hidden traps show only on this screen.');
     canvas.setAttribute('aria-label', 'Your fortress map');
   }
 
@@ -232,7 +275,7 @@ export function installKeepoutPhone({actions, send}) {
     mapBox.hidden = !role || (role === 'runner' && !mapOn);
     side.hidden = !role;
     toggle.hidden = role !== 'runner';
-    toggle.textContent = mapOn ? 'Hide map for bigger buttons' : 'Show map';
+    toggle.textContent = mapOn ? '🗺 Hide map' : '🗺 Show map';
     toggle.setAttribute('aria-pressed', String(mapOn));
     document.body.dataset.koMap = mapOn ? 'on' : 'off';
     message.hidden = Boolean(role);
@@ -267,8 +310,16 @@ export function installKeepoutPhone({actions, send}) {
     message.style.borderBottom = message.hidden ? '' : `4px solid ${info.color}`;
   }
 
+  // The fixed parts of the map arrive once per round (info.map); every later update is only what changed.
+  let fixed = null, asked = 0;
   function update(next) {
     if (!next) return;
+    if (next.map) fixed = {m: next.m, ...next.map};
+    if (next.m !== undefined) {
+      if (fixed?.m === next.m) next = {...fixed, ...next};
+      else if (performance.now() - asked > 1500) { asked = performance.now(); send({keepout: {need: 'map'}}); return; }
+      else return;
+    }
     if (next.role === 'runner' && info?.role === 'runner' && next.health < info.health) navigator.vibrate?.(next.health > 0 ? 80 : 200);
     info = next;
     render();
