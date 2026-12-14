@@ -1,6 +1,7 @@
 // Button glyphs from Lucide (https://lucide.dev, ISC licence, (c) Lucide Icons and Contributors).
 // iconFor(label) returns an <svg> for a controller button label, or null so the label stays text-only.
 const glyphs = {
+ "gift": "<path d=\"M12 7v14\" /><path d=\"M20 11v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8\" /><path d=\"M7.5 7a1 1 0 0 1 0-5A4.8 8 0 0 1 12 7a4.8 8 0 0 1 4.5-5 1 1 0 0 1 0 5\" /><rect x=\"3\" y=\"7\" width=\"18\" height=\"4\" rx=\"1\" />",
  "arrow-down-to-line": "<path d=\"M12 17V3\" /><path d=\"m6 11 6 6 6-6\" /><path d=\"M19 21H5\" />",
  "arrow-left": "<path d=\"m12 19-7-7 7-7\" /><path d=\"M19 12H5\" />",
  "arrow-up": "<path d=\"m5 12 7-7 7 7\" /><path d=\"M12 19V5\" />",
@@ -37,6 +38,7 @@ const glyphs = {
  "zap": "<path d=\"M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z\" />"
 };
 const rules = [
+  [/^(item|power)/, 'gift'],
   [/^(pause)/, 'pause'],
   [/^(resume|start|snap|play|continue)/, 'play'],
   [/^(unready)/, 'x'],

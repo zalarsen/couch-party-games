@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blitz Soccer | Couch Party Games</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./style.css">
+<script src="../game-runtime.js" defer></script>
+<script src="/joinstick-host.js" data-game="soccer" defer></script>
+<script src="./sim.js" defer></script>
+<script src="./game.js" defer></script>
+</head>
+<body>
+<main>
+  <canvas id="stage" width="1600" height="900" aria-label="Blitz Soccer: two teams of three on a walled pitch"></canvas>
+  <section id="card" class="card" role="status">
+    <small id="kicker">3 v 3 · 2 minutes · golden goal</small>
+    <h1>Blitz <b>Soccer</b></h1>
+    <ul id="how">
+      <li><kbd>Kick</kbd> tap to pass, hold and release in the gold flash for a <b>ZING</b></li>
+      <li><kbd>Dash</kbd> shoulder-charge rivals into a spin. Run across the ball to bend it</li>
+      <li><kbd>Item</kbd> use crate power-ups: rocket, mega head, magnet, banana, turbo</li>
+    </ul>
+    <p id="roster"></p>
+    <p id="prompt">Press Kick to start. Empty seats are filled by CPU.</p>
+    <p id="keys">Keyboard: arrows or WASD · Space kick · Shift dash · E item · P pause</p>
+  </section>
+  <a id="back" href="/">← All games</a>
+  <button id="sound" type="button" aria-pressed="true">Sound on</button>
+</main>
+</body>
+</html>

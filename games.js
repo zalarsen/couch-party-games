@@ -95,6 +95,22 @@ window.couchGames = [
     "files": ["game.js", "style.css"]
   },
   {
+    "key": "soccer",
+    "title": "Blitz Soccer",
+    "folder": "Blitz Soccer",
+    "genre": "Silly 3v3 arcade soccer",
+    "players": "1–6 players",
+    "details": "Teams · CPUs fill seats · Power-up crates",
+    "pad": "1–6 · Big-head soccer",
+    "accent": "#ffb347",
+    "cover": "covers/soccer.svg",
+    "coverAlt": "Two big-headed players chase a flaming ball across a striped pitch",
+    "coverSize": [960, 450],
+    "files": ["sim.js", "game.js", "style.css"],
+    "controller": {"title": "Blitz Soccer", "move": "Run", "actions": [[0, "Kick"], [1, "Dash"], [2, "Item"], [9, "Pause"]],
+      "hint": "Tap Kick to pass. Hold and release in the gold flash for a ZING."}
+  },
+  {
     "key": "control",
     "title": "Control Room",
     "folder": "Control Room",
