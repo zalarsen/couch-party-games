@@ -441,3 +441,18 @@ body.rejoin #retry {
   font-weight: 800;
   border-radius: 16px;
 }
+
+/* Button glyphs (Lucide): the icon leads, the caption is a small secondary hint */
+.action-icon { width: 1.9em; height: 1.9em; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; flex: none; }
+.action.has-icon { display: grid; place-content: center; justify-items: center; }
+.action.has-icon .action-label { font-size: .62em; font-weight: 600; letter-spacing: .02em; opacity: .7; line-height: 1; }
+#face-buttons .action { position: relative; }
+#face-buttons .action.has-icon { gap: 3px; padding: 4px; }
+#face-buttons .action.has-icon .action-icon { width: calc(var(--face-size) * .52); height: calc(var(--face-size) * .52); color: var(--face-color); stroke-width: 2.1; }
+#face-buttons .action.has-icon .face-letter { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); font-size: .55rem; opacity: .55; }
+#utility-buttons .action.has-icon, #system-buttons .action.has-icon { grid-auto-flow: column; gap: .35em; }
+#utility-buttons .action.has-icon .action-icon, #system-buttons .action.has-icon .action-icon { width: 1.5em; height: 1.5em; }
+#utility-buttons .action.has-icon { grid-auto-flow: row; gap: 2px; }
+#utility-buttons .action.has-icon .action-icon { width: 1.8em; height: 1.8em; }
+.action.has-icon:is(.primary, .held, :active) .action-icon { color: currentColor !important; }
+.action.has-icon:is(.primary, .held, :active) .action-label { opacity: .85; }

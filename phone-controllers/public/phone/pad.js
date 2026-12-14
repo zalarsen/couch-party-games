@@ -1,6 +1,7 @@
 import {createRingoutController} from './ringout-controller.js';
 import './profiles.js';
 import {localPeer, localDescription} from './direct-link.js';
+import {iconFor} from './action-icons.js';
 
 const relay = typeof couchPhoneRelay === 'undefined' ? location.origin : couchPhoneRelay;
 const games = {
@@ -325,8 +326,18 @@ function setAction(action, held) {
   publish();
 }
 
+// Each button shows a glyph above its caption when the label has one; the caption stays for the rest.
+function paintLabel(action, label) {
+  action.caption.textContent = label;
+  action.icon?.remove();
+  action.icon = iconFor(label);
+  action.element.classList.toggle('has-icon', !!action.icon);
+  if (action.icon) action.caption.before(action.icon);
+  action.element.setAttribute('aria-label', label);
+}
+
 function setActionLabel(action, label) {
-  if (label && action.caption.textContent !== label) action.caption.textContent = label;
+  if (label && action.caption.textContent !== label) paintLabel(action, label);
   action.element.dataset.inactive = String(!label);
   action.element.hidden = !label && !action.held;
   action.element.setAttribute('aria-disabled', String(!label));
@@ -350,8 +361,9 @@ function installAction(number, label) {
   caption.textContent = label;
   element.append(caption);
   $(number === 9 ? 'system-buttons' : face ? 'face-buttons' : 'utility-buttons').append(element);
-  const action = {element, caption, pointer: null, held: false, keyboard: false, clickTimer: 0};
+  const action = {element, caption, icon: null, pointer: null, held: false, keyboard: false, clickTimer: 0};
   actions.set(number, action);
+  paintLabel(action, label);
   element.addEventListener('pointerdown', event => {
     if (action.local || event.button !== 0 || action.pointer !== null || element.getAttribute('aria-disabled') === 'true') return;
     clearTimeout(action.clickTimer);

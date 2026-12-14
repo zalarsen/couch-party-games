@@ -109,6 +109,7 @@ def build(output, relay):
         copyfile(source / "direct-link.js", phone / "direct-link.js")
         copyfile(source / "ringout-controller.js", phone / "ringout-controller.js")
         copyfile(source / "track-controller.js", phone / "track-controller.js")
+        copyfile(source / "action-icons.js", phone / "action-icons.js")
         copyfile(source / "paradox-controller.js", phone / "paradox-controller.js")
         copyfile(source / "masquerade-controller.js", phone / "masquerade-controller.js")
         copyfile(source / "keepout-controller.js", phone / "keepout-controller.js")
