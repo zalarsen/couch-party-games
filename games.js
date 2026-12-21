@@ -6,6 +6,22 @@
 // because the Python tools read it too. Order here is the order of the cards and pads.
 window.couchGames = [
   {
+    "key": "bankrupt",
+    "title": "Bankrupt Buddies",
+    "folder": "Bankrupt Buddies",
+    "genre": "Card battler",
+    "players": "2–4 players",
+    "details": "Play attacks, dodge with defenses, last solvent player wins",
+    "pad": "2–4 · Bankrupt your buddies",
+    "accent": "#ffd166",
+    "cover": "covers/bankrupt.svg",
+    "coverAlt": "Three playing cards fan out over falling cash: a raccoon attack card, a legendary money card and a defense shield",
+    "coverSize": [960, 450],
+    "files": ["cards.js", "sim.js", "audio.js", "art.js", "game.js", "style.css"],
+    "controller": {"title": "Bankrupt Buddies", "move": "", "actions": [[0, "Play"], [5, "Ready"], [9, "Pause"]],
+      "hint": "Your hand is private. Tap a card, pick a target, and defend when the timer pops."}
+  },
+  {
     "key": "keepout",
     "title": "Keep Out!",
     "folder": "Keep Out",

@@ -28,6 +28,7 @@ const games = {
   cafe: {title: 'Oscar’s Cat Cafe', move: 'Walk', actions: [], hint: 'Waiting for the shared screen to open the café.'},
   control: {title: 'Control Room', actions: [], hint: 'Your department controls will appear here.'},
   air: {title: 'Live on Air', actions: [], hint: 'Your production desk will appear here.'},
+  bankrupt: {title: 'Bankrupt Buddies', actions: [], hint: 'Your hand is private. Watch the shared screen.'},
   ringout: {
     title: 'Ringout', move: 'Move', aim: true, actions: [
       [2, 'Push'], [0, 'Join'], [1, 'Dodge'], [3, 'Emote'], [5, 'Trick'], [9, 'Ready'],
@@ -98,6 +99,7 @@ let flagshipController;
 let paradoxController;
 let masqueradeController;
 let keepoutController;
+let bankruptController;
 let bedrockController, heartbeatTimer;
 const heartbeats = {
   blitz: {interval: 400, message: {blitzActive: true}},
@@ -257,7 +259,7 @@ function setStick(stick, x, y) {
 // Portrait phones show the pad turned a quarter-turn clockwise (see pad.css), so a finger
 // moving down the glass moves right across the pad. Map screen deltas into pad axes.
 function padRotated() {
-  return portrait.matches && gameKey !== 'control' && gameKey !== 'air';
+  return portrait.matches && gameKey !== 'control' && gameKey !== 'air' && gameKey !== 'bankrupt';
 }
 function couchPadVector(dx, dy) {
   return padRotated() ? {x: dy, y: -dx} : {x: dx, y: dy};
@@ -830,7 +832,7 @@ async function connect() {
       if(status!=='connected') bedrockController?.reset();
       if(status!=='connected') ringoutController?.reset();
       if (status !== 'connected') cafeController?.update(null);
-      if (status === 'connected' && !['cafe','control','air'].includes(gameKey)) openDirectLink();
+      if (status === 'connected' && !['cafe','control','air','bankrupt'].includes(gameKey)) openDirectLink();
     });
     pad.on('message', data => {
       if (data && Object.hasOwn(data, 'couchHaptic')) buzz(data.couchHaptic);
@@ -878,13 +880,14 @@ async function connect() {
        control: flagshipController?.update, air: flagshipController?.update,
        paradox: paradoxController?.update,
        masquerade: masqueradeController?.update,
-       keepout: keepoutController?.update}[gameKey];
+       keepout: keepoutController?.update,
+       bankrupt: bankruptController?.update}[gameKey];
     if (update) pad.on('message', data => {
       if (data && Object.hasOwn(data, gameKey)) update(data[gameKey]);
     });
     if (gameKey === 'hoops') updateHoops();
     roomStatus('connected');
-    if (['cafe','control','air'].includes(gameKey)) return;
+    if (['cafe','control','air','bankrupt'].includes(gameKey)) return;
     openDirectLink();
     const probe = () => {
       send({inputPing: performance.now()});
@@ -1056,6 +1059,14 @@ if (validCode && (lobby || game)) {
     }).catch(error => {
       console.error(error);
       connect(); // Raiders can still run and jump without the map.
+    });
+  } else if (gameKey === 'bankrupt') {
+    import('./bankrupt-controller.js').then(({installBankruptPhone}) => {
+      bankruptController = installBankruptPhone({send});
+      connect();
+    }).catch(error => {
+      $('status').textContent = 'Hand unavailable. Refresh to retry.';
+      console.error(error);
     });
   } else if (gameKey === 'masquerade') {
     import('./masquerade-controller.js').then(({installMasqueradePhone}) => {
