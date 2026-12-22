@@ -93,6 +93,46 @@
     return lead + body + '.' + answers;
   }
 
+  // A few words for badges and small cards. Full wording stays in rulesText.
+  const PERK_SHORT = {draw1: '+1 draw', thorns20: 'thorns', armor15: '−15% hits', play1: '+1 play'};
+  function opBrief(op, type) {
+    switch (op.op) {
+      case 'dmg': return '−' + money(op.n);
+      case 'pct': return '−' + op.pct + '%';
+      case 'steal': return 'Steal ' + money(op.n);
+      case 'stealPct': return 'Steal ' + op.pct + '%';
+      case 'dot': return '−' + money(op.n) + ' ×' + op.turns;
+      case 'wreck': return 'Wreck asset';
+      case 'seize': return 'Take asset';
+      case 'discard': return 'Discard ' + op.n;
+      case 'freeze': return 'Freeze';
+      case 'gamble': return 'Risky';
+      case 'block': return 'Block';
+      case 'reduce': return '−' + op.pct + '% hit';
+      case 'reflect': return 'Reflect';
+      case 'redirect': return 'Pass it on';
+      case 'counter': return 'Block + steal';
+      case 'dodge': return Math.round(op.chance * 100) + '% dodge';
+      case 'gainSelf': return type === 'attack' ? '' : '+' + money(op.n);
+      case 'drawSelf': return type === 'attack' ? '' : 'Draw ' + op.n;
+      case 'cleanse': return 'Clear debts';
+      case 'plays': return '+' + op.n + ' play';
+      case 'peek': return 'Peek hand';
+      case 'loan': return 'Loan ' + money(op.n);
+      case 'give': return 'Gift ' + money(op.n);
+      case 'transfer': return 'Robin Hood';
+      case 'inflate': return 'Inflation';
+      default: return '';
+    }
+  }
+  function brief(card) {
+    const c = typeof card === 'string' ? DEFS.get(card) : card;
+    if (c.type === 'asset') return '+' + money(c.income) + '/turn' + (c.perk ? ' · ' + PERK_SHORT[c.perk] : '');
+    const bits = c.fx.map(op => opBrief(op, c.type)).filter(Boolean).slice(0, 2);
+    const pre = c.type === 'attack' && c.target === 'all' ? 'ALL ' : c.type === 'attack' && c.target === 'richest' ? 'TOP ' : '';
+    return pre + bits.join(' · ');
+  }
+
   // ---------- state ----------
   function buildDeck(s) {
     const deck = [];
@@ -749,7 +789,7 @@
   // ---------- views ----------
   function cardView(inst) {
     const d = defOf(inst);
-    return {uid: inst.uid, id: d.id, name: d.name, type: d.type, rarity: d.rarity, cost: d.cost, icon: d.icon, flavor: d.flavor, text: rulesText(d),
+    return {uid: inst.uid, id: d.id, name: d.name, type: d.type, rarity: d.rarity, cost: d.cost, icon: d.icon, flavor: d.flavor, text: rulesText(d), short: brief(d),
       tags: d.tags || d.answers || [], target: d.target || null};
   }
   const secs = x => Math.max(0, Math.ceil(x));
@@ -796,6 +836,6 @@
     return out;
   }
 
-  const api = {CONFIG, CARDS, EVENTS, DEFS, create, step, command, setAuto, lens, view, rulesText, estimate, inflation, era, income, living, audit, canPlay, alive, PROFILE};
+  const api = {CONFIG, CARDS, EVENTS, DEFS, create, step, command, setAuto, lens, view, rulesText, brief, estimate, inflation, era, income, living, audit, canPlay, alive, PROFILE};
   if (typeof module !== 'undefined') module.exports = api; else window.bankrupt = api;
 })();
