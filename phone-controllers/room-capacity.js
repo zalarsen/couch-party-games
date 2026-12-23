@@ -1,1 +1,1 @@
-export const maxPhoneConnections = 16;
+export const maxPhoneConnections = 64;

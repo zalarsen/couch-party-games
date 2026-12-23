@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shove Royale | Couch Party Games</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../Paradox/style.css">
+<link rel="stylesheet" href="./style.css">
+<script src="../game-runtime.js" defer></script>
+<script src="/joinstick-host.js" data-game="shove" defer></script>
+<script src="./sim.js" defer></script>
+<script src="./audio.js" defer></script>
+<script src="./art.js" defer></script>
+<script src="./game.js" defer></script>
+</head>
+<body>
+<canvas id="stage" aria-label="Dozens of round blobs shoving each other off a shrinking floating arena"></canvas>
+<div id="hud" hidden>
+  <div id="alive"><i>🫧</i><b id="alive-n">0</b><span>left</span></div>
+  <div id="mid"><span id="round-n">ROUND 1/3</span><b id="clock"><i>🕳️</i><em id="clock-n">0:20</em></b></div>
+  <ol id="board" aria-label="Leaders"></ol>
+  <ol id="log" aria-live="polite"></ol>
+  <p id="ghosts" hidden><i>👻</i><b id="ghost-n">0</b><span>out: press <u>SHOVE</u> for ☄️</span></p>
+</div>
+<p id="lead" aria-live="polite"></p>
+<p id="big" aria-live="assertive"></p>
+
+<section id="menu" class="panel" aria-labelledby="menu-title">
+  <h1 id="menu-title">🫧 SHOVE ROYALE</h1>
+  <div id="lobby-row">
+    <div id="invite" hidden><img id="qr" alt="QR code to join with your phone"><strong id="code"></strong></div>
+    <div id="field">
+      <p id="count"><b id="count-n">0</b> <span>players</span> <em id="cpu-n"></em></p>
+      <ul id="roster" aria-label="Players"></ul>
+    </div>
+  </div>
+  <p id="hint"></p>
+  <button id="start" class="big" type="button">Start</button>
+  <details>
+    <summary>How to play</summary>
+    <dl>
+      <dt>🕹</dt><dd>Stick rolls.</dd>
+      <dt>🫧</dt><dd>SHOVE (A) knocks rivals away. Wobbly ones fly farther.</dd>
+      <dt>💨</dt><dd>DASH (X) lunges. Ram someone for a big hit.</dd>
+      <dt>🕳️</dt><dd>The floor crumbles from the edge.</dd>
+      <dt>👻</dt><dd>Out? Press SHOVE to drop meteors.</dd>
+      <dt>⌨</dt><dd>Keys: arrows + Space + Shift, or WASD + F + G.</dd>
+    </dl>
+  </details>
+</section>
+
+<section id="rules" class="panel" aria-labelledby="rules-title" hidden>
+  <h2 id="rules-title" class="sr">How to play</h2>
+  <ol>
+    <li><b>🫧</b><span>Shove everyone</span></li>
+    <li><b>🕳️</b><span>Floor shrinks</span></li>
+    <li><b>👑</b><span>Last blob wins</span></li>
+  </ol>
+  <button id="rules-go" class="big" type="button">Let's go <small id="rules-n">6</small></button>
+</section>
+
+<section id="recap" class="panel" aria-labelledby="results-title" hidden>
+  <h2 id="results-title">Round 1 results</h2>
+  <p id="results-win"></p>
+  <ol id="result-list"></ol>
+  <p id="results-next">Next round <b id="next-n">10</b></p>
+</section>
+
+<section id="champ" class="panel" aria-labelledby="champ-title" hidden>
+  <h2 id="champ-title">🏆 CHAMPION</h2>
+  <p id="champ-name"></p>
+  <p id="champ-sub"></p>
+  <div id="runners"><span id="r2"></span><span id="r3"></span></div>
+  <div class="row">
+    <button id="again" class="big" type="button">Play again <small>A</small></button>
+    <button id="lobby" type="button">Back to lobby <small>X</small></button>
+  </div>
+</section>
+
+<section id="paused" class="panel" aria-labelledby="paused-title" hidden>
+  <h2 id="paused-title">Paused</h2>
+  <div class="row">
+    <button id="resume" class="big" type="button">Resume</button>
+    <button id="quit" type="button">Quit to lobby</button>
+  </div>
+</section>
+<nav class="corner"><button id="sound" type="button" aria-pressed="true" aria-label="Sound">🔊</button><a href="../">← All games</a></nav>
+</body>
+</html>

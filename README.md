@@ -1,6 +1,6 @@
 # Couch Party Games
 
-Local multiplayer browser games for a shared screen. The site opens straight into the lobby plaza, where phone-controlled runners vote for a game by standing on its pad. The games are listed in [`games.js`](games.js); to add one, see [ADDING-A-GAME.md](ADDING-A-GAME.md).
+Local multiplayer browser games for a shared screen. The site opens on a room chooser: **Party Games** (1–8 players, the lobby plaza where phone-controlled runners vote for a game by standing on its pad) or **Big Room** (16–64 phones in a crowd lobby that votes with the stick and button 0; shows games flagged `"big": true` in `games.js`). The choice lasts for the tab session; `?room=party` or `?room=big` skips the chooser and `?bots=N` fakes N players in the Big Room for testing. The games are listed in [`games.js`](games.js); to add one, see [ADDING-A-GAME.md](ADDING-A-GAME.md).
 
 On macOS, open `Play.command` with Python 3 installed. Blitz Hoops uses Wi-Fi phone controllers for player input. Other games also accept keyboard input or standard gamepads. See [Joinstick.md](Joinstick.md) for browser-based phone controllers.
 

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chain Gang | Couch Party Games</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../Paradox/style.css">
+<link rel="stylesheet" href="./style.css">
+<script src="../game-runtime.js" defer></script>
+<script src="/joinstick-host.js" data-game="chain" defer></script>
+<script src="./sim.js" defer></script>
+<script src="./audio.js" defer></script>
+<script src="./art.js" defer></script>
+<script src="./game.js" defer></script>
+</head>
+<body>
+<canvas id="stage" aria-label="Pairs of chained blobs racing a side-scrolling obstacle course"></canvas>
+<div id="hud" hidden>
+  <div id="stg"><span id="stg-n">STAGE 1</span><b id="clock">1:25</b></div>
+  <div id="fin"><b id="fin-n">0 / 12</b><span id="fin-cut"></span></div>
+  <p id="grace" hidden>HURRY! <b id="grace-n">8</b></p>
+  <ol id="ladder" aria-label="Leading pairs"></ol>
+  <ol id="log" aria-live="polite"></ol>
+  <p id="spec" hidden><i>⚓</i> SPECTATORS: press BONK!</p>
+</div>
+<p id="lead"></p>
+<p id="big" aria-live="assertive"></p>
+
+<section id="menu" class="panel" aria-labelledby="menu-title">
+  <h1 id="menu-title">⛓ CHAIN GANG</h1>
+  <div id="lobby-row">
+    <div id="invite" hidden><img id="qr" alt="QR code to join with your phone"><strong id="code"></strong></div>
+    <div id="field">
+      <p id="count"><b id="count-n">0</b> <span>players</span></p>
+      <ul id="roster" aria-label="Chained pairs"></ul>
+    </div>
+  </div>
+  <p id="hint"></p>
+  <button id="start" class="big" type="button">Start</button>
+  <details>
+    <summary>How to play</summary>
+    <dl>
+      <dt>🕹</dt><dd>Stick runs, A jumps.</dd>
+      <dt>⛓</dt><dd>The rope drags your buddy along.</dd>
+      <dt>🤝</dt><dd>Gates need both plates held.</dd>
+      <dt>⚓</dt><dd>Out or finished? BONK the leaders.</dd>
+      <dt>⌨</dt><dd>Keys: arrows + space, or A D W. Q bonks.</dd>
+    </dl>
+  </details>
+</section>
+
+<section id="rules" class="panel" aria-labelledby="rules-title" hidden>
+  <h2 id="rules-title" class="sr">How to play</h2>
+  <ol>
+    <li><b>⛓</b><span>Tied to your buddy</span></li>
+    <li><b>🏃</b><span>Race the course together</span></li>
+    <li><b>⚓</b><span>Slowest pairs are cut</span></li>
+  </ol>
+  <button id="rules-go" class="big" type="button">Let's go <small id="rules-n">6</small></button>
+</section>
+
+<section id="cuts" class="panel" aria-labelledby="cuts-title" hidden>
+  <h2 id="cuts-title">Stage 1 results</h2>
+  <p id="cuts-sub"></p>
+  <ol id="cut-list"></ol>
+</section>
+
+<section id="champ" class="panel" aria-labelledby="champ-title" hidden>
+  <h2 id="champ-title">🏆 WINNERS</h2>
+  <p id="champ-names"></p>
+  <div class="row">
+    <button id="again" class="big" type="button">Play again <small>A</small></button>
+    <button id="lobby" type="button">Back to lobby <small>X</small></button>
+  </div>
+</section>
+
+<section id="paused" class="panel" aria-labelledby="paused-title" hidden>
+  <h2 id="paused-title">Paused</h2>
+  <div class="row">
+    <button id="resume" class="big" type="button">Resume</button>
+    <button id="quit" type="button">Quit to lobby</button>
+  </div>
+</section>
+<nav class="corner"><button id="sound" type="button" aria-pressed="true" aria-label="Sound">🔊</button><a href="../">← All games</a></nav>
+</body>
+</html>

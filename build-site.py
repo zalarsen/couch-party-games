@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent
 # Each game's folder and the files to publish from it come from the registry in games.js.
 GAMES = registry.load()
 PAGES = {game["folder"]: " ".join(game["files"]) for game in GAMES}
-LAUNCHER_FILES = "grid-navigation.js game-runtime.js lobby-world.js launcher.js"
+LAUNCHER_FILES = "grid-navigation.js game-runtime.js lobby-world.js big-lobby.js launcher.js"
 NOINDEX = '<head>\n<meta name="robots" content="noindex">'
 
 
@@ -24,10 +24,10 @@ def build(output, relay):
     version_inputs = [ROOT / "joinstick-host.js", source / "index.html", source / "profiles.js",
                       source / "pad.js", ROOT / "Oscar Cafe/index.html"]
     version_inputs += [ROOT / "Oscar Cafe" / name for name in PAGES["Oscar Cafe"].split()]
-    version_inputs += [ROOT / game / name for game in ("Control Room", "Live on Air", "Paradox", "Masquerade", "Keep Out", "Bankrupt Buddies") for name in PAGES[game].split()]
+    version_inputs += [ROOT / game / name for game in ("Control Room", "Live on Air", "Paradox", "Masquerade", "Keep Out", "Bankrupt Buddies", "Chain Gang") for name in PAGES[game].split()]
     version_inputs += [source / "paradox-controller.js", source / "masquerade-controller.js", source / "keepout-controller.js", source / "bankrupt-controller.js"]
     version_inputs += [source / "track-controller.js"] + [ROOT / "Blitz Track" / name for name in PAGES["Blitz Track"].split()]
-    version_inputs += [source / "flagship-controller.js", source / "flagship-controller.css", ROOT / "index.html", ROOT / "lobby-world.js",
+    version_inputs += [source / "flagship-controller.js", source / "flagship-controller.css", ROOT / "index.html", ROOT / "lobby-world.js", ROOT / "big-lobby.js",
                        ROOT / "games.js", ROOT / "launcher.js"]
     digest = hashlib.sha256(relay.encode())
     for path in version_inputs:
@@ -47,8 +47,8 @@ def build(output, relay):
             html = html.replace('src="./games.js"', f'src="./games.js?v={revision}"')
             html = html.replace('src="./launcher.js"', f'src="./launcher.js?v={revision}"')
             html = html.replace('src="./profiles.js"', f'src="./{profiles}"')
-            html = html.replace('src="./joinstick-host.js"', f'src="./{host}"')
             html = html.replace('src="./lobby-world.js"', f'src="./lobby-world.js?v={revision}"')
+            html = html.replace('src="./big-lobby.js"', f'src="./big-lobby.js?v={revision}"')
         else:
             parent = "../" * len(Path(folder).parts)
             html = html.replace('src="/joinstick-host.js"', f'src="{parent}{host}"')
@@ -63,10 +63,10 @@ def build(output, relay):
                 html = html.replace(f'"{asset}"', f'"{asset}?v={revision}"')
         if folder in ("Masquerade", "Keep Out"):
             html = html.replace('href="../Paradox/style.css"', f'href="../Paradox/style.css?v={revision}"')
-        if folder in ("Paradox", "Masquerade", "Keep Out", "Bankrupt Buddies"):
+        if folder in ("Paradox", "Masquerade", "Keep Out", "Bankrupt Buddies", "Chain Gang"):
             for name in ("sim", "audio", "art", "cards"):
                 html = html.replace(f'src="./{name}.js"', f'src="./{name}.js?v={revision}"')
-        if folder in ("Control Room", "Live on Air", "Paradox", "Masquerade", "Keep Out", "Bankrupt Buddies"):
+        if folder in ("Control Room", "Live on Air", "Paradox", "Masquerade", "Keep Out", "Bankrupt Buddies", "Chain Gang"):
             html = html.replace('src="./game.js"', f'src="./game.js?v={revision}"')
             html = html.replace('href="./style.css"', f'href="./style.css?v={revision}"')
         (destination / "index.html").write_text(html)

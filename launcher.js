@@ -10,7 +10,33 @@
   const withVersion = path => version ? `${path}?v=${version}` : path;
   const pathOf = file => './' + file.split('/').map(encodeURIComponent).join('/');
 
-  for (const game of window.couchGames ?? []) {
+  // Room type: 'party' (the plaza, regular games) or 'big' (Big Room lobby, games flagged "big").
+  // ?room= deep-links past the chooser; the choice lasts for this tab's session.
+  const params = new URLSearchParams(location.search);
+  const store = {
+    get: () => { try { return sessionStorage.getItem('couchRoomType'); } catch { return null; } },
+    set: value => { try { value ? sessionStorage.setItem('couchRoomType', value) : sessionStorage.removeItem('couchRoomType'); } catch {} },
+  };
+  if (['party', 'big'].includes(params.get('room'))) {
+    store.set(params.get('room'));
+    params.delete('room');
+    history.replaceState(history.state, '', location.pathname + (params.size ? '?' + params : '') + location.hash);
+  }
+  const mode = ['party', 'big'].includes(store.get()) ? store.get() : null;
+  window.couchMode = mode;
+  window.couchSwitchRoomType = () => { store.set(null); location.assign(location.pathname); };
+  const chooser = document.querySelector('#mode-chooser');
+  const switcher = document.querySelector('#switch-room');
+  document.body.classList.add(mode ? 'room-' + mode : 'choosing-room');
+  chooser.hidden = Boolean(mode);
+  launcher.hidden = !mode;
+  if (switcher) {
+    switcher.hidden = !mode;
+    switcher.addEventListener('click', window.couchSwitchRoomType);
+  }
+
+  const registry = window.couchGames ?? [];
+  for (const game of mode ? registry.filter(entry => Boolean(entry.big) === (mode === 'big')) : []) {
     const card = document.createElement('a');
     card.className = 'game';
     card.dataset.game = game.key;
@@ -53,7 +79,32 @@
     nav.append(card);
   }
 
-  const games = Array.from(nav.querySelectorAll('.game'));
+  if (mode) {
+    const other = document.createElement('a');
+    other.className = 'mode-card';
+    other.href = './';
+    other.innerHTML = '<span class="title">Switch room type</span><span class="genre"></span>';
+    other.lastChild.textContent = mode === 'big' ? 'Back to Party Games or Big Room' : 'Try the Big Room for 16–64 phones';
+    other.addEventListener('click', event => { event.preventDefault(); window.couchSwitchRoomType(); });
+    nav.append(other);
+  }
+
+  // Counts for the chooser cards.
+  for (const type of ['party', 'big']) {
+    const count = registry.filter(entry => Boolean(entry.big) === (type === 'big')).length;
+    const target = chooser.querySelector(`[data-count="${type}"]`);
+    if (target) target.textContent = `${count} ${count === 1 ? 'game' : 'games'}`;
+  }
+
+  // The joinstick host reads the cards above, so it loads only once a room type is chosen.
+  if (mode) addEventListener('DOMContentLoaded', () => {
+    const script = document.createElement('script');
+    script.src = './joinstick-host.js' + (version ? `?v=${version}` : '');
+    document.body.append(script);
+  });
+
+  const games = Array.from(nav.querySelectorAll('.game, .mode-card'));
+  const choices = Array.from(chooser.querySelectorAll('.mode-choice'));
   let selected = 0;
   let previousInputs = new Map();
   let frame;
@@ -62,18 +113,19 @@
   function select(index) {
     selected = index;
     games[selected].focus();
-    window.couchPartyLauncher?.selectMenu(games[selected].dataset.game);
+    if (games[selected].dataset.game) window.couchPartyLauncher?.selectMenu(games[selected].dataset.game);
   }
 
   games.forEach((game, index) => {
     game.addEventListener('focus', () => {
       selected = index;
-      window.couchPartyLauncher?.selectMenu(game.dataset.game);
+      if (game.dataset.game) window.couchPartyLauncher?.selectMenu(game.dataset.game);
     });
   });
 
   const directions = {ArrowLeft: 'left', ArrowUp: 'up', ArrowRight: 'right', ArrowDown: 'down'};
   document.addEventListener('keydown', (event) => {
+    if (!mode) return chooserKey(event);
     if (!event.target.closest?.('nav')) return;
     if (!Object.hasOwn(directions, event.key) || event.altKey || event.metaKey || event.ctrlKey) return;
     const next = couchGrid.next(games, selected, directions[event.key]);
@@ -81,6 +133,31 @@
     event.preventDefault();
     select(next);
   });
+
+  // Chooser: arrows and Enter, plus a physical gamepad (d-pad or stick, A to pick).
+  let picked = 0;
+  function pickChoice(index) { picked = index; choices[index].focus(); }
+  function chooserKey(event) {
+    if (!Object.hasOwn(directions, event.key) || event.altKey || event.metaKey || event.ctrlKey) return;
+    event.preventDefault();
+    const at = choices.indexOf(document.activeElement);
+    pickChoice(couchGrid.next(choices, at < 0 ? picked : at, directions[event.key]));
+  }
+  let padHeld = {};
+  function pollChooser() {
+    for (const pad of navigator.getGamepads?.() ?? []) {
+      if (!pad) continue;
+      const dpad = Number(pad.buttons[15]?.pressed) - Number(pad.buttons[14]?.pressed);
+      const down = Number(pad.buttons[13]?.pressed) - Number(pad.buttons[12]?.pressed);
+      const choice = couchGrid.direction(dpad || pad.axes[0] || 0, down || pad.axes[1] || 0);
+      const confirm = Boolean(pad.buttons[0]?.pressed);
+      const before = padHeld[pad.index] ?? {};
+      padHeld[pad.index] = {choice, confirm};
+      if (choice && choice !== before.choice) pickChoice(couchGrid.next(choices, picked, choice));
+      if (confirm && !before.confirm && before.confirm !== undefined) choices[picked].click();
+    }
+    frame = requestAnimationFrame(pollChooser);
+  }
 
   function pollControllers() {
     // While the lobby plaza is up, phones steer runners there instead of this menu.
@@ -109,6 +186,13 @@
   }
 
   window.addEventListener('pageshow', (event) => {
+    if (!mode) {
+      pickChoice(picked);
+      padHeld = {};
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(pollChooser);
+      return;
+    }
     if (document.activeElement === document.body && games.length) {
       // The plaza is the main menu: start there, not scrolled down to the card list.
       if (window.couchLobbyWorld?.active) window.couchLobbyWorld.focus();

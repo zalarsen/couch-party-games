@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turf Wars | Couch Party Games</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../Paradox/style.css">
+<link rel="stylesheet" href="./style.css">
+<script src="../game-runtime.js" defer></script>
+<script src="/joinstick-host.js" data-game="turf" defer></script>
+<script src="./sim.js" defer></script>
+<script src="./audio.js" defer></script>
+<script src="./art.js" defer></script>
+<script src="./game.js" defer></script>
+</head>
+<body>
+<canvas id="stage" aria-label="Teams of tiny painters racing to cover a big grid of floor tiles with their colour"></canvas>
+<div id="hud" hidden>
+  <div id="top">
+    <div id="rnd"><b id="rnd-n">ROUND 1</b><span id="pips" aria-label="Round wins"></span></div>
+    <ol id="bars" aria-label="Team scores"></ol>
+    <div id="clockbox"><b id="clock">1:15</b><span id="clock-sub"></span></div>
+  </div>
+</div>
+<p id="lead" aria-live="polite"></p>
+<p id="big" aria-live="assertive"></p>
+
+<section id="menu" class="panel" aria-labelledby="menu-title">
+  <h1 id="menu-title">🎨 TURF WARS</h1>
+  <div id="lobby-row">
+    <div id="invite" hidden><img id="qr" alt="QR code to join with your phone"><strong id="code"></strong></div>
+    <div id="field">
+      <p id="count"><b id="count-n">0</b> <span>players</span></p>
+      <ul id="teams" aria-label="Teams"></ul>
+    </div>
+  </div>
+  <p id="hint"></p>
+  <p id="keys"><span>🕹 Run</span><span>⚡ Boost <kbd>A</kbd></span><span>💥 Bomb <kbd>X</kbd></span></p>
+  <button id="start" class="big" type="button">Start</button>
+</section>
+
+<section id="rules" class="panel" aria-labelledby="rules-title" hidden>
+  <h2 id="rules-title" class="sr">How to play</h2>
+  <ol>
+    <li><b>🎨</b><span>Paint the floor</span></li>
+    <li><b>⚡💥</b><span>Boost + bomb</span></li>
+    <li><b>🏆</b><span>Most turf wins</span></li>
+  </ol>
+  <button id="rules-go" class="big" type="button">Let's go <small id="rules-n">6</small></button>
+</section>
+
+<section id="round" class="panel" aria-labelledby="round-title" hidden>
+  <h2 id="round-title">ROUND 1</h2>
+  <p id="round-win"></p>
+  <ol id="round-rows"></ol>
+  <ol id="round-hist"></ol>
+</section>
+
+<section id="champ" class="panel" aria-labelledby="champ-title" hidden>
+  <h2 id="champ-title">🏆 CHAMPIONS</h2>
+  <p id="champ-team"></p>
+  <ul id="awards"></ul>
+  <div class="row">
+    <button id="again" class="big" type="button">Play again <small>A</small></button>
+    <button id="lobby" type="button">Back to lobby <small>X</small></button>
+  </div>
+</section>
+
+<section id="paused" class="panel" aria-labelledby="paused-title" hidden>
+  <h2 id="paused-title">Paused</h2>
+  <div class="row">
+    <button id="resume" class="big" type="button">Resume</button>
+    <button id="quit" type="button">Quit to lobby</button>
+  </div>
+</section>
+<nav class="corner"><button id="sound" type="button" aria-pressed="true" aria-label="Sound">🔊</button><a href="../">← All games</a></nav>
+</body>
+</html>

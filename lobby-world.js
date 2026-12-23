@@ -14,7 +14,8 @@
   const COLORS = ['#65e7cb', '#7abaff', '#be99ff', '#ff90bd', '#ffab73', '#ffda74', '#b4ee78', '#f5f0e3'];
 
   const section = document.querySelector('#lobby-world');
-  if (!section) return;
+  // Big Room mode uses big-lobby.js instead of the plaza.
+  if (!section || window.couchMode !== 'party') return;
   const canvas = section.querySelector('canvas');
   const ctx = canvas.getContext('2d');
   // One pad per game in the registry (games.js), split between a top and a bottom row.
