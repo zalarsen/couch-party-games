@@ -1,0 +1,33 @@
+/* Synergize phone pad. Landscape-first (pad.css turns the whole pad a quarter turn in portrait). */
+body[data-game="synergize"] { --base: #101626; --panel: #1a2238; --edge: #3a4670; --syn: #cfd6ff; --accent: var(--syn); }
+/* While playing: no header, no hint, nothing but the controls. */
+body[data-game="synergize"] main:has(#controls:not([hidden])) { grid-template-rows: minmax(0, 1fr); padding: max(8px, var(--safe-top)) max(8px, var(--safe-right)) max(8px, var(--safe-bottom)) max(8px, var(--safe-left)); gap: 0; }
+body[data-game="synergize"] main:has(#controls:not([hidden])) :is(header, .controller-footer) { display: none; }
+body[data-game="synergize"] #controls { grid-area: 1 / 1; display: block; width: 100%; height: 100%; min-height: 0; }
+body[data-game="synergize"] #controls > :not(#syn) { display: none; }
+#syn { width: 100%; height: 100%; min-height: calc(max(var(--pad-height), 18rem) - 24px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; touch-action: none; -webkit-tap-highlight-color: transparent; position: relative; }
+.syn-move { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; touch-action: none; }
+.syn-side { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 10px; align-items: stretch; }
+.syn-key { --c: var(--syn); display: grid; place-items: center; min-width: 0; min-height: 0; padding: 0; border: 4px solid var(--c); border-radius: 28px; color: var(--c);
+  background: color-mix(in srgb, var(--c) 24%, #0b1020); box-shadow: inset 0 -6px 0 #0006, 0 6px 0 color-mix(in srgb, var(--c) 40%, #000); touch-action: none; transition: transform .05s, background .05s; }
+.syn-key svg { width: 56%; max-width: 130px; height: auto; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.syn-ability { grid-area: 1 / 1; align-self: end; height: 62%; }
+.syn-jump { grid-area: 1 / 2; }
+.syn-me { grid-area: 1 / 1; align-self: start; justify-self: center; height: 33%; aspect-ratio: 1; }
+.syn-me svg { display: block; width: 100%; height: 100%; }
+.syn-me svg path[stroke-width="4"] { stroke: var(--syn); }
+.syn-ability svg { width: 56%; stroke-width: 2.4; }
+.syn-key.on { transform: translateY(5px) scale(.97); color: #101626; background: var(--c); box-shadow: inset 0 0 0 4px #fff8; }
+.syn-none { --syn: #cfd6ff; }
+.syn-full { position: absolute; inset: 0; margin: auto; width: min(80%, 22rem); height: fit-content; text-align: center; font-size: 1.4rem; font-weight: 800; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .syn-key { transition: none; } }
+
+/* The name prompt is a plain upright page on top of everything, so it is readable in portrait too. */
+.syn-name { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: center; overflow: auto; padding: max(16px, 6vh) 16px 16px; background: #101626; color: #faf5ec; }
+.syn-name form { width: min(100%, 30rem); display: grid; gap: 14px; text-align: center; }
+.syn-name h2 { margin: 0; font-size: clamp(1.5rem, 6vmin, 2.2rem); }
+.syn-name p { margin: 0; color: var(--muted); }
+.syn-row { display: flex; gap: 10px; }
+.syn-name input { flex: 1; width: 100%; min-width: 0; min-height: 60px; padding: 8px 14px; border: 3px solid #cfd6ff; border-radius: 16px; color: #fff; background: #1a2238; font: 700 1.6rem system-ui, sans-serif; }
+.syn-name button { min-height: 60px; min-width: 96px; padding: 8px 22px; border: 0; border-radius: 16px; color: #101626; background: #ffd166; font-size: 1.4rem; font-weight: 900; }
+@media (max-height: 420px) { .syn-name { padding-top: 10px; } .syn-name form { gap: 8px; } .syn-name h2 { font-size: 1.2rem; } .syn-name p { display: none; } .syn-name input, .syn-name button { min-height: 52px; } }

@@ -87,6 +87,23 @@ window.couchGames = [
       "hint": "The defender builds on their phone. Raiders hold secrets."}
   },
   {
+    "key": "synergize",
+    "hidden": true,
+    "title": "Synergize",
+    "folder": "Synergize",
+    "genre": "Co-op puzzle platformer",
+    "players": "4 players",
+    "details": "Four heroes, four phones · Work together",
+    "pad": "4 · Co-op platformer",
+    "accent": "#ff9a3c",
+    "cover": "covers/synergize.svg",
+    "coverAlt": "Four characters, Spring, Builder, Heavy and Scout, stacked on each other's heads to reach a flag",
+    "coverSize": [960, 450],
+    "files": ["sim.js", "audio.js", "art.js", "game.js", "style.css"],
+    "controller": {"title": "Synergize", "move": "", "actions": [[0, "Jump"], [2, "Ability"]],
+      "hint": "Left, right, jump and ability. Watch the shared screen."}
+  },
+  {
     "key": "masquerade",
     "title": "Masquerade",
     "folder": "Masquerade",

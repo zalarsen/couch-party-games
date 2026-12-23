@@ -29,6 +29,8 @@ const games = {
   control: {title: 'Control Room', actions: [], hint: 'Your department controls will appear here.'},
   air: {title: 'Live on Air', actions: [], hint: 'Your production desk will appear here.'},
   bankrupt: {title: 'Bankrupt Buddies', actions: [], hint: 'Your hand is private. Watch the shared screen.'},
+  // Left and right are drawn by synergize-controller.js (they drive the stick's x axis); jump is button 0, ability button 2.
+  synergize: {title: 'Synergize', actions: [[0, 'Jump'], [2, 'Ability']], hint: 'Watch the shared screen.'},
   ringout: {
     title: 'Ringout', move: 'Move', aim: true, actions: [
       [2, 'Push'], [0, 'Join'], [1, 'Dodge'], [3, 'Emote'], [5, 'Trick'], [9, 'Ready'],
@@ -100,6 +102,8 @@ let paradoxController;
 let masqueradeController;
 let keepoutController;
 let bankruptController;
+let synergizeController;
+let lobbyController, lobbyPending;
 let bedrockController, heartbeatTimer;
 const heartbeats = {
   blitz: {interval: 400, message: {blitzActive: true}},
@@ -254,6 +258,14 @@ function setStick(stick, x, y) {
   stick.element.style.setProperty('--y', stick.y * travel + 'px');
   stick.element.classList.toggle('active', Boolean(stick.x || stick.y));
   return true;
+}
+
+// A custom pad (Synergize) drives the move stick's x axis straight from its own buttons.
+function setAxis(x) {
+  sticks.move ??= {element: document.createElement('div'), x: 0, y: 0, pointer: null, keys: new Set()};
+  if (sticks.move.x === x) return;
+  sticks.move.x = x;
+  publish();
 }
 
 // Portrait phones show the pad turned a quarter-turn clockwise (see pad.css), so a finger
@@ -414,6 +426,7 @@ function installAction(number, label) {
 }
 
 function neutral() {
+  synergizeController?.reset();
   if (gameKey === 'track' && direct?.active && direct.channel?.readyState === 'open') {
     try { direct.channel.send('track-cancel'); } catch {}
   }
@@ -445,12 +458,13 @@ function roomStatus(status) {
     const connected = status === 'connected';
     $('leave').hidden = $('profile-open').hidden = $('controls').hidden = $('hint').hidden = !connected;
     showRejoin(status);
+    lobbyController?.status(status);
     if (connected) stayAwake();
     $('status').textContent = connected ? 'Paired. Find yourself on the shared screen.'
       : status === 'closed' ? 'Disconnected' : 'Reconnecting…';
     if (connected) {
       updateLobbySelection();
-      pad.send({ready: true, couchGame: null, ...(profile && {couchProfile: profile})});
+      pad.send({ready: true, couchGame: null, couchLobbyV: 1, ...(profile && {couchProfile: profile})});
     } else {
       neutral();
     }
@@ -820,8 +834,16 @@ async function openDirectLink() {
 async function connect() {
   try {
     const {join} = await import(relay + '/joinstick/client.js');
-    const slot = Number(params.get('s')) || undefined;
-    pad = await join({room: code, slot, server: relay});
+    // Synergize remembers the seat per room, so scanning the code again after closing the tab returns the same character.
+    const savedSlot = gameKey === 'synergize' ? Number(localStorage.getItem('couch-slot:' + code)) || undefined : undefined;
+    const slot = Number(params.get('s')) || savedSlot;
+    try {
+      pad = await join({room: code, slot, server: relay});
+    } catch (error) {
+      if (!savedSlot || slot !== savedSlot || error.code !== 'slot-taken') throw error;
+      pad = await join({room: code, server: relay});   // that seat now belongs to someone else: take a free one
+    }
+    if (gameKey === 'synergize') try { localStorage.setItem('couch-slot:' + code, pad.slot); } catch {}
     params.set('g', gameKey);
     params.set('r', code);
     params.set('s', pad.slot);
@@ -864,6 +886,11 @@ async function connect() {
       location.replace('?' + params);
     });
     if (lobby) pad.on('message', data => {
+      // Big Room hosts send an object (games, votes, countdown, lock); the plaza still sends a text hint.
+      if (data?.couchLobby && typeof data.couchLobby === 'object') {
+        if (lobbyController) lobbyController.update(data.couchLobby);
+        else lobbyPending = {...lobbyPending, ...data.couchLobby}; // keep the game list from an earlier message
+      }
       if (typeof data?.couchLobby === 'string') {
         lobbyHint = data.couchLobby.slice(0, 160);
         updateLobbySelection();
@@ -881,7 +908,8 @@ async function connect() {
        paradox: paradoxController?.update,
        masquerade: masqueradeController?.update,
        keepout: keepoutController?.update,
-       bankrupt: bankruptController?.update}[gameKey];
+       bankrupt: bankruptController?.update,
+       synergize: synergizeController?.update}[gameKey];
     if (update) pad.on('message', data => {
       if (data && Object.hasOwn(data, gameKey)) update(data[gameKey]);
     });
@@ -1060,6 +1088,15 @@ if (validCode && (lobby || game)) {
       console.error(error);
       connect(); // Raiders can still run and jump without the map.
     });
+  } else if (gameKey === 'synergize') {
+    import('./synergize-controller.js').then(({installSynergizePhone}) => {
+      synergizeController = installSynergizePhone({actions, setAction, setAxis, send, buzz,
+        getProfileName: () => { try { return window.couchProfiles.normalize(JSON.parse(localStorage.getItem('couch-party-player'))).name; } catch { return ''; } }});
+      connect();
+    }).catch(error => {
+      $('status').textContent = 'Controller update unavailable. Refresh to retry.';
+      console.error(error);
+    });
   } else if (gameKey === 'bankrupt') {
     import('./bankrupt-controller.js').then(({installBankruptPhone}) => {
       bankruptController = installBankruptPhone({send});
@@ -1091,6 +1128,16 @@ if (validCode && (lobby || game)) {
     }).catch(error => {
       $('status').textContent = 'Role controller unavailable. Refresh to retry.';
       console.error(error);
+    });
+  } else if (gameKey === 'lobby') {
+    import('./lobby-controller.js').then(({installLobbyPhone}) => {
+      lobbyController = installLobbyPhone({send, buzz, getProfile: () => profile, getSlot: () => pad?.slot, leave: () => $('leave').click(),
+        customize: () => $('profile-open').click()});
+      if (lobbyPending) lobbyController.update(lobbyPending);
+      connect();
+    }).catch(error => {
+      console.error(error);
+      connect(); // The classic stick still works without the new lobby screen.
     });
   } else if (gameKey === 'track') {
     import('./track-controller.js').then(({installTrackPhone}) => {

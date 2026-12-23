@@ -231,6 +231,9 @@
       case 'keepout':
         if (data.keepout && room.connected(slot)) studioMessage?.(player.index, data.keepout);
         break;
+      case 'synergize':
+        if (data.synergize && room.connected(slot)) studioMessage?.(player.index, data.synergize);
+        break;
       case 'control':
         if (data.control && room.connected(slot)) studioMessage?.(player.index, data.control);
         break;
@@ -305,6 +308,7 @@ function setupLauncher(hostedPhone) {
   const links = [...main.querySelectorAll('.game')];
   const gameKeys = links.map(link => link.dataset.game);
   const ready = new Set();
+  const lobbyUi = new Set(); // phones that understand the object form of couchLobby
   const players = new Map();
   const directLinks = new Map();
   const relayPings = new Map();
@@ -523,7 +527,7 @@ function setupLauncher(hostedPhone) {
       return [...ready].filter(slot => room.connected(slot)).map(slot => {
         const {x, y, buttons, pressed} = sampleInput(slot);
         return {slot, x, y, profile: players.get(slot) ?? null,
-          dash: Boolean(buttons.b0 || pressed.b0), honk: Boolean(buttons.b1 || pressed.b1)};
+          dash: Boolean(buttons.b0 || pressed.b0), honk: Boolean(buttons.b1 || pressed.b1), ui: lobbyUi.has(slot)};
       });
     },
     lobbySend(slot, data) {
@@ -687,6 +691,7 @@ function setupLauncher(hostedPhone) {
           }
           current.input(slot); // Clear presses queued before the new layout was ready.
           ready.add(slot);
+          if (data.couchLobbyV) lobbyUi.add(slot); else lobbyUi.delete(slot);
           if (!game) current.send(slot, {couchSelection: menuSelection});
         }
         if (!ready.has(slot)) return;
@@ -708,6 +713,9 @@ function setupLauncher(hostedPhone) {
             players.set(slot, profile);
             updateRoster();
           }
+        }
+        if (!game && data && (Object.hasOwn(data, 'couchLobbyVote') || Object.hasOwn(data, 'couchLobbyReady'))) {
+          window.couchLobbyWorld?.phone?.(slot, data);
         }
         if (game) listeners?.message?.(event);
       });

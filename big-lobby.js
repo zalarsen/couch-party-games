@@ -19,6 +19,8 @@
     'Wren', 'Gus', 'Cleo', 'Rex', 'Juno', 'Ozzy', 'Mabel', 'Tux', 'Hana', 'Leo', 'Sage', 'Rudy', 'Faye', 'Moe', 'Tess', 'Kai'];
   const ALL_IN = 3, MAJORITY = 10, MAX_CPU = 16;
   const launcher = () => window.couchPartyLauncher;
+  const ICONS = {shove: '\u{1F4A5}', turf: '\u{1F3A8}', chain: '\u26D3\uFE0F'};
+  const LOCK_KEY = 'couchBigLock';
 
   // Options: the big games (cards already filtered by launcher.js), then "Back to room type".
   const options = [...document.querySelectorAll('nav .game')].map(link => {
@@ -35,12 +37,20 @@
     card.className = 'bl-card' + (option.back ? ' back' : '');
     card.style.setProperty('--accent', option.color);
     if (option.cover) card.style.setProperty('--cover', `url("${option.cover}")`);
-    card.innerHTML = '<span class="bl-title"></span><span class="bl-pitch"></span><span class="bl-range"></span>' +
+    card.innerHTML = '<span class="bl-lock" aria-hidden="true">\u{1F512}</span><span class="bl-title"></span><span class="bl-pitch"></span><span class="bl-range"></span>' +
       '<span class="bl-votes" aria-hidden="true"></span><span class="bl-clock" aria-hidden="true"></span><span class="bl-bar"><i></i></span>';
     card.querySelector('.bl-title').textContent = option.title;
     card.querySelector('.bl-pitch').textContent = option.pitch;
     card.querySelector('.bl-range').textContent = option.range;
-    card.addEventListener('click', () => go(option));
+    card.addEventListener('click', event => {
+      if (lock >= 0 && !option.back) {
+        // Host picks: a card selects the game; only Start (or Enter on the locked card) launches it.
+        if (index !== lock) setLock(index);
+        else if (event.detail === 0) go(option);
+        return;
+      }
+      go(option);
+    });
     card.addEventListener('focus', () => { hostSel = index; });
     cardsBox.append(card);
     Object.assign(option, {card, votes: card.querySelector('.bl-votes'), clock: card.querySelector('.bl-clock'),
@@ -51,6 +61,16 @@
   let W = 1, H = 1, ratio = 1, R = 30, active = false, raf = 0, last = 0, clock = 0, cpu = 0;
   let hostSel = 0, hostMoved = false, countdown = null, launched = false, audio, lastTone = 0, columns = [];
   let counts = options.map(() => 0), total = 0;
+  // Host-picked game: index into options, or -1 while players vote. ?game=key (lock=0 to only preselect).
+  let lock = -1, autoStart = true, readyN = 0, phoneN = 0;
+  const gamesMeta = options.filter(o => !o.back).map(o => ({key: o.key, title: o.title, accent: o.color, pitch: o.pitch,
+    players: o.range, icon: ICONS[o.key] ?? '\u{1F3AE}'}));
+  function setLock(index) {
+    lock = index;
+    for (const b of crowd.values()) { b.vote = null; b.ready = false; }
+    try { sessionStorage.setItem(LOCK_KEY, index >= 0 ? options[index].key : ''); } catch {}
+    if (index >= 0) hostSel = index;
+  }
 
   function colorFor(slot, profile) {
     const palette = window.couchProfiles?.colors?.[profile?.color];
@@ -123,6 +143,7 @@
   }
 
   function castVote(blob) {
+    if (lock >= 0) { blob.ready = !blob.ready; tone(blob.ready ? 700 : 400, .1, 'triangle', .04); return; }
     if (blob.sel === null && blob.vote === null) blob.sel = Math.max(0, counts.indexOf(Math.max(...counts)));
     if (blob.sel === null) return;
     blob.vote = blob.vote === blob.sel ? null : blob.sel;
@@ -140,6 +161,7 @@
         tone(500, .12, 'triangle', .05, 900);
         burst(blob.x, Math.min(H * .8, blob.y), '#fff', 10);
       }
+      blob.ui = Boolean(pad.ui);
       blob.name = pad.profile?.name || 'P' + pad.slot;
       blob.color = colorFor(pad.slot, pad.profile);
       const dir = couchGrid.direction(pad.x, pad.y);
@@ -169,7 +191,7 @@
       crowd.delete(id);
     }
     for (const blob of crowd.values()) {
-      if (!blob.bot || clock < blob.voteAt) continue;
+      if (!blob.bot || clock < blob.voteAt || lock >= 0) continue;
       // Fake players spread their votes so a test room does not launch by accident.
       const open = options.map((_, i) => i).filter(i => !options[i].back && counts[i] < Math.max(1, total * .4));
       blob.vote = open.length ? open[(Math.random() * open.length) | 0] : null;
@@ -245,10 +267,18 @@
       total++;
       if (b.vote !== null && options[b.vote]) counts[b.vote]++;
     }
-    let leader = -1;
-    for (let i = 0; i < counts.length; i++) if (counts[i] && (leader < 0 || counts[i] > counts[leader])) leader = i;
-    if (leader >= 0 && countdown && counts[countdown.index] === counts[leader]) leader = countdown.index;
-    const wanted = leader >= 0 && counts[leader] * 2 > total ? (counts[leader] === total ? ALL_IN : MAJORITY) : 0;
+    let leader = -1, wanted;
+    phoneN = readyN = 0;
+    for (const b of crowd.values()) if (b.phone) { phoneN++; if (b.ready) readyN++; }
+    if (lock >= 0) {
+      // Auto start once every phone is ready (needs 2+ phones); the Start button is always there.
+      leader = lock;
+      wanted = autoStart && phoneN >= 2 && readyN === phoneN ? ALL_IN : 0;
+    } else {
+      for (let i = 0; i < counts.length; i++) if (counts[i] && (leader < 0 || counts[i] > counts[leader])) leader = i;
+      if (leader >= 0 && countdown && counts[countdown.index] === counts[leader]) leader = countdown.index;
+      wanted = leader >= 0 && counts[leader] * 2 > total ? (counts[leader] === total ? ALL_IN : MAJORITY) : 0;
+    }
     if (!wanted) countdown = null;
     else if (countdown?.index !== leader) countdown = {index: leader, left: wanted, total: wanted, tick: Math.ceil(wanted)};
     else if (countdown.total !== wanted) { countdown.left = Math.min(countdown.left, wanted); countdown.total = wanted; }
@@ -291,8 +321,10 @@
     let prompt;
     if (leader) prompt = `${leader.title} starts in ${Math.ceil(countdown.left)}`;
     else if (!crowd.size) prompt = launcher()?.roomOpen ? 'Scan the code to join' : 'Start a room to let phones in';
+    else if (lock >= 0) prompt = 'Tonight: ' + options[lock].title;
     else prompt = 'Left and right to pick, A to vote';
-    const sub = leader ? 'Not this one? Vote for another game.' : 'More than half the room starts a 10 second countdown';
+    const sub = lock >= 0 ? (phoneN ? `${readyN}/${phoneN} ready. Start whenever you like.` : 'Press Start whenever you like.')
+      : leader ? 'Not this one? Vote for another game.' : 'More than half the room starts a 10 second countdown';
     if (ui.shown.prompt !== prompt + sub) {
       ui.shown.prompt = prompt + sub;
       const box = $('bl-prompt');
@@ -317,19 +349,55 @@
       if (shown.clock !== clockText) { shown.clock = clockText; option.clock.textContent = clockText; }
       const hot = (hostMoved && hostSel === i) || (counts[top] > 0 && top === i) || countdown?.index === i;
       if (shown.hot !== hot) { shown.hot = hot; option.card.classList.toggle('hot', hot); }
-      const label = `${option.title}. ${counts[i]} of ${total} votes.`;
+      const locked = lock === i;
+      if (shown.locked !== locked) { shown.locked = locked; option.card.classList.toggle('locked', locked); }
+      const dim = lock >= 0 && !locked && !option.back;
+      if (shown.dim !== dim) { shown.dim = dim; option.card.classList.toggle('dim', dim); }
+      const label = lock >= 0 && !option.back ? `${option.title}${locked ? ', picked by the host' : ', tap to pick'}.` : `${option.title}. ${counts[i]} of ${total} votes.`;
       if (shown.label !== label) { shown.label = label; option.card.setAttribute('aria-label', label); }
     });
-    // Phones get one short line each; it only changes when their vote or the countdown does.
+    updateHostUi();
+    // Phones with the new lobby screen get a small state object (the game list only once); older
+    // phones get one short line. Each phone is throttled to 4 updates a second and only when changed.
+    const now = performance.now();
+    const shared = [counts.join(), countdown ? countdown.index + ':' + Math.ceil(countdown.left) : '', total, lock, readyN, phoneN].join('|');
     for (const b of crowd.values()) {
       if (!b.phone) continue;
       const mine = b.vote !== null ? options[b.vote] : null;
+      if (b.ui) {
+        const sig = shared + '|' + (mine?.key ?? '') + (b.ready ? 'R' : '');
+        if (sig === b.sig || now < (b.nextSend ?? 0)) continue;
+        b.sig = sig;
+        b.nextSend = now + 250;
+        const state = {votes: gamesMeta.map(g => counts[options.findIndex(o => o.key === g.key)]), mine: mine?.key ?? null,
+          count: total, countdown: countdown ? Math.ceil(countdown.left) : null, leader: countdown ? options[countdown.index].key : null,
+          locked: lock >= 0 ? options[lock].key : null, ready: b.ready === true, readyCount: readyN, readyTotal: phoneN};
+        if (!b.gamesSent || b.gamesSentLock !== lock) { state.games = gamesMeta; b.gamesSent = true; b.gamesSentLock = lock; }
+        launcher()?.lobbySend?.(b.id, {couchLobby: state});
+        continue;
+      }
       let hint;
-      if (countdown) hint = `${options[countdown.index].title} starts in ${Math.ceil(countdown.left)}.` + (mine ? '' : ' Press A to vote.');
+      if (lock >= 0) hint = `Tonight: ${options[lock].title}.` + (countdown ? ` Starting in ${Math.ceil(countdown.left)}.` : b.ready ? ' You are ready.' : ' Press A when ready.');
+      else if (countdown) hint = `${options[countdown.index].title} starts in ${Math.ceil(countdown.left)}.` + (mine ? '' : ' Press A to vote.');
       else if (mine) hint = `Voted ${mine.title}. Left or right to change.`;
       else if (b.sel !== null) hint = `${options[b.sel].title}: press A to vote.`;
       else hint = 'Left or right to pick a game, A to vote.';
       if (hint !== b.hint) { b.hint = hint; launcher()?.lobbySend?.(b.id, {couchLobby: hint}); }
+    }
+  }
+
+  // Host controls: the mode toggle, Start, ready count and auto start.
+  function updateHostUi() {
+    const host = lock >= 0;
+    const key = host + ':' + lock + ':' + readyN + ':' + phoneN;
+    if (ui.shown.host === key) return;
+    ui.shown.host = key;
+    $('bl-mode-vote').setAttribute('aria-pressed', String(!host));
+    $('bl-mode-host').setAttribute('aria-pressed', String(host));
+    $('bl-host').hidden = !host;
+    if (host) {
+      $('bl-start').textContent = 'Start ' + options[lock].title;
+      $('bl-ready').textContent = phoneN ? `${readyN}/${phoneN} ready` : 'No phones yet';
     }
   }
 
@@ -465,7 +533,7 @@
       options[hostSel].card.focus();
     } else if (event.key === 'Enter' && !event.target.closest?.('button, a')) {
       event.preventDefault();
-      go(options[hostSel]);
+      go(options[lock >= 0 ? lock : hostSel]);
     }
   });
 
@@ -478,6 +546,17 @@
       if (cpu) url.searchParams.set('demo', cpu); else url.searchParams.delete('demo');
       option.link.href = url.href;
     }
+  }
+  $('bl-mode-vote').addEventListener('click', () => setLock(-1));
+  $('bl-mode-host').addEventListener('click', () => { if (lock < 0) setLock(Math.max(0, Math.min(options.length - 2, hostSel))); });
+  $('bl-start').addEventListener('click', () => { if (lock >= 0) go(options[lock]); });
+  $('bl-auto').addEventListener('change', event => { autoStart = event.target.checked; });
+  // Deep link: ?game=turf locks it (add &lock=0 to only highlight it). Otherwise the tab remembers the last pick.
+  {
+    let key = params.get('game'), want = key && params.get('lock') !== '0';
+    if (!key) try { key = sessionStorage.getItem(LOCK_KEY); want = Boolean(key); } catch {}
+    const index = options.findIndex(o => o.key === key && !o.back);
+    if (index >= 0) { hostSel = index; if (want) setLock(index); }
   }
   $('bl-cpu-less').addEventListener('click', () => setCpu(cpu - 1));
   $('bl-cpu-more').addEventListener('click', () => setCpu(cpu + 1));
@@ -504,10 +583,22 @@
       last = performance.now();
       raf = requestAnimationFrame(frame);
     },
+    // Messages from phones with the new lobby screen: a vote for a game key, or ready for the locked game.
+    phone(slot, data) {
+      const blob = crowd.get(slot);
+      if (!blob || !active) return;
+      if (typeof data.couchLobbyReady === 'boolean' && lock >= 0) blob.ready = data.couchLobbyReady;
+      if (lock < 0 && Object.hasOwn(data, 'couchLobbyVote')) {
+        const index = options.findIndex(o => o.key === data.couchLobbyVote && !o.back);
+        blob.vote = index < 0 || blob.vote === index ? null : index;
+        if (index >= 0) blob.sel = index;
+        tone(blob.vote === null ? 330 : 520 + index * 120, .1, 'triangle', .04, blob.vote === null ? 260 : 900);
+      }
+    },
     focus() {}, // arrows and Enter are handled page-wide, so nothing needs focus
     // Test hooks.
     vote(id, index) { const blob = crowd.get(id); if (blob) { blob.sel = blob.vote = index; blob.voteAt = Infinity; } },
-    debug: () => ({players: total, cpu, counts: [...counts], radius: R, countdown: countdown && {index: countdown.index, left: countdown.left},
+    debug: () => ({players: total, lock, ready: readyN, cpu, counts: [...counts], radius: R, countdown: countdown && {index: countdown.index, left: countdown.left},
       blobs: [...crowd.values()].map(({id, name, x, y, z, vote: v}) => ({id, name, x, y, z, vote: v}))}),
   };
 

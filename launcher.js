@@ -22,7 +22,10 @@
     params.delete('room');
     history.replaceState(history.state, '', location.pathname + (params.size ? '?' + params : '') + location.hash);
   }
-  const mode = ['party', 'big'].includes(store.get()) ? store.get() : null;
+  // Hidden games have no card or pad. They open only from their own link: ?play=<key> starts a party room
+  // with just that game and launches it as soon as the phone room is up.
+  const privateGame = (window.couchGames ?? []).find(entry => entry.hidden && entry.key === params.get('play'))?.key;
+  const mode = privateGame ? 'party' : ['party', 'big'].includes(store.get()) ? store.get() : null;
   window.couchMode = mode;
   window.couchSwitchRoomType = () => { store.set(null); location.assign(location.pathname); };
   const chooser = document.querySelector('#mode-chooser');
@@ -36,7 +39,7 @@
   }
 
   const registry = window.couchGames ?? [];
-  for (const game of mode ? registry.filter(entry => Boolean(entry.big) === (mode === 'big')) : []) {
+  for (const game of mode ? registry.filter(entry => privateGame ? entry.key === privateGame : !entry.hidden && Boolean(entry.big) === (mode === 'big')) : []) {
     const card = document.createElement('a');
     card.className = 'game';
     card.dataset.game = game.key;
@@ -91,7 +94,7 @@
 
   // Counts for the chooser cards.
   for (const type of ['party', 'big']) {
-    const count = registry.filter(entry => Boolean(entry.big) === (type === 'big')).length;
+    const count = registry.filter(entry => !entry.hidden && Boolean(entry.big) === (type === 'big')).length;
     const target = chooser.querySelector(`[data-count="${type}"]`);
     if (target) target.textContent = `${count} ${count === 1 ? 'game' : 'games'}`;
   }
@@ -102,6 +105,11 @@
     script.src = './joinstick-host.js' + (version ? `?v=${version}` : '');
     document.body.append(script);
   });
+
+  if (privateGame) {
+    const timer = setInterval(() => { if (window.couchPartyLauncher?.lobbyLaunch?.(privateGame)) clearInterval(timer); }, 500);
+    setTimeout(() => clearInterval(timer), 90000);
+  }
 
   const games = Array.from(nav.querySelectorAll('.game, .mode-card'));
   const choices = Array.from(chooser.querySelectorAll('.mode-choice'));

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Synergize | Couch Party Games</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./style.css">
+<script src="../game-runtime.js" defer></script>
+<script src="/joinstick-host.js" data-game="synergize" defer></script>
+<script src="./sim.js" defer></script>
+<script src="./audio.js" defer></script>
+<script src="./art.js" defer></script>
+<script src="./game.js" defer></script>
+</head>
+<body>
+<canvas id="stage" aria-label="Four characters running and jumping around a test arena"></canvas>
+<ul id="chips" aria-label="Players" hidden></ul>
+<p id="keyhint" hidden><b>1-4</b> pick who · <b>← →</b> or <b>A D</b> run · <b>↑ W Space</b> jump · <b>E Shift</b> ability</p>
+
+<section id="menu" class="panel" aria-labelledby="menu-title">
+  <h1 id="menu-title">SYNERGIZE</h1>
+  <div id="lobby-row">
+    <div id="invite" hidden>
+      <img id="qr" alt="QR code to join with your phone">
+      <strong id="code" aria-label="Room code"></strong>
+      <span id="where"></span>
+    </div>
+    <ul id="cards" aria-label="Players"></ul>
+  </div>
+  <p id="hint" role="status"></p>
+  <button id="start" class="big" type="button" disabled>Start</button>
+</section>
+
+<section id="paused" class="panel" aria-labelledby="paused-title" hidden>
+  <h2 id="paused-title">Paused</h2>
+  <div class="row">
+    <button id="resume" class="big" type="button">Resume</button>
+    <button id="quit" type="button">Back to lobby</button>
+  </div>
+</section>
+<nav class="corner"><button id="sound" type="button" aria-pressed="true" aria-label="Sound">🔊</button><a href="../">← All games</a></nav>
+</body>
+</html>

@@ -189,6 +189,18 @@
     .bl-card .bl-clock { position: absolute; top: .3rem; left: 50%; translate: -50% 0; font: 900 clamp(3rem, 7vw, 7rem)/1 system-ui; color: #fff; -webkit-text-stroke: 3px var(--accent); paint-order: stroke fill; }
     .bl-card .bl-bar { position: absolute; left: 0; right: 0; bottom: 0; height: .6rem; background: #fff2; }
     .bl-card .bl-bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s linear; }
+    .bl-mode { display: inline-flex; border: 3px solid #8d78c9; border-radius: 99px; overflow: hidden; }
+    .bl-mode button { min-height: 48px; padding: 0 1.1rem; border: 0; background: #282e41; color: #fff; font: 800 clamp(1rem, 1.4vw, 1.4rem) system-ui; cursor: pointer; }
+    .bl-mode button[aria-pressed="true"] { background: #ffd166; color: #1b1e2a; }
+    .bl-mode button:focus-visible, .bl-host button:focus-visible, .bl-auto:focus-visible { outline: 4px solid #fff; outline-offset: -4px; }
+    .bl-host { display: flex; align-items: center; gap: .5rem .9rem; flex-wrap: wrap; color: #c2c4d3; font-weight: 700; }
+    .bl-host button { min-height: 48px; padding: 0 1.3rem; border: 0; border-radius: 99px; background: #3ddc97; color: #10261c; font: 900 clamp(1rem, 1.5vw, 1.5rem) system-ui; cursor: pointer; }
+    .bl-host output { color: #ffd166; font-weight: 900; }
+    .bl-host input { width: 1.2rem; height: 1.2rem; vertical-align: -.2rem; }
+    .bl-card .bl-lock { display: none; position: absolute; top: .5rem; left: .7rem; font-size: clamp(1.4rem, 2.4vw, 2.4rem); }
+    .bl-card.locked .bl-lock { display: block; }
+    .bl-card.locked { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 40%, #0000), 0 0 36px color-mix(in srgb, var(--accent) 60%, #0000); }
+    .bl-card.dim { opacity: .6; }
     .bl-card.back { align-content: center; --accent: #c2c4d3; }
     .bl-card.back::before { display: none; }
     .bl-card.back .bl-title { font-size: clamp(1rem, 1.6vw, 1.7rem); }
@@ -308,6 +320,15 @@
       <div class="bl-top">
         <div class="bl-count" aria-live="polite"><b id="bl-count">0</b><span id="bl-count-label">players</span></div>
         <div class="bl-prompt" id="bl-prompt"></div>
+        <div class="bl-mode" role="group" aria-label="Who picks the game">
+          <button type="button" id="bl-mode-vote" aria-pressed="true">Players vote</button>
+          <button type="button" id="bl-mode-host" aria-pressed="false">Host picks</button>
+        </div>
+        <div class="bl-host" id="bl-host" hidden>
+          <button type="button" id="bl-start">Start</button>
+          <output id="bl-ready" aria-live="polite"></output>
+          <label><input type="checkbox" id="bl-auto" checked> Auto start when all ready</label>
+        </div>
         <div class="bl-cpu" id="bl-cpu">
           <span>Fewer than 8 players? Add CPU players</span>
           <button type="button" id="bl-cpu-less" aria-label="Fewer CPU players">&minus;</button>

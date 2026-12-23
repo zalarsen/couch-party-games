@@ -24,8 +24,8 @@ body { margin: 0; background: var(--base); }
    lock rotation and hold the phone sideways. pad.js maps touches back through the same turn
    (window.couchPadVector). Control Room and Live on Air stay upright: they are menus, not pads. */
 @media (orientation: portrait) {
-  body[data-game]:not([data-game="control"]):not([data-game="air"]):not([data-game="bankrupt"]) { overflow: hidden; }
-  body[data-game]:not([data-game="control"]):not([data-game="air"]):not([data-game="bankrupt"]) .controller-viewport {
+  body[data-game]:not([data-lobby-ui]):not([data-game="control"]):not([data-game="air"]):not([data-game="bankrupt"]) { overflow: hidden; }
+  body[data-game]:not([data-lobby-ui]):not([data-game="control"]):not([data-game="air"]):not([data-game="bankrupt"]) .controller-viewport {
     --pad-width: 100vh;
     --pad-height: 100vw;
     --safe-top: env(safe-area-inset-right, 0px);
@@ -48,7 +48,7 @@ body { margin: 0; background: var(--base); }
 @supports (height: 100dvh) {
   .controller-viewport { --pad-height: 100dvh; }
   @media (orientation: portrait) {
-    body[data-game]:not([data-game="control"]):not([data-game="air"]):not([data-game="bankrupt"]) .controller-viewport {
+    body[data-game]:not([data-lobby-ui]):not([data-game="control"]):not([data-game="air"]):not([data-game="bankrupt"]) .controller-viewport {
       --pad-width: 100dvh;
       --pad-height: 100dvw;
     }
@@ -457,3 +457,78 @@ body.rejoin #retry {
 #utility-buttons .action.has-icon .action-icon { width: 1.8em; height: 1.8em; }
 .action.has-icon:is(.primary, .held, :active) .action-icon { color: currentColor !important; }
 .action.has-icon:is(.primary, .held, :active) .action-label { opacity: .85; }
+
+/* Big Room lobby screen (lobby-controller.js): upright, big targets, little text. */
+body[data-lobby-ui] header, body[data-lobby-ui] #controls, body[data-lobby-ui] .controller-footer { display: none !important; }
+body[data-lobby-ui] main { min-height: var(--pad-height); grid-template-rows: none; align-content: start; gap: 10px; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+body[data-lobby-ui] .join-recovery { justify-self: center; justify-content: center; }
+.lobby-ui { --accent: #ffd166; display: none; gap: 10px; align-content: start; min-width: 0; }
+body[data-lobby-ui] .lobby-ui { display: grid; }
+.lobby-ui button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+.lu-strip { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; }
+.lu-me { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 4px 14px 4px 6px; border-radius: 99px; border: 3px solid var(--me, var(--edge)); background: var(--panel); text-align: left; min-width: 0; }
+.lu-av { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 50%; background: #0007; }
+.lu-av svg { width: 34px; height: 34px; }
+.lu-name { font-size: 1.5rem; letter-spacing: .04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lu-count { font-size: 1rem; color: var(--muted); white-space: nowrap; text-align: right; }
+.lu-count b { font-size: 1.6rem; color: #ffd166; font-variant-numeric: tabular-nums; }
+.lu-me { grid-column: 1 / -1; }
+.lu-conn { display: flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--muted); }
+.lu-dot { width: 12px; height: 12px; border-radius: 50%; background: #ffd166; }
+.lu-dot[data-s="ok"] { background: #3ddc97; }
+.lu-dot[data-s="bad"] { background: #ff5d73; }
+.lu-dot[data-s="wait"] { animation: lu-pulse 1s infinite; }
+@keyframes lu-pulse { 50% { opacity: .25; } }
+.lu-banner { padding: 12px 16px; border-radius: 18px; border: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 22%, var(--base)); }
+.lu-banner small { display: block; color: var(--muted); font-size: 1rem; text-transform: uppercase; letter-spacing: .12em; }
+.lu-banner b { display: block; font-size: clamp(1.9rem, 9vw, 3rem); line-height: 1.05; letter-spacing: -.03em; }
+.lu-clock { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 14px; padding: 8px 16px; border-radius: 18px; background: var(--accent); color: #12151f; }
+.lu-clock b { font-size: clamp(3.4rem, 18vw, 5.5rem); line-height: 1; font-variant-numeric: tabular-nums; }
+.lu-clock span { font-size: 1.4rem; font-weight: 900; line-height: 1.1; }
+.lu-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 10px; }
+.lu-card { --accent: #fff; position: relative; overflow: hidden; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: clamp(104px, 21dvh, 170px); padding: 12px 14px 18px; text-align: left; border-radius: 20px; border: 4px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 38%, var(--base)), color-mix(in srgb, var(--accent) 12%, var(--base))); color: #fff; transition: transform .1s, border-color .15s; }
+.lu-card:active { transform: scale(.97); }
+.lu-card.mine { border-color: #fff; box-shadow: 0 0 0 4px var(--accent), 0 0 28px color-mix(in srgb, var(--accent) 70%, transparent); }
+.lu-card.lead:not(.mine) { border-color: var(--accent); }
+.lu-ico { font-size: 2.6rem; line-height: 1; width: 62px; height: 62px; display: grid; place-items: center; border-radius: 18px; background: #0006; }
+.lu-txt { display: grid; gap: 2px; min-width: 0; }
+.lu-txt b { font-size: 1.45rem; line-height: 1.05; letter-spacing: -.02em; }
+.lu-pitch { font-size: .95rem; color: #e4e6f0; line-height: 1.2; }
+.lu-txt em { font-style: normal; font-weight: 800; font-size: .85rem; color: var(--accent); }
+.lu-votes { font-size: 2rem; font-weight: 900; color: var(--accent); font-variant-numeric: tabular-nums; min-width: 1.2ch; text-align: right; }
+.lu-check { position: absolute; top: 8px; right: 12px; display: none; width: 30px; height: 30px; border-radius: 50%; place-items: center; background: #fff; color: #12151f; font-weight: 900; }
+.lu-card.mine .lu-check { display: grid; }
+.lu-card.mine .lu-votes { margin-top: 28px; }
+.lu-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: #fff2; }
+.lu-bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s; }
+.lu-ready { min-height: 30vh; min-height: max(30dvh, 140px); border-radius: 26px; border: 5px solid var(--accent); background: color-mix(in srgb, var(--accent) 25%, var(--base)); color: #fff; font-size: clamp(2.6rem, 14vw, 4.5rem); font-weight: 900; letter-spacing: -.02em; display: grid; place-content: center; gap: 4px; text-align: center; }
+.lu-ready small { font-size: 1.1rem; font-weight: 700; color: #e4e6f0; }
+.lu-ready[data-on="1"] { background: var(--accent); color: #12151f; }
+.lu-ready[data-on="1"] small { color: #12151f; }
+.lu-wait { display: none; align-items: center; justify-content: center; gap: 8px; min-height: 30vh; font-size: 1.5rem; font-weight: 800; color: var(--muted); margin: 0; }
+.lu-wait i { width: 14px; height: 14px; border-radius: 50%; background: #ffd166; animation: lu-pulse 1.2s infinite; }
+.lu-wait i:nth-child(2) { animation-delay: .2s; }
+.lu-wait i:nth-child(3) { animation-delay: .4s; }
+.lu-wait span { margin-left: 8px; }
+.lobby-ui[data-state="wait"] .lu-wait, .lobby-ui[data-state="off"] .lu-wait { display: flex; }
+.lobby-ui[data-state="wait"] .lu-cards, .lobby-ui[data-state="off"] .lu-cards { display: none; }
+.lu-off .lu-card { opacity: .45; pointer-events: none; }
+.lu-leave { justify-self: center; min-height: 48px; padding: 0 22px; border-radius: 99px; border: 2px solid var(--edge); background: transparent; color: var(--muted); font-weight: 700; }
+@media (orientation: landscape) and (max-height: 32rem) {
+  .lu-cards { grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
+  .lu-card { min-height: 88px; }
+  .lu-ready { min-height: 110px; }
+}
+@media (max-width: 22rem) {
+  .lu-ico { width: 48px; height: 48px; font-size: 2rem; }
+  .lu-txt b { font-size: 1.25rem; }
+  .lu-card { min-height: 92px; gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lu-card, .lu-bar i { transition: none; }
+  .lu-dot[data-s="wait"], .lu-wait i { animation: none; }
+}
+
+.lu-cta { margin: 0; text-align: center; font-size: 1.15rem; font-weight: 800; color: #fff; }
+.lobby-ui[data-state="locked"] .lu-cta, .lobby-ui[data-state="wait"] .lu-cta, .lobby-ui[data-state="off"] .lu-cta { display: none; }
