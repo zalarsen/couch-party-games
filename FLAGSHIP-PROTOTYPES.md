@@ -1,5 +1,7 @@
 # Flagship prototypes: Control Room + Live on Air
 
+> Control Room has since been rebuilt as a 3D co-op game; see [Control Room/README.md](Control%20Room/README.md). The Control Room notes below describe the old prototype.
+
 These **prototype games are isolated on the `feature/control-room-live-on-air-prototypes` branch** and are **not deployed** to the public site. The existing launcher, games and room system have been preserved.
 
 ## Play locally

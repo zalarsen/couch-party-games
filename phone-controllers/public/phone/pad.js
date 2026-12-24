@@ -26,7 +26,8 @@ const games = {
     ], hint: 'Walk into rock to dig. Carry ore home.',
   },
   cafe: {title: 'Oscar’s Cat Cafe', move: 'Walk', actions: [], hint: 'Waiting for the shared screen to open the café.'},
-  control: {title: 'Control Room', actions: [], hint: 'Your department controls will appear here.'},
+  control: {title: 'Control Room', move: 'Run', actions: [[0, 'Use'], [1, 'Drop'], [2, 'Dash'], [3, 'Help!'], [9, 'Pause']],
+    hint: 'Hold Use to repair. Levers: A red, B blue, X yellow.'},
   air: {title: 'Live on Air', actions: [], hint: 'Your production desk will appear here.'},
   bankrupt: {title: 'Bankrupt Buddies', actions: [], hint: 'Your hand is private. Watch the shared screen.'},
   // Left and right are drawn by synergize-controller.js (they drive the stick's x axis); jump is button 0, ability button 2.
@@ -101,6 +102,7 @@ let blitzBook, blitzMenu, blitzChoices, blitzPreview;
 let cafeController;
 let trackController;
 let flagshipController;
+let controlController;
 let paradoxController;
 let masqueradeController;
 let keepoutController;
@@ -275,7 +277,7 @@ function setAxis(x) {
 // Portrait phones show the pad turned a quarter-turn clockwise (see pad.css), so a finger
 // moving down the glass moves right across the pad. Map screen deltas into pad axes.
 function padRotated() {
-  return portrait.matches && gameKey !== 'control' && gameKey !== 'air' && gameKey !== 'bankrupt';
+  return portrait.matches && gameKey !== 'air' && gameKey !== 'bankrupt';
 }
 function couchPadVector(dx, dy) {
   return padRotated() ? {x: dy, y: -dx} : {x: dx, y: dy};
@@ -858,7 +860,7 @@ async function connect() {
       if(status!=='connected') bedrockController?.reset();
       if(status!=='connected') ringoutController?.reset();
       if (status !== 'connected') cafeController?.update(null);
-      if (status === 'connected' && !['cafe','control','air','bankrupt','feud','krillion'].includes(gameKey)) openDirectLink();
+      if (status === 'connected' && !['cafe','air','bankrupt','feud','krillion'].includes(gameKey)) openDirectLink();
     });
     pad.on('message', data => {
       if (data && Object.hasOwn(data, 'couchHaptic')) buzz(data.couchHaptic);
@@ -908,7 +910,7 @@ async function connect() {
     });
     const update = {blitz: updateBlitz, bedrock: updateBedrock, hoops: updateHoops,
       track: info => trackController?.update(info), ringout: updateRingout, cafe: cafeController?.update,
-       control: flagshipController?.update, air: flagshipController?.update,
+       control: controlController?.update, air: flagshipController?.update,
        paradox: paradoxController?.update,
        masquerade: masqueradeController?.update,
        keepout: keepoutController?.update,
@@ -921,7 +923,7 @@ async function connect() {
     });
     if (gameKey === 'hoops') updateHoops();
     roomStatus('connected');
-    if (['cafe','control','air','bankrupt','feud','krillion'].includes(gameKey)) return;
+    if (['cafe','air','bankrupt','feud','krillion'].includes(gameKey)) return;
     openDirectLink();
     const probe = () => {
       send({inputPing: performance.now()});
@@ -1135,7 +1137,15 @@ if (validCode && (lobby || game)) {
       console.error(error);
       connect(); // The buttons still work without the lens.
     });
-  } else if (gameKey === 'control' || gameKey === 'air') {
+  } else if (gameKey === 'control') {
+    import('./control-controller.js').then(async ({installControlPhone}) => {
+      controlController = await installControlPhone();
+      connect();
+    }).catch(error => {
+      console.error(error);
+      connect(); // The stick and buttons still work without the park.
+    });
+  } else if (gameKey === 'air') {
     import('./flagship-controller.js').then(({installFlagshipPhone}) => {
       flagshipController = installFlagshipPhone({gameKey,send});
       connect();

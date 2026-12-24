@@ -226,15 +226,17 @@ window.couchGames = [
     "key": "control",
     "title": "Control Room",
     "folder": "Control Room",
-    "genre": "Co-op disaster tycoon",
-    "players": "3–8 players",
-    "details": "Co-op · 9 min shift",
-    "pad": "Best with 3–8",
+    "genre": "3D co-op panic",
+    "players": "1–8 players",
+    "details": "Phone screens or split screen · 6 min shift",
+    "pad": "1–8 · All hands on deck",
     "accent": "#f3ba8e",
     "cover": "covers/control.svg",
     "coverAlt": "A glowing miniature amusement pier with an illuminated Ferris wheel",
     "coverSize": [960, 450],
-    "files": ["game.js", "style.css"]
+    "files": ["sim.js", "audio.js", "art.js", "game.js", "style.css"],
+    "controller": {"title": "Control Room", "move": "Run", "actions": [[0, "Use"], [1, "Drop"], [2, "Dash"], [3, "Help!"], [9, "Pause"]],
+      "hint": "Keep the park open. Shout your lever codes."}
   },
   {
     "key": "blitz",

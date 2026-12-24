@@ -22,10 +22,10 @@ body { margin: 0; background: var(--base); }
 }
 /* Portrait phones show the landscape pad turned a quarter-turn clockwise, so players can
    lock rotation and hold the phone sideways. pad.js maps touches back through the same turn
-   (window.couchPadVector). Control Room and Live on Air stay upright: they are menus, not pads. */
+   (window.couchPadVector). Live on Air stays upright: they are menus, not pads. */
 @media (orientation: portrait) {
-  body[data-game]:not([data-lobby-ui]):not([data-game="control"]):not([data-game="air"]):not([data-game="bankrupt"]) { overflow: hidden; }
-  body[data-game]:not([data-lobby-ui]):not([data-game="control"]):not([data-game="air"]):not([data-game="bankrupt"]) .controller-viewport {
+  body[data-game]:not([data-lobby-ui]):not([data-game="air"]):not([data-game="bankrupt"]) { overflow: hidden; }
+  body[data-game]:not([data-lobby-ui]):not([data-game="air"]):not([data-game="bankrupt"]) .controller-viewport {
     --pad-width: 100vh;
     --pad-height: 100vw;
     --safe-top: env(safe-area-inset-right, 0px);
@@ -48,7 +48,7 @@ body { margin: 0; background: var(--base); }
 @supports (height: 100dvh) {
   .controller-viewport { --pad-height: 100dvh; }
   @media (orientation: portrait) {
-    body[data-game]:not([data-lobby-ui]):not([data-game="control"]):not([data-game="air"]):not([data-game="bankrupt"]) .controller-viewport {
+    body[data-game]:not([data-lobby-ui]):not([data-game="air"]):not([data-game="bankrupt"]) .controller-viewport {
       --pad-width: 100dvh;
       --pad-height: 100dvw;
     }

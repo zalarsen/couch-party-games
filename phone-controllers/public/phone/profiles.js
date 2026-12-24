@@ -30,7 +30,7 @@
   const accents = {
     paradox: 'Runner and ghosts', masquerade: 'Your private map', keepout: 'Raider colour', blitz: 'Helmet color', hoops: 'Jersey stripe', track: 'Running shoes',
     bedrock: 'Mining helmet', ringout: 'Player outline', cafe: 'Cat coat',
-    control: 'Department highlight', air: 'Broadcast accent', bankrupt: 'Cash and card trim', synergize: 'Character glow', feud: 'Board lights', krillion: 'Cosmic glow',
+    control: 'Cap and name color', air: 'Broadcast accent', bankrupt: 'Cash and card trim', synergize: 'Character glow', feud: 'Board lights', krillion: 'Cosmic glow',
   };
   const colors = {
     teal: ['Teal', '#65e7cb'], blue: ['Blue', '#7abaff'], violet: ['Violet', '#be99ff'],

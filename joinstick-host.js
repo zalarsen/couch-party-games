@@ -29,7 +29,7 @@
       const bit = buttonMap.indexOf(number);
       return buttonStates[bit < 0 ? 0 : (mask >> bit) & 1];
     })));
-  const heartbeatTimeout = {blitz: 1400, track: 1400, ringout: 1500, hoops: 1600, cafe: 1400, bedrock: 1250, control: 1500, air: 1500}[game] ?? 1500;
+  const heartbeatTimeout = {blitz: 1400, track: 1400, ringout: 1500, hoops: 1600, cafe: 1400, bedrock: 1250, air: 1500}[game] ?? 1500;
   const players = new Map();
   let nextId = 1_000_000;
   let describe, onBlitzCommand, bedrockMessage, ringoutMessage, cafeMessage, studioMessage;
@@ -237,9 +237,6 @@
       case 'feud':
       case 'krillion':
         if (data.answer && room.connected(slot)) studioMessage?.(player.index, data.answer);
-        break;
-      case 'control':
-        if (data.control && room.connected(slot)) studioMessage?.(player.index, data.control);
         break;
       case 'air':
         if (data.air && room.connected(slot)) studioMessage?.(player.index, data.air);
