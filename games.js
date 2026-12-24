@@ -6,6 +6,36 @@
 // because the Python tools read it too. Order here is the order of the cards and pads.
 window.couchGames = [
   {
+    "key": "feud",
+    "title": "Feud Night",
+    "folder": "Feud Night",
+    "genre": "Survey showdown",
+    "players": "2–8 players",
+    "details": "Teams · About 12 min",
+    "pad": "2–8 · Teams",
+    "accent": "#ffb43d",
+    "cover": "covers/feud.svg",
+    "coverAlt": "A glowing survey board with ranked answers flipping over as two teams buzz in",
+    "coverSize": [960, 450],
+    "files": ["cards.js", "sim.js", "audio.js", "art.js", "game.js", "style.css"],
+    "controller": {"title": "Feud Night", "actions": [[0, "Buzz"]], "hint": "Type the most popular answer."}
+  },
+  {
+    "key": "krillion",
+    "title": "Krillion",
+    "folder": "Krillion",
+    "genre": "Rarest-answer party",
+    "players": "2–8 players",
+    "details": "Everyone answers · About 10 min",
+    "pad": "2–8 · Everyone answers",
+    "accent": "#c77dff",
+    "cover": "covers/krillion.svg",
+    "coverAlt": "A crowd of different answer cards with one glowing one-in-a-krillion answer in the middle",
+    "coverSize": [960, 450],
+    "files": ["cards.js", "sim.js", "audio.js", "art.js", "game.js", "style.css"],
+    "controller": {"title": "Krillion", "actions": [[0, "Submit"]], "hint": "Be one in a krillion."}
+  },
+  {
     "key": "shove",
     "big": true,
     "title": "Shove Royale",

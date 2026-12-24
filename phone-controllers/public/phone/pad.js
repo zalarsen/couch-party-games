@@ -31,6 +31,9 @@ const games = {
   bankrupt: {title: 'Bankrupt Buddies', actions: [], hint: 'Your hand is private. Watch the shared screen.'},
   // Left and right are drawn by synergize-controller.js (they drive the stick's x axis); jump is button 0, ability button 2.
   synergize: {title: 'Synergize', actions: [[0, 'Jump'], [2, 'Ability']], hint: 'Watch the shared screen.'},
+  // Text-answer games: answer-controller.js draws everything (see ANSWER-PROTOCOL.md).
+  feud: {title: 'Feud Night', actions: [], hint: 'Type the most popular answer.'},
+  krillion: {title: 'Krillion', actions: [], hint: 'Be one in a krillion.'},
   ringout: {
     title: 'Ringout', move: 'Move', aim: true, actions: [
       [2, 'Push'], [0, 'Join'], [1, 'Dodge'], [3, 'Emote'], [5, 'Trick'], [9, 'Ready'],
@@ -103,6 +106,7 @@ let masqueradeController;
 let keepoutController;
 let bankruptController;
 let synergizeController;
+let answerController;
 let lobbyController, lobbyPending;
 let bedrockController, heartbeatTimer;
 const heartbeats = {
@@ -854,7 +858,7 @@ async function connect() {
       if(status!=='connected') bedrockController?.reset();
       if(status!=='connected') ringoutController?.reset();
       if (status !== 'connected') cafeController?.update(null);
-      if (status === 'connected' && !['cafe','control','air','bankrupt'].includes(gameKey)) openDirectLink();
+      if (status === 'connected' && !['cafe','control','air','bankrupt','feud','krillion'].includes(gameKey)) openDirectLink();
     });
     pad.on('message', data => {
       if (data && Object.hasOwn(data, 'couchHaptic')) buzz(data.couchHaptic);
@@ -909,13 +913,15 @@ async function connect() {
        masquerade: masqueradeController?.update,
        keepout: keepoutController?.update,
        bankrupt: bankruptController?.update,
-       synergize: synergizeController?.update}[gameKey];
+       synergize: synergizeController?.update,
+       feud: answerController?.update,
+       krillion: answerController?.update}[gameKey];
     if (update) pad.on('message', data => {
       if (data && Object.hasOwn(data, gameKey)) update(data[gameKey]);
     });
     if (gameKey === 'hoops') updateHoops();
     roomStatus('connected');
-    if (['cafe','control','air','bankrupt'].includes(gameKey)) return;
+    if (['cafe','control','air','bankrupt','feud','krillion'].includes(gameKey)) return;
     openDirectLink();
     const probe = () => {
       send({inputPing: performance.now()});
@@ -1092,6 +1098,14 @@ if (validCode && (lobby || game)) {
     import('./synergize-controller.js').then(({installSynergizePhone}) => {
       synergizeController = installSynergizePhone({actions, setAction, setAxis, send, buzz,
         getProfileName: () => { try { return window.couchProfiles.normalize(JSON.parse(localStorage.getItem('couch-party-player'))).name; } catch { return ''; } }});
+      connect();
+    }).catch(error => {
+      $('status').textContent = 'Controller update unavailable. Refresh to retry.';
+      console.error(error);
+    });
+  } else if (gameKey === 'feud' || gameKey === 'krillion') {
+    import('./answer-controller.js').then(({installAnswerPhone}) => {
+      answerController = installAnswerPhone({send, buzz});
       connect();
     }).catch(error => {
       $('status').textContent = 'Controller update unavailable. Refresh to retry.';

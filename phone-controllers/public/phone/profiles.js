@@ -12,11 +12,13 @@
     air: ['Live on Air', '<rect x="7" y="11" width="34" height="25" rx="4" fill="currentColor"/><circle cx="18" cy="23" r="6" fill="#1e3142"/><path d="M29 18h7m-7 5h7m-7 5h7M17 36v7m-7 0h18" stroke="#1e3142" stroke-width="3"/>'],
     bankrupt: ['Bankrupt Buddies', '<circle cx="24" cy="24" r="19" fill="currentColor"/><path d="M24 12v24m6-17c-1-4-11-4-11 1 0 6 12 3 12 9 0 5-11 5-13 0" fill="none" stroke="#1e3a2a" stroke-width="3.5" stroke-linecap="round"/>'],
     synergize: ['Synergize', '<path d="M13 8l22 8-22 8 22 8-22 8" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>'],
+    feud: ['Feud Night', '<path d="M8 14h32v20H8z" fill="currentColor"/><path d="M14 21h8m-8 6h12m8-6h0m0 6h0" stroke="#3a2406" stroke-width="3.5" stroke-linecap="round"/>'],
+    krillion: ['Krillion', '<circle cx="24" cy="24" r="17" fill="currentColor"/><path d="M24 12l3.5 8.5 9 .8-6.8 6 2.1 9-7.8-4.8-7.8 4.8 2.1-9-6.8-6 9-.8z" fill="#2a1458"/>'],
     ringout: ['Ringout', '<circle cx="24" cy="24" r="17" fill="#c0c8e6" stroke="currentColor" stroke-width="4"/><path d="M17 21h3m8 0h3m-12 8q5 4 10 0" stroke="#18232b" stroke-linecap="round" stroke-width="3" fill="none"/>'],
   };
   const icons = {
     ...Object.fromEntries(Object.entries(games).map(([id, [title, art]]) =>
-      [id, [({paradox:'Time loop', masquerade:'Mask', keepout:'Castle', blitz:'Helmet', hoops:'Jersey', track:'Running shoe', bedrock:'Mining helmet', ringout:'Fighter', cafe:'Cat', control:'Control room', air:'Broadcast monitor', bankrupt:'Coin', synergize:'Coil'})[id], art]])),
+      [id, [({paradox:'Time loop', masquerade:'Mask', keepout:'Castle', blitz:'Helmet', hoops:'Jersey', track:'Running shoe', bedrock:'Mining helmet', ringout:'Fighter', cafe:'Cat', control:'Control room', air:'Broadcast monitor', bankrupt:'Coin', synergize:'Coil', feud:'Survey board', krillion:'Star'})[id], art]])),
     football: ['Football', '<ellipse cx="24" cy="24" rx="20" ry="12" transform="rotate(-35 24 24)" fill="currentColor"/><path d="M16 30l16-12m-12 3l5 7m0-11l5 7" stroke="#19212d" stroke-width="2.5"/>'],
     soccer: ['Soccer ball', '<circle cx="24" cy="24" r="19" fill="currentColor"/><path fill="#19212d" d="M24 15l9 7-4 10H19l-4-10zM8 13l8-6 2 7-7 6zm24-6l8 6-3 7-7-6zM5 30l9 1 5 10-9-4zm29 1l9-1-5 7-9 4z"/><path d="M18 14l6 1 6-1M11 20l4 2m22-2l-4 2M19 32l-1 7m11-7l1 7" stroke="#19212d" stroke-width="2"/>'],
     basketball: ['Basketball', '<circle cx="24" cy="24" r="19" fill="currentColor"/><g stroke="#19212d" stroke-width="2.5" fill="none"><path d="M5 24h38M24 5v38M12 9q22 15 0 30M36 9Q14 24 36 39"/></g>'],
@@ -28,7 +30,7 @@
   const accents = {
     paradox: 'Runner and ghosts', masquerade: 'Your private map', keepout: 'Raider colour', blitz: 'Helmet color', hoops: 'Jersey stripe', track: 'Running shoes',
     bedrock: 'Mining helmet', ringout: 'Player outline', cafe: 'Cat coat',
-    control: 'Department highlight', air: 'Broadcast accent', bankrupt: 'Cash and card trim', synergize: 'Character glow',
+    control: 'Department highlight', air: 'Broadcast accent', bankrupt: 'Cash and card trim', synergize: 'Character glow', feud: 'Board lights', krillion: 'Cosmic glow',
   };
   const colors = {
     teal: ['Teal', '#65e7cb'], blue: ['Blue', '#7abaff'], violet: ['Violet', '#be99ff'],

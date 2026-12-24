@@ -234,6 +234,10 @@
       case 'synergize':
         if (data.synergize && room.connected(slot)) studioMessage?.(player.index, data.synergize);
         break;
+      case 'feud':
+      case 'krillion':
+        if (data.answer && room.connected(slot)) studioMessage?.(player.index, data.answer);
+        break;
       case 'control':
         if (data.control && room.connected(slot)) studioMessage?.(player.index, data.control);
         break;

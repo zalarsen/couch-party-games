@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feud Night | Couch Party Games</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./style.css">
+<script src="../game-runtime.js" defer></script>
+<script src="/joinstick-host.js" data-game="feud" defer></script>
+<script src="./cards.js" defer></script>
+<script src="./sim.js" defer></script>
+<script src="./audio.js" defer></script>
+<script src="./art.js" defer></script>
+<script src="./game.js" defer></script>
+</head>
+<body>
+<div id="frame" aria-hidden="true"><div id="bulbs"></div></div>
+
+<main id="game" hidden>
+  <section class="team" id="team0" aria-label="Team one"></section>
+  <section id="center">
+    <header id="top"><span id="round">Round 1</span><span id="mult" hidden>x2</span><span id="pot" class="pot" hidden></span></header>
+    <h1 id="question" aria-live="polite"></h1>
+    <ol id="board" aria-label="Survey answers"></ol>
+    <div id="fm" hidden aria-label="Fast Money"></div>
+    <div id="duel" hidden></div>
+    <footer id="dock">
+      <div id="strikes" role="img" aria-label="Strikes"><i></i><i></i><i></i></div>
+      <div id="say" role="status" aria-live="polite"></div>
+      <div id="clock" role="timer"></div>
+    </footer>
+  </section>
+  <section class="team" id="team1" aria-label="Team two"></section>
+</main>
+
+<div id="survey" aria-hidden="true">SURVEY SAYS...</div>
+<div id="bigx" aria-hidden="true"></div>
+<div id="announce" role="status" aria-live="assertive"></div>
+<div id="judge" hidden><kbd>J</kbd><span id="judge-text"></span><kbd>N</kbd><small>next</small></div>
+<div id="kbd" hidden><label>Typing for <b id="kbd-who">-</b><input id="kbd-in" type="text" maxlength="40" autocomplete="off" placeholder="Type an answer, Enter to send"></label></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<section id="menu" class="panel" aria-labelledby="menu-title">
+  <h1 id="menu-title">FEUD NIGHT</h1>
+  <p id="tag">Guess what the Couch Party Panel said</p>
+  <div id="lobby-row">
+    <div id="invite" hidden><img id="qr" alt="QR code to join with your phone"><strong id="code"></strong></div>
+    <div id="lobby-teams">
+      <div class="lteam" id="lt0"></div>
+      <div class="lteam" id="lt1"></div>
+    </div>
+  </div>
+  <p id="hint"></p>
+  <div class="row">
+    <button id="quick" type="button" aria-pressed="false">Quick game <small>Q</small></button>
+    <button id="cpu" type="button">+ CPU <small>C</small></button>
+    <button id="start" class="big" type="button">Start</button>
+  </div>
+  <details>
+    <summary>How to play</summary>
+    <dl>
+      <dt>🔔</dt><dd>Captains buzz. Top answer wins the board.</dd>
+      <dt>⌨️</dt><dd>Type the most popular answer on your phone.</dd>
+      <dt>❌</dt><dd>Three strikes lets the other team steal.</dd>
+      <dt>💸</dt><dd>Winners play Fast Money for 200.</dd>
+      <dt>🛋️</dt><dd>Host: arrows move, Space swaps team, J judges.</dd>
+    </dl>
+  </details>
+  <p id="fine">Answers are made up by the Couch Party Panel for fun. They are not real survey results.</p>
+</section>
+
+<section id="results" class="panel" aria-labelledby="winner" hidden>
+  <h2 id="winner"></h2>
+  <p id="fmline"></p>
+  <ul id="awards"></ul>
+  <div class="row">
+    <button id="again" class="big" type="button">Play again <small>Enter</small></button>
+    <button id="lobby" type="button">Back to lobby</button>
+  </div>
+</section>
+
+<section id="paused" class="panel" aria-labelledby="paused-title" hidden>
+  <h2 id="paused-title">Paused</h2>
+  <div class="row">
+    <button id="resume" class="big" type="button">Resume</button>
+    <button id="quit" type="button">Quit to lobby</button>
+  </div>
+</section>
+<nav class="corner"><button id="sound" type="button" aria-pressed="true" aria-label="Sound"></button><a href="../">← All games</a></nav>
+</body>
+</html>

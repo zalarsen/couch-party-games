@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Krillion | Couch Party Games</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./style.css">
+<script src="../game-runtime.js" defer></script>
+<script src="/joinstick-host.js" data-game="krillion" defer></script>
+<script src="./cards.js" defer></script>
+<script src="./sim.js" defer></script>
+<script src="./audio.js" defer></script>
+<script src="./art.js" defer></script>
+<script src="./game.js" defer></script>
+</head>
+<body data-kind="normal">
+<canvas id="sky" aria-hidden="true"></canvas>
+
+<main id="lobby" class="screen" aria-labelledby="logo">
+  <div class="logo"><span id="logo-krill" aria-hidden="true"></span><h1 id="logo">KRILLION</h1></div>
+  <p class="tagline">Be one in a krillion.</p>
+  <div id="lobby-row">
+    <div id="invite" hidden><img id="qr" alt="QR code to join with your phone"><strong id="code"></strong><span>Scan to play</span></div>
+    <div id="field">
+      <p id="count"><b id="count-n">0</b> <span>players</span></p>
+      <ul id="roster" aria-label="Players"></ul>
+    </div>
+  </div>
+  <div id="opts" role="group" aria-label="Game length">
+    <button id="len8" type="button" aria-pressed="true">8 rounds</button>
+    <button id="len5" type="button" aria-pressed="false">5 · quick</button>
+  </div>
+  <p id="hint"></p>
+  <button id="start" class="big" type="button">Start <small>Enter</small></button>
+  <ol id="how">
+    <li><i>✍️</i>Type an answer</li>
+    <li><i>👀</i>Matches stack up</li>
+    <li><i>✨</i>Rarest wins</li>
+  </ol>
+</main>
+
+<main id="game" class="screen" data-phase="intro" hidden>
+  <header id="bar"><span id="rnd">ROUND 1 / 8</span><span id="kind"></span></header>
+  <div id="banner" aria-live="polite"><b id="banner-n">ROUND 1</b><span id="banner-k"></span></div>
+  <div id="prompt-card"><p id="prompt"></p><p id="prompt-sub"></p></div>
+  <div id="clock" role="timer" aria-label="Time left"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="bg" cx="50" cy="50" r="44"/><circle class="fg" id="ring" cx="50" cy="50" r="44" pathLength="100"/></svg><b id="clock-n">25</b></div>
+  <div id="board">
+    <div id="cards" aria-live="polite"></div>
+    <aside id="meter" aria-label="Krillion-o-meter">
+      <h2>KRILLION-O-METER</h2>
+      <ol id="rungs"></ol>
+    </aside>
+  </div>
+  <div id="votebox" hidden>
+    <p id="vote-q">Does it count?</p>
+    <div id="vote-row"><span id="vote-yes">👍 <b>0</b></span><div id="vote-bar"><i id="vote-fill"></i></div><span id="vote-no">👎 <b>0</b></span></div>
+  </div>
+  <p id="snoozed"></p>
+  <ul id="tokens" aria-label="Players"></ul>
+  <p id="jhint" hidden><kbd>J</kbd> split or merge this group <kbd>Space</kbd> skip</p>
+  <div id="stamp" aria-live="assertive"><b id="stamp-t"></b><span id="stamp-s"></span></div>
+</main>
+
+<main id="scores" class="screen panel" hidden aria-labelledby="scores-title">
+  <h2 id="scores-title">Scores</h2>
+  <ol id="score-list"></ol>
+  <p id="scores-next"></p>
+</main>
+
+<main id="final" class="screen" hidden aria-labelledby="champ-title">
+  <h2 id="champ-title">🏆 WINNER</h2>
+  <p id="champ-names"></p>
+  <div id="final-cols">
+    <ol id="final-list" aria-label="Final standings"></ol>
+    <div id="final-right">
+      <ul id="awards" aria-label="Awards"></ul>
+      <ul id="bests" aria-label="Best answers"></ul>
+    </div>
+  </div>
+  <div class="row">
+    <button id="again" class="big" type="button">Play again <small>Enter</small></button>
+    <button id="lobby-btn" type="button">Back to lobby</button>
+  </div>
+</main>
+
+<section id="paused" class="panel" role="dialog" aria-modal="true" aria-labelledby="paused-title" hidden>
+  <h2 id="paused-title">Paused</h2>
+  <div class="row"><button id="resume" class="big" type="button">Resume</button><button id="quit" type="button">Quit to lobby</button></div>
+</section>
+
+<form id="dock" hidden aria-label="Keyboard players"></form>
+<nav class="corner"><button id="sound" type="button" aria-pressed="true" aria-label="Sound">🔊</button><a href="../">← All games</a></nav>
+</body>
+</html>
