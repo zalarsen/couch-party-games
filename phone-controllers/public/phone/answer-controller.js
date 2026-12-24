@@ -230,10 +230,9 @@ ${G} .join-recovery{position:relative;z-index:3}
     input.maxLength = maxLen;
     input.value = draft.slice(0, maxLen);
     input.placeholder = str(info.placeholder, 40) || 'Type your answer';
-    input.autocomplete = 'off';
-    input.autocapitalize = 'off';
-    input.autocorrect = 'off';
-    input.spellcheck = false;
+    // Set as real attributes: iOS ignores the autocorrect property, and the answer must reach the TV exactly as typed.
+    for (const [name, value] of Object.entries({autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false',
+      inputmode: 'text', name: 'a' + Math.random().toString(36).slice(2), 'data-gramm': 'false', 'data-lpignore': 'true', 'data-1p-ignore': ''})) input.setAttribute(name, value);
     input.enterKeyHint = 'send';
     input.setAttribute('aria-label', str(info.prompt, 140) || 'Your answer');
     input.disabled = Boolean(info.locked);

@@ -86,10 +86,6 @@ test('ambiguous matches are refused', () => {
   assert(!m || m.ambiguous, JSON.stringify(m));
   hit(fake, 'red apple', 'a1'); hit(fake, 'pears', 'a3');
 });
-test('judge candidates rank unrevealed answers', () => {
-  const c = sim.candidates(pizza, 'pepper jack', {a1: {}});
-  assert(c.length === pizza.answers.length - 1 && !c.find(x => x.id === 'a1'));
-});
 
 // ---------- game flow ----------
 const full = (n, seed, quick) => {
@@ -192,23 +188,6 @@ test('already-said answers do not match twice and cost a strike', () => {
   sim.command(s, {type: 'answer', pid: s.play.actor, text: 'peperoni'});
   assert(s.pending && s.pending.already);
   run(s, 4); assert.equal(s.strikes, 1);
-});
-test('judge override accepts a rejected guess as the best unrevealed answer', () => {
-  const s = pinned(4, 'Name a pizza topping'); toFace(s);
-  const c = s.buzzers[0]; sim.command(s, {type: 'buzz', pid: c}); sim.command(s, {type: 'answer', pid: c, text: 'pepperoni'});
-  until(s, () => s.phase === 'choice'); sim.command(s, {type: 'vote', pid: s.choice.voter, id: 'play'});
-  until(s, () => s.phase === 'play' && !s.then);
-  const a = s.play.actor;
-  sim.command(s, {type: 'answer', pid: a, text: 'spicy grandma hat'});
-  const v = sim.view(s); assert(v.judge && v.judge.cand);
-  const first = v.judge.cand;
-  sim.command(s, {type: 'judge', mode: 'next'});
-  assert.notEqual(sim.view(s).judge.cand, first, 'cycles');
-  const shown = sim.view(s).judge.cand;
-  assert(sim.command(s, {type: 'judge', mode: 'accept'}));
-  assert.equal(s.strikes, 0, 'no strike when judged in');
-  assert(s.revOrder.length === 2);
-  assert(s.q.answers.find(x => x.id === s.revOrder[1]).text === shown);
 });
 test('multiplier: round 4 doubles, round 5 triples', () => {
   const s = sim.create(bots(4), {seed: 5});

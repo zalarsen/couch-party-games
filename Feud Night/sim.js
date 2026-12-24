@@ -4,7 +4,7 @@
 (() => {
   const cardsApi = typeof module !== 'undefined' ? require('./cards.js') : window.feudCards;
   const QUESTIONS = cardsApi.QUESTIONS;
-  const T = {intro: 4.5, buzz: 9, face: 14, choice: 8, play: 25, stealPick: 8, steal: 20, verdict: 2.6, hit: 1.5, strike: 1.8, bank: 8, fmIntro: 6, fmA: 20, fmB: 25, fmSwap: 4, fmGap: 1.5, fmPre: 2.5, rest: .55, win: 2};
+  const T = {intro: 4.5, buzz: 9, face: 14, choice: 8, play: 25, stealPick: 8, steal: 20, verdict: 1.4, hit: 1.5, strike: 1.8, bank: 8, fmIntro: 6, fmA: 20, fmB: 25, fmSwap: 4, fmGap: 1.5, fmPre: 2.5, rest: .55, win: 2};
   const GOAL = 200, MAX_STRIKES = 3, MULT = [1, 1, 1, 2, 3];
   const TEAM_LOOKS = [['The Couch Potatoes', '🥔'], ['The Snack Attackers', '🍿'], ['The Pajama Party', '🧸'], ['The Sleepy Llamas', '🦙'], ['The Spicy Noodles', '🍜'], ['The Leftover Pizzas', '🍕'], ['The Fuzzy Slippers', '🥿'], ['The Turbo Sloths', '🦥'], ['The Cosmic Pickles', '🥒'], ['The Wild Guessers', '🎯'], ['The Quiz Whizzes', '🧠'], ['The Midnight Snackers', '🌙']];
   const TEAM_COLORS = ['#ff5a76', '#34c8ff'];
@@ -69,19 +69,6 @@
     if (bestSet.size === 1) return done([...bestSet][0], 'fuzzy');
     return bestSet.size ? {ambiguous: true} : null;
   }
-  // Unrevealed answers ordered by how close they are to a rejected guess (for the host's judge override).
-  function candidates(q, text, revealed = {}) {
-    const g = norm(text), keys = keysOf(q);
-    return q.answers.map((a, i) => {
-      let best = 0;
-      for (const key of keys[i]) {
-        const sim = 1 - dl(g, key, 12) / Math.max(g.length, key.length, 1);
-        const overlap = key.split(' ').filter(t => t.length > 2 && g.split(' ').includes(t)).length / key.split(' ').length;
-        best = Math.max(best, sim, overlap * .9);
-      }
-      return {id: a.id, text: a.text, score: best + a.points / 1000};
-    }).filter(c => !revealed[c.id]).sort((x, y) => y.score - x.score);
-  }
 
   // ---------- helpers ----------
   function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -127,9 +114,9 @@
     emit(s, 'round', {n: s.round, mult: mult(s)});
   }
   function resetRound(s) {
-    s.rev = {}; s.revOrder = []; s.pot = 0; s.strikes = 0; s.control = null; s.face = null; s.play = null; s.steal = null; s.pending = null; s.judge = null; s.tries = 0; s.wrongShown = null;
+    s.rev = {}; s.revOrder = []; s.pot = 0; s.strikes = 0; s.control = null; s.face = null; s.play = null; s.steal = null; s.pending = null; s.tries = 0; s.wrongShown = null;
   }
-  function enter(s, phase, t = 0) { s.phase = phase; s.t = t; s.then = null; s.pending = null; s.judge = null; }
+  function enter(s, phase, t = 0) { s.phase = phase; s.t = t; s.then = null; s.pending = null; }
 
   // ---------- reveal / banking ----------
   function reveal(s, answerId, team, pid) {
@@ -242,7 +229,6 @@
     s.seq++;
     if (r && !r.ambiguous && !r.already) { hit(s, pid, r.id, text); return true; }
     s.pending = {pid, text, already: Boolean(r?.already), ambiguous: Boolean(r?.ambiguous)};
-    s.judge = {text, cand: candidates(s.q, text, s.rev).slice(0, 4), i: 0};
     emit(s, 'reject', {pid, text, already: s.pending.already});
     later(s, T.verdict, 'miss', s.pending);
     return true;
@@ -265,7 +251,7 @@
     const pid = arg.pid;
     if (!s.pending) return;
     const p = P(s, pid);
-    s.pending = null; s.judge = null;
+    s.pending = null;
     if (arg.text && !arg.already) p.stats.wrong.push(arg.text);
     s.last[pid] = {text: arg.text, ok: false, seq: s.seq, already: arg.already};
     if (s.phase === 'face') { s.face.steps[s.face.step] = {hit: false, team: teamOf(s, pid)}; emit(s, 'miss', {pid}); return faceNext(s); }
@@ -290,7 +276,6 @@
         if (s.pending || s.then) return;
         const p = P(s, pid); p.stats.guesses++;
         s.pending = {pid, text: '', already: false, afk: true};
-        s.judge = null;
         emit(s, 'reject', {pid, text: '', afk: true});
         return later(s, 1.2, 'miss', s.pending);
       }
@@ -415,15 +400,6 @@
         if (s.phase === 'stealpick' && c.pid === s.steal.voter && members(s, s.steal.team).includes(c.id)) { s.steal.pid = c.id; enter(s, 'steal', T.steal); return true; }
         return false;
       }
-      case 'judge': {
-        if (!s.pending || !s.judge || s.then?.name !== 'miss' || !s.judge.cand.length) return false;
-        if (c.mode === 'next') { s.judge.i = (s.judge.i + 1) % s.judge.cand.length; s.then.t = Math.max(s.then.t, 2.4); return true; }
-        const pend = s.pending, cand = s.judge.cand[s.judge.i];
-        s.pending = null; s.judge = null; s.then = null;
-        emit(s, 'judged', {pid: pend.pid, id: cand.id});
-        hit(s, pend.pid, cand.id, pend.text);
-        return true;
-      }
       case 'skip': // host skips waits: bank banner, intro, verdict
         if (['intro', 'bank'].includes(s.phase)) { s.t = 0; return true; }
         if (s.then) { s.then.t = 0; return true; }
@@ -517,7 +493,6 @@
         return {rank: i + 1, id: a.id, text: shown ? a.text : null, points: shown ? a.points : null, revealed: Boolean(r), team: r ? r.team : null, rest: Boolean(!r && shown)};
       }),
       pending: s.pending && {text: s.pending.text, pid: s.pending.pid, already: s.pending.already, afk: s.pending.afk},
-      judge: s.judge && s.judge.cand.length ? {guess: s.judge.text, cand: s.judge.cand[s.judge.i].text, n: s.judge.cand.length} : null,
       choice: s.phase === 'choice' ? s.choice : null, steal: s.steal, face: s.face && {step: s.face.step, order: s.face.order, steps: s.face.steps},
       awards: s.awards, last: s.last,
     };
@@ -581,6 +556,6 @@
     return out;
   }
 
-  const api = {create, step, command, view, lens, drain, setAuto, match, candidates, norm, cpuGuess, T, GOAL, MULT, QUESTIONS, mulberry, WILD};
+  const api = {create, step, command, view, lens, drain, setAuto, match, norm, cpuGuess, T, GOAL, MULT, QUESTIONS, mulberry, WILD};
   if (typeof module !== 'undefined') module.exports = api; else window.feud = api;
 })();

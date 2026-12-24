@@ -107,10 +107,6 @@ button[aria-pressed="true"] { background: var(--gold); color: #2a1500; }
 #announce small { display: block; font-size: .38em; color: #fff; text-shadow: 0 .1em .2em #000; }
 #announce.on { animation: announce var(--dur, 2s) ease-out forwards; }
 @keyframes announce { 0% { opacity: 0; transform: scale(.4); } 12% { opacity: 1; transform: scale(1.08); } 20% { transform: scale(1); } 85% { opacity: 1; } 100% { opacity: 0; transform: scale(1.1); } }
-#judge { position: fixed; left: 50%; translate: -50% 0; bottom: 9.2rem; z-index: 6; display: flex; align-items: center; gap: .8rem; background: #000d; border: .2rem solid var(--gold); border-radius: 99px; padding: .4rem 1.3rem; font-size: 1.5rem; }
-#judge kbd { background: var(--gold); color: #2a1500; border-radius: .4rem; padding: 0 .6rem; font: 900 1.4rem ui-monospace, monospace; }
-#judge small { font-size: 1.2rem; color: #cfd8ff; }
-#judge #judge-text b { color: var(--gold); }
 #kbd { position: fixed; right: 3rem; bottom: .9rem; z-index: 9; background: #000d; border: .15rem solid #fff6; border-radius: .8rem; padding: .3rem .9rem; font-size: 1.1rem; }
 #kbd input { margin-left: .6rem; font: 700 1.2rem ui-rounded, sans-serif; width: 22rem; background: #fff; color: #111; border-radius: .4rem; border: 0; padding: .2rem .5rem; }
 #fx { position: fixed; inset: 0; z-index: 10; pointer-events: none; }

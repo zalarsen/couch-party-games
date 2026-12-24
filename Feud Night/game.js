@@ -117,7 +117,7 @@
     mode = 'lobby'; state = null; paused = false; autoStartAt = 0;
     $('#game').hidden = true; $('#results').hidden = true; $('#paused').hidden = true; $('#menu').hidden = false;
     for (const el of ['#survey', '#bigx', '#announce']) $(el).classList.remove('on');
-    $('#fm').hidden = true; $('#board').hidden = false; $('#judge').hidden = true; $('#kbd').hidden = true;
+    $('#fm').hidden = true; $('#board').hidden = false; $('#kbd').hidden = true;
     for (const t of [0, 1]) $('#lt' + t).dataset.sig = '';
     document.body.classList.remove('fast');
     lenses = {};
@@ -192,7 +192,6 @@
       }
       case 'restflip': sounds.play('flip'); break;
       case 'reject': haptic(e.pid, [30, 40, 30]); break;
-      case 'judged': sounds.play('bell'); announce(['JUDGE SAYS YES', small('Accepted')], '#65e7cb', 1.3); break;
       case 'strike': {
         const bx = $('#bigx'), n = e.steal ? 1 : e.n;
         bx.replaceChildren(...Array.from({length: n}, () => art.icon('x')));
@@ -290,13 +289,6 @@
       c.li.classList.toggle('away', p.cpu && !byPid.get(p.id)?.cpu);
       const text = p.cpu ? '🤖' : '';
       if (c.badge.textContent !== text) c.badge.textContent = text;
-    }
-    // buzz-off pulse and judge prompt
-    const j = v.judge && v.phase !== 'fma';
-    $('#judge').hidden = !j;
-    if (j) {
-      const key = v.judge.cand + v.judge.n;
-      if ($('#judge-text').dataset.key !== key) { $('#judge-text').dataset.key = key; const b = gameElement('b', {text: v.judge.cand}); $('#judge-text').replaceChildren('Count it as ', b, '?'); }
     }
     if (isFm) renderFm(v, now);
     if (v.phase !== prevPhase) onPhase(v, prevPhase);
@@ -434,8 +426,6 @@
     }
     if (!state) return;
     if (paused) return;
-    if (event.code === 'KeyJ') { command({type: 'judge', mode: 'accept'}); return; }
-    if (event.code === 'KeyN' || event.code === 'Period') { command({type: 'judge', mode: 'next'}); return; }
     if (state.phase === 'over' && event.code === 'Enter' && !event.target.closest?.('button')) { playAgain(); return; }
     if ((event.code === 'Enter' || event.code === 'Space') && !KEYS) command({type: 'skip'});
   });
