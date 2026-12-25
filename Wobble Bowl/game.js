@@ -10,8 +10,10 @@
     view: {label: 'Camera', values: ['phones', 'party', 'split'], names: ['Phone screens', 'Shared TV', 'Split screen']},
     gravity: {label: 'Gravity', values: ['normal', 'moon'], names: ['Earth', 'Moon']},
     ball: {label: 'Ball', values: ['normal', 'giant'], names: ['Jelly', 'CHONK']},
+    map: {label: 'Pitch', values: ['random', ...Object.keys(Sim.MAPS)], names: ['Surprise', ...Object.values(Sim.MAPS).map(m => m.name)]},
+    chaos: {label: 'Chaos', values: ['some', 'lots', 'off'], names: ['Some', 'MAYHEM', 'Off']},
   };
-  const settings = {size: 2, minutes: 3, bots: 1, view: 'phones', gravity: 'normal', ball: 'normal', sound: true, music: true};
+  const settings = {size: 2, minutes: 3, bots: 1, view: 'phones', gravity: 'normal', ball: 'normal', map: 'random', chaos: 'some', sound: true, music: true};
   try {
     const saved = JSON.parse(localStorage.getItem('wobble-bowl')) ?? {};
     for (const [key, choice] of Object.entries(CHOICES)) if (choice.values.includes(saved[key])) settings[key] = saved[key];
@@ -102,6 +104,7 @@
     for (const id of ['#paused', '#results']) $(id).close();
     $('#menu').hidden = false;
     $('#scoreboard').hidden = $('#pause').hidden = true;
+    $('#mod').textContent = '';
     $('#banner').textContent = '';
     views = [];
     for (const [index, seat] of seats) if (seat.gone) seats.delete(index);
@@ -349,6 +352,9 @@
         for (const seat of seats.values()) if (typeof seat.index === 'number') window.couchJoinstick?.haptic(seat.index, [120, 60, 160]);
       } else if (e.type === 'save') say(`${car.name} says NOPE`, 1.4);
       else if (e.type === 'bonk') { say('BONK!', .9); haptic(e.id, 180); }
+      else if (e.type === 'fold') { say(`${car.name} FOLDED!`, 1.3); haptic(e.id, 250); }
+      else if (e.type === 'trip') haptic(e.id, 120);
+      else if (e.type === 'mod') say(e.name + '!', 2.2);
       else if (e.type === 'touch') haptic(e.id, 35);
       else if (e.type === 'go') say('GO!', .8);
       else if (e.type === 'overtime') say('Golden goal!', 2);
@@ -392,13 +398,17 @@
     if (screen !== 'menu') {
       updateGameText($('#score0'), state.score[0]);
       updateGameText($('#score1'), state.score[1]);
+      updateGameText($('#mod'), state.mod ? Sim.MODS[state.mod.key] : '');
       const left = Math.ceil(state.clock);
       updateGameText($('#clock'), state.overtime ? '+ GOLD' : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
     }
     const rects = art.render(state, views, running ? dt : 0, now / 1000);
     huds.forEach((hud, i) => {
       const car = state.cars.find(c => c.id === hud.id);
-      if (car) hud.meter.value = Math.round(car.boost);
+      if (car) {
+        hud.meter.value = Math.round(car.boost);
+        hud.meter.classList.toggle('hot', car.strain > .6 || car.folded > 0);
+      }
       if (views.length) {
         const r = rects[i];
         Object.assign(hud.node.style, {left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px'});

@@ -4,7 +4,7 @@ Silly car soccer for 1–8: toasters, tubs, ducks, hot dogs, shoes and cheese we
 
 | File | What it holds |
 | --- | --- |
-| `sim.js` | Rules, physics and CPU drivers. No DOM. `ARENA`, speeds and forces are the knobs to play with. |
+| `sim.js` | Rules, soft physics, pitches, chaos cards and CPU drivers. No DOM. `ARENA`, speeds and forces are the knobs to play with. |
 | `art.js` | three.js scene, rides, cameras, effects. |
 | `audio.js` | Synthesised sound and music. |
 | `game.js` | Controllers, menus, HUD. |
@@ -15,10 +15,9 @@ Up to 8 drive (4 a side); extra phones watch. With **Camera: Phone screens**, th
 
 Test: `node --test "Wobble Bowl/tests/sim.test.js"`
 
-## The soft-body plan
+## Softness
 
-Today the ball and rides collide as rigid spheres. The jelly look is a damped spring (`squish`, `squishV`) that `sim.js` kicks on impact and `art.js` turns into squash and ripple. To make it really soft:
-
-1. Give the ball a mass-spring (or position-based) particle shell in `sim.js`, and collide cars with its particles instead of `b.r`.
-2. Have `art.js` copy particle positions into the ball's vertices in place of the squash maths.
-3. Repeat for rides with a few particles each. `substep` already runs at a fixed 120 Hz, which soft bodies need.
+- The ball is twelve sprung points (`dent` in `sim.js`). Hits push them in, the far side bulges, and cars collide with the dented shape.
+- Each ride has loose springs for `squish`, `stretch`, `lean` and `fold`. `art.js` bends every vertex with them (`bend()`), so a new ride only needs parts with enough segments to bend.
+- Collisions are deliberately mushy: things sink into each other and part over a few steps.
+- Boosting builds `strain`; at 1 the ride folds. Pitches are height functions in `MAPS`; chaos cards are `MODS`.

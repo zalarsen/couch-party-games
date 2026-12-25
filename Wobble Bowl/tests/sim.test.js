@@ -90,3 +90,50 @@ test('an 8-player snapshot fits the relay and restores', () => {
   assert.equal(back.cars.length, 8);
   assert.ok(Math.abs(back.ball.x - state.ball.x) < .01 && back.pads.length === state.pads.length);
 });
+
+test('holding boost folds the ride, and it unfolds again', () => {
+  const state = solo();
+  const car = state.cars[0];
+  Object.assign(state.ball, {z: 20});
+  car.boost = 100; car.x = -30;
+  sim.setInput(state, 'me', {throttle: 1, boost: true});
+  const events = run(state, 2.6);
+  assert.ok(events.some(e => e.type === 'fold'), 'folded');
+  assert.ok(car.fold > .8 && !car.boosting);
+  sim.setInput(state, 'me', {});
+  assert.ok(run(state, 2.5).some(e => e.type === 'unfold'));
+});
+
+test('a hit dents the jelly ball and it springs back', () => {
+  const state = solo();
+  Object.assign(state.cars[0], {x: -4, z: 0, vx: 30, dir: 0});
+  Object.assign(state.ball, {x: 0, y: state.ball.r, z: 0, vz: 0});
+  run(state, .1);
+  assert.ok(Math.min(...state.ball.dent) < -.2, 'dented: ' + Math.min(...state.ball.dent));
+  state.cars[0].x = -40;
+  Object.assign(state.ball, {x: 0, y: state.ball.r, z: 0, vx: 0, vy: 0, vz: 0});
+  run(state, 3);
+  assert.ok(Math.max(...state.ball.dent.map(Math.abs)) < .05);
+});
+
+test('every pitch and chaos card plays through without anything escaping', () => {
+  let goals = 0;
+  for (const map of Object.keys(sim.MAPS)) {
+    const state = sim.create([], {map, chaos: 'lots', size: 4, bots: 2, minutes: 2});
+    const seen = new Set();
+    for (let i = 0; i < 60 * 150 && state.phase !== 'over'; i++) {
+      // Force each card in turn so all of them get exercised.
+      if (state.phase === 'play' && !state.mod) state.mod = {key: Object.keys(sim.MODS)[seen.size % Object.keys(sim.MODS).length], left: 5};
+      if (state.mod) seen.add(state.mod.key);
+      sim.step(state, 1 / 60);
+      for (const o of [state.ball, ...state.cars]) {
+        assert.ok(Number.isFinite(o.x + o.y + o.z), map + ' ' + state.mod?.key);
+        assert.ok(Math.abs(o.x) <= sim.ARENA.x + sim.ARENA.goalD && Math.abs(o.z) <= sim.ARENA.z && o.y <= sim.ARENA.h && o.y > -.1, map + ' ' + state.mod?.key);
+      }
+      assert.ok(state.ball.dent.every(Number.isFinite));
+    }
+    assert.equal(seen.size, Object.keys(sim.MODS).length, map);
+    goals += state.score[0] + state.score[1];
+  }
+  assert.ok(goals >= 2, 'bots still score through the chaos: ' + goals);
+});

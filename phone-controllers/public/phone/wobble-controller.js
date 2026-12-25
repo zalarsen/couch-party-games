@@ -110,7 +110,7 @@ export async function installWobblePhone({send, buzz}) {
       }
     }
     scene.hidden = false;
-    const signature = next.ball.r + next.cars.map(c => c.id + c.ride + c.team + c.name).join();
+    const signature = next.map + next.cars.map(c => c.id + c.ride + c.team + c.name).join();
     const fresh = signature !== roster || !shown;
     if (fresh) {
       roster = signature;
@@ -150,7 +150,9 @@ export async function installWobblePhone({send, buzz}) {
       const s = info.clock;
       say(title, `Pink ${info.score[0]} · ${info.overtime ? 'GOLD' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')} · ${info.score[1]} Teal`);
       boost.value = info.boost;
-      say(note, phase === 'paused' ? 'Paused' : info.snap ? '' : `You are Team ${info.team ? 'Teal' : 'Pink'}. Eyes on the TV.`);
+      const mine = shown?.cars.find(c => c.id === info.me);
+      const warning = !info.snap ? '' : mine?.folded ? 'FOLDED! Hang on…' : mine?.strain > .6 ? 'EASE OFF the boost!' : sim.MODS[shown?.mod] ?? '';
+      say(note, phase === 'paused' ? 'Paused' : info.snap ? warning : `You are Team ${info.team ? 'Teal' : 'Pink'}. Eyes on the TV.`);
     } else if (phase === 'over') {
       say(title, info.award ? info.award.title : 'Full time');
       say(note, info.award ? `${info.award.goals} goals · ${info.award.saves} saves · ${info.award.detail}` : '');

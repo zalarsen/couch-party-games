@@ -52,6 +52,10 @@
       bonk: () => { tone(520, .1, 'square', .16, 0, 120); tone(900, .35, 'sine', .1, .08, 250); },
       save: () => [523, 784].forEach((f, i) => tone(f, .14, 'triangle', .14, i * .09)),
       pad: e => tone(e.big ? 660 : 990, .1, 'triangle', e.big ? .14 : .07, 0, e.big ? 1320 : 1180),
+      fold: () => { tone(420, .45, 'sawtooth', .16, 0, 60); hiss(.3, .2, 2400, 200); },
+      unfold: () => { tone(90, .35, 'sine', .2, 0, 700); tone(700, .25, 'sine', .08, .3, 350); },
+      trip: () => tone(300, .3, 'square', .09, 0, 80),
+      mod: () => [392, 494, 587, 494, 784].forEach((f, i) => tone(f, .14, 'square', .1, i * .09)),
       go: () => tone(880, .4, 'square', .12),
       overtime: () => [392, 392, 523].forEach((f, i) => tone(f, .18, 'square', .1, i * .2)),
       goal: () => {

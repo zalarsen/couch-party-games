@@ -42,18 +42,32 @@
 
     // ---------- the picnic meadow ----------
     box(400, 1, 300, '#79c25a', scene, 0, -1.02, 0, false).receiveShadow = true;
-    for (let i = 0; i < 12; i++) {
-      const w = A.x * 2 / 12;
-      box(w, 1, A.z * 2, i % 2 ? '#8fd16a' : '#82c860', scene, -A.x + w * (i + .5), -.5, 0, false).receiveShadow = true;
+    for (const s of [-1, 1]) box(.5, .04, A.goalW * 2 + 8, '#fff8e6', scene, s * (A.x - 4), .03, 0, false);
+    // The pitch is a grid draped over the map's bumps, with stripes and markings painted on.
+    let ground, groundMap;
+    function buildGround(map) {
+      if (ground) { scene.remove(ground); ground.geometry.dispose(); }
+      groundMap = map;
+      const position = [], color = [], paint = new THREE.Color(), white = new THREE.Color('#fff8e6'), peak = new THREE.Color('#e6f28a');
+      const nx = A.x * 2, nz = A.z * 2;
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+        const x = -A.x + i, z = -A.z + j, cx = x + .5, cz = z + .5, ring = Math.hypot(cx, cz);
+        const high = sim.heightAt(map, cx, cz);
+        paint.set(Math.floor((cx + A.x) / (A.x / 6)) % 2 ? '#8fd16a' : '#82c860').lerp(peak, Math.min(.75, high / 4.5));
+        if (Math.abs(cx) < .6 || (ring > 8 && ring < 9.2)) paint.copy(white);
+        for (const [px, pz] of [[x, z], [x, z + 1], [x + 1, z], [x + 1, z], [x, z + 1], [x + 1, z + 1]]) {
+          position.push(px, sim.heightAt(map, px, pz), pz);
+          color.push(paint.r, paint.g, paint.b);
+        }
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(position), 3));
+      geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(color), 3));
+      geometry.computeVertexNormals();
+      ground = mesh(geometry, new THREE.MeshStandardMaterial({vertexColors: true, roughness: .8, flatShading: true}), scene, 0, 0, 0, false);
+      ground.receiveShadow = true;
     }
-    const line = (w, d, x, z) => box(w, .04, d, '#fff8e6', scene, x, .02, z, false);
-    line(.5, A.z * 2, 0, 0);
-    const ring = mesh(new THREE.RingGeometry(8.6, 9.1, 32), '#fff8e6', scene, 0, .05, 0, false);
-    ring.rotation.x = -Math.PI / 2;
-    for (const s of [-1, 1]) {
-      line(.4, A.goalW * 2 + 8, s * (A.x - 9), 0);
-      for (const t of [-1, 1]) line(9, .4, s * (A.x - 4.5), t * (A.goalW + 4));
-    }
+
     // Low picket fence following the rounded walls, plus a see-through jelly wall above it.
     const wallGlass = flat('#ffffff', .09);
     const path = [];
@@ -188,8 +202,11 @@
         box(.7, .25, 1.5, c, g, .65, 1.85, 0); googly(g, 1.55, 2.75, .4);
       },
       hotdog(g, c) {
-        for (const z of [-.6, .6]) mesh(new THREE.CapsuleGeometry(.62, 2, 3, 8), '#e8a85a', g, 0, 1.4, z).rotation.z = Math.PI / 2;
-        mesh(new THREE.CapsuleGeometry(.52, 2.7, 3, 8), '#c4472f', g, 0, 1.95, 0).rotation.z = Math.PI / 2;
+        // Segmented tubes with round ends, so the sausage can actually fold.
+        for (const [r, len, color, y, z] of [[.62, 2, '#e8a85a', 1.4, -.6], [.62, 2, '#e8a85a', 1.4, .6], [.52, 2.7, '#c4472f', 1.95, 0]]) {
+          mesh(new THREE.CylinderGeometry(r, r, len, 8, 9, true), color, g, 0, y, z).rotation.z = Math.PI / 2;
+          for (const end of [-1, 1]) orb(r, color, g, end * len / 2, y, z, 1);
+        }
         for (let i = -3; i <= 3; i++) box(.45, .14, .18, '#ffd93d', g, i * .4, 2.5, i % 2 ? .18 : -.18);
         box(.5, .9, 2.3, c, g, -.4, 1.25, 0); googly(g, 1.65, 2.1, .32);
       },
@@ -211,17 +228,36 @@
       const tilt = group(g); // flips and spins turn around the middle of the ride
       const body = group(tilt, 0, -1.4, 0);
       RIDE[car.ride] ? RIDE[car.ride](body, TEAMS[car.team]) : RIDE.toaster(body, TEAMS[car.team]);
-      const spin = wheels(body);
+      const spin = wheels(body).map(node => ({node, at: node.position.clone()}));
       // A tall team flag so sides are readable from the couch.
       box(.1, 1.8, .1, '#fff8e6', body, -1.3, 3, -.7);
       box(.9, .55, .08, TEAMS[car.team], body, -1.75, 3.6, -.7);
+      // Bake every part into the body's own space, finely enough to bend.
+      const soft = body.children.filter(part => part.isMesh).map(part => {
+        const size = part.geometry.parameters;
+        if (part.geometry.type === 'BoxGeometry' && size.width > .6) part.geometry = new THREE.BoxGeometry(size.width, size.height, size.depth, Math.ceil(size.width * 3), 2, 1);
+        part.updateMatrix();
+        part.geometry.applyMatrix4(part.matrix);
+        part.position.set(0, 0, 0); part.rotation.set(0, 0, 0); part.scale.set(1, 1, 1);
+        part.frustumCulled = false;
+        const attribute = part.geometry.attributes.position;
+        return {attribute, base: attribute.array.slice()};
+      });
       const disc = mesh(new THREE.RingGeometry(1.7, 2.15, 20), flat(TEAMS[car.team], .85), scene, 0, .07, 0, false);
       disc.rotation.x = -Math.PI / 2;
       const tag = document.createElement('span');
       tag.textContent = car.bot ? car.name + ' · CPU' : car.name;
       tag.style.setProperty('--team', TEAMS[car.team]);
       tagLayer.append(tag);
-      return {g, tilt, body, spin, disc, tag, roll: 0, shout: 0};
+      return {g, tilt, body, spin, soft, disc, tag, roll: 0, shout: 0};
+    }
+    // The jelly: stretch, squish, fold the ends up around the middle, then lean the top over.
+    function bend(x, y, z, car, ripple, time) {
+      const st = car.stretch, sq = car.squish;
+      x *= (1 + st) * (1 + sq * .45); y *= (1 - st * .35) * (1 - sq * .65); z *= (1 - st * .3) * (1 + sq * .45);
+      const angle = car.fold * Math.max(-1.3, Math.min(1.3, x / 1.6)), c = Math.cos(angle), s = Math.sin(angle), rise = y - 1;
+      const fx = x * c - rise * s, fy = x * s + rise * c + 1;
+      return [fx, fy + Math.sin(fx * 3 + time * 19) * ripple * .5, z + car.lean * fy * (.3 + fy * .12) + Math.sin(fx * 2.4 + time * 23) * ripple];
     }
     let cars = new Map();
 
@@ -304,8 +340,10 @@
         if (d > 2) { fx = dx / d; fz = dz / d; }
       }
       want.set(car.x - fx * 13, car.y + 7, car.z - fz * 13);
-      want.x = Math.max(-A.x - 4, Math.min(A.x + 4, want.x));
       want.z = Math.max(-A.z - 2, Math.min(A.z + 2, want.z));
+      // Never back into a goal mouth: the jaw fills the screen.
+      const back = Math.abs(want.z) < A.goalW + 3 ? A.x - 4 : A.x + 4;
+      want.x = Math.max(-back, Math.min(back, want.x));
       look.set(car.x + fx * 9, car.y + 2 + (ballCam ? Math.min(8, ball.y * .5) : 0), car.z + fz * 9);
       if (f.fresh) { f.pos.copy(want); f.look.copy(look); f.fresh = false; }
       f.pos.lerp(want, 1 - Math.exp(-7 * dt));
@@ -317,9 +355,10 @@
     function reset(state) {
       for (const view of cars.values()) { scene.remove(view.g, view.disc); view.tag.remove(); }
       cars = new Map(state.cars.map(car => [car.id, carMesh(car)]));
+      if (state.map !== groundMap) buildGround(state.map);
       for (const g of pads.splice(0)) scene.remove(g.parent);
       for (const pad of state.pads) pads.push(padMesh(pad));
-      if (state.ball.r !== ballRadius) buildBall(state.ball.r);
+      if (!ballRadius) buildBall(2.4);
       for (const f of follow) f.fresh = true;
     }
 
@@ -332,6 +371,10 @@
           for (const color of ['#ff6f9f', '#ffd35c', '#3fd0c9', '#ffffff']) puff(e.x, e.y + 2, e.z, color, 45, 40, 18, 2);
         } else if (e.type === 'bonk') { shake = Math.max(shake, .6); puff(e.x, e.y + 2, e.z, '#ffd35c', 24, 18); }
         else if (e.type === 'honk' && view) { view.shout = .45; puff(car.x, car.y + 3.5, car.z, '#ffffff', 6, 8, -4); }
+        else if (e.type === 'fold' && car) { shake = Math.max(shake, .7); puff(car.x, car.y + 2, car.z, '#ff9a5c', 30, 20); puff(car.x, car.y + 3, car.z, '#ffffff', 12, 12, -2); }
+        else if (e.type === 'unfold' && car) puff(car.x, car.y + 2, car.z, '#7ee081', 18, 14);
+        else if (e.type === 'trip' && car) puff(car.x, car.y + .5, car.z, '#b98a55', 20, 14);
+        else if (e.type === 'mod') { shake = Math.max(shake, .9); for (const color of ['#ff6f9f', '#ffd35c', '#b58cff']) puff(0, 14, 0, color, 30, 45, 10, 1.6); }
         else if ((e.type === 'jump' || e.type === 'land' || e.type === 'flip') && car) puff(car.x, car.y + .3, car.z, '#fff1c9', 8, 9);
         else if (e.type === 'touch' && e.power > 14) puff(state.ball.x, state.ball.y, state.ball.z, '#ffffff', 14, 22);
         else if (e.type === 'pad' && car) puff(car.x, 1, car.z, '#ff8fc0', e.big ? 26 : 8, 10);
@@ -356,14 +399,33 @@
         const speed = car.vx * Math.cos(car.dir) + car.vz * Math.sin(car.dir);
         v.g.position.set(car.x, car.y + 1.4, car.z);
         v.g.rotation.y = -car.dir;
-        v.tilt.rotation.z = car.flip ? -(1 - car.flip / .5) * Math.PI * 2 : car.ground ? 0 : Math.max(-.5, Math.min(.5, car.vy * .03));
+        const fx = Math.cos(car.dir), fz = Math.sin(car.dir), high = (dx, dz) => sim.heightAt(state.map, car.x + dx, car.z + dz);
+        const pitch = car.ground ? Math.atan((high(fx * 1.5, fz * 1.5) - high(-fx * 1.5, -fz * 1.5)) / 3) : Math.max(-.6, Math.min(.6, car.vy * .035));
+        v.tilt.rotation.z = car.flip ? -(1 - car.flip / .5) * Math.PI * 2 : pitch;
+        v.tilt.rotation.x = car.ground ? -Math.atan((high(-fz, fx) - high(fz, -fx)) / 2) : 0;
+        v.g.scale.setScalar(state.scale);
+        v.g.position.y = car.y + 1.4 * state.scale;
         const bob = car.ground ? Math.sin(time * 18 + car.x) * Math.min(.035, Math.abs(speed) * .002) : 0;
         v.shout = Math.max(0, v.shout - dt);
-        const sq = car.squish + bob - v.shout * .35;
-        v.tilt.scale.set(1 + sq * .45, 1 - sq * .7, 1 + sq * .45);
+        const shape = {squish: car.squish + bob - v.shout * .35, stretch: car.stretch, fold: car.fold, lean: car.lean};
+        // A quiver warns that the ride is about to fold.
+        const ripple = (car.strain > .6 ? (car.strain - .6) * .3 : 0) + (car.folded ? .12 : 0) + ((state.mod?.key ?? state.mod) === 'noodle' ? .14 : 0);
+        for (const part of v.soft) {
+          const array = part.attribute.array, base = part.base;
+          for (let i = 0; i < array.length; i += 3) {
+            const p = bend(base[i], base[i + 1], base[i + 2], shape, ripple, time);
+            array[i] = p[0]; array[i + 1] = p[1]; array[i + 2] = p[2];
+          }
+          part.attribute.needsUpdate = true;
+        }
         v.roll -= speed * dt / .55;
-        for (const w of v.spin) w.rotation.z = v.roll;
-        v.disc.position.set(car.x, .07, car.z);
+        for (const {node, at} of v.spin) {
+          const p = bend(at.x, at.y, at.z, shape, ripple, time);
+          node.position.set(p[0], Math.max(.3, p[1]), p[2]);
+          node.rotation.set(car.lean, 0, v.roll);
+        }
+        v.disc.position.set(car.x, sim.heightAt(state.map, car.x, car.z) + .25, car.z);
+        v.disc.scale.setScalar(state.scale);
         if (car.boosting) puff(car.x - Math.cos(car.dir) * 2, car.y + 1.3, car.z - Math.sin(car.dir) * 2, Math.random() < .5 ? '#ffffff' : TEAMS[car.team], 1, 4, -3, .35, .55);
       }
       state.pads.forEach((pad, i) => {
@@ -372,26 +434,29 @@
         treat.visible = pad.wait <= 0;
         treat.rotation.y = time * 1.6 + i;
         treat.position.y = Math.sin(time * 3 + i) * .18;
+        treat.parent.position.y = sim.heightAt(state.map, pad.x, pad.z);
       });
-      // Jelly: squash along y, bulge sideways, and ripple while the spring is still moving.
-      const p = ballMesh.geometry.attributes.position, array = p.array;
-      const wobble = Math.min(.22, Math.abs(b.squishV) * .03);
+      // Jelly: every vertex follows the sim's soft points, plus a little ripple while they move.
+      const p = ballMesh.geometry.attributes.position, array = p.array, size = b.r / ballRadius;
+      const wobble = Math.min(.1, b.dent.reduce((sum, d) => sum + Math.abs(d), 0) * .02);
+      ballGroup.rotation.y += (b.spin || 0) * dt;
+      const turn = ballGroup.rotation.y, c = Math.cos(turn), s = Math.sin(turn);
       for (let i = 0; i < array.length; i += 3) {
         const x = ballBase[i], y = ballBase[i + 1], z = ballBase[i + 2];
-        const ripple = 1 + wobble * Math.sin(x * 2.1 + time * 17) * Math.sin(z * 1.7 + y * 2.3 + time * 13);
-        array[i] = x * (1 + b.squish * .45) * ripple;
-        array[i + 1] = y * (1 - b.squish * .7) * ripple;
-        array[i + 2] = z * (1 + b.squish * .45) * ripple;
+        const ux = x / ballRadius, uy = y / ballRadius, uz = z / ballRadius;
+        // Dents are in world space and the ball is spinning, so turn the direction first.
+        const dent = sim.dentAt(b, ux * c + uz * s, uy, -ux * s + uz * c);
+        const k = size * (1 + dent / b.r) * (1 + wobble * Math.sin(x * 2.1 + time * 17) * Math.sin(z * 1.7 + y * 2.3 + time * 13));
+        array[i] = x * k; array[i + 1] = y * k; array[i + 2] = z * k;
       }
       p.needsUpdate = true;
       ballGroup.position.set(b.x, b.y, b.z);
-      ballGroup.rotation.y += b.spin * dt;
       const speed = Math.hypot(b.vx, b.vy, b.vz);
       mouthO.visible = speed > 24;
       const k = b.r / 2.4;
       face.scale.setScalar(k);
       landing.visible = b.y > b.r + 1.5;
-      landing.position.set(b.x, .09, b.z);
+      landing.position.set(b.x, sim.heightAt(state.map, b.x, b.z) + .2, b.z);
       landing.scale.setScalar(b.r * (.6 + Math.min(.6, b.y / 25)));
 
       for (const bit of bits) {
@@ -431,7 +496,7 @@
         if (shake && !still.matches) { cam.position.x += (Math.random() - .5) * shake; cam.position.y += (Math.random() - .5) * shake; }
         // The ball's face sits on whichever side the camera is on.
         spot.copy(cam.position).sub(ballGroup.position).normalize();
-        face.position.copy(ballGroup.position).addScaledVector(spot, b.r * (1.02 + Math.abs(b.squish) * .3));
+        face.position.copy(ballGroup.position).addScaledVector(spot, b.r * 1.03 + sim.dentAt(b, spot.x, spot.y, spot.z));
         face.lookAt(cam.position);
         renderer.setViewport(rect.x, height - rect.y - rect.h, rect.w, rect.h);
         renderer.setScissor(rect.x, height - rect.y - rect.h, rect.w, rect.h);
