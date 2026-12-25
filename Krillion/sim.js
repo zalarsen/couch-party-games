@@ -6,10 +6,12 @@
   const cards = typeof require !== 'undefined' && typeof module !== 'undefined' ? require('./cards.js') : window.krillionCards;
 
   // ---------- tuning ----------
-  const T = {intro: 3, answer: 25, speed: 10, grace: 1.4, lock: 1.6, stack: 1.5, perChip: .75, hold: 2.6, vote: 8, voteGrace: .6, verdict: 3.4, scores: 8, over: 0};
+  const T = {intro: 3, answer: 25, speed: 10, grace: 1.4, lock: 1.6, stack: 1.5, perChip: .75, hold: 2.6, vote: 8, voteGrace: .6, verdict: 2.5, scores: 7, empty: 3.4, over: 0};
   const SHARE = [0, 100, 60, 35, 15, 5, 0, 0, 0];   // points by how many players gave the answer (alone, 2, 3, ...)
   const KRILLION = 100;
-  const basicCap = rank => rank <= 3 ? 5 : rank <= 8 ? 10 : 20;
+  // A match with the common list is capped by how deep in the list it sits: the head is worth almost nothing, the long tail is nearly a krillion.
+  // rank 1-5: 5 | 6-20: 10 to 20 | 21-60: 20 to 40 | 61-100: 40 to 60 | 101+: 60
+  const basicCap = rank => rank <= 5 ? 5 : rank <= 20 ? Math.round(10 + (rank - 6) * 10 / 14) : rank <= 60 ? Math.round(20 + (rank - 21) * 20 / 39) : rank <= 100 ? Math.round(40 + (rank - 61) * 20 / 39) : 60;
   const KINDS = {
     normal: {name: 'Rarest answer wins', mult: 1},
     double: {name: 'Double Weird', mult: 2},
@@ -17,92 +19,47 @@
     speed: {name: 'Speed Round', mult: 1},
   };
   const TIERS = ['common', 'rare', 'unique', 'krillion'];
+  // Phone banner for the special rounds (ANSWER-PROTOCOL `badge`): a coloured strip with an icon, a title and a one-line rule. Normal rounds have none.
+  const BADGES = {
+    crowd: {icon: '👯', text: 'CROWD PLEASER', sub: 'Match the crowd! Most popular answer wins', color: '#ff7ac8'},
+    speed: {icon: '⚡', text: 'SPEED ROUND', sub: 'Fast! Only 10 seconds', color: '#ffd23f'},
+    double: {icon: '✌️', text: 'DOUBLE WEIRD', sub: 'Weird answers score 2×', color: '#42d9ff'},
+  };
+  const NOBODY = ['Crickets. Beautiful, loud crickets.', 'The prompt is feeling shy now.', 'Everyone blinked at the same time.', 'Bold strategy: nobody wins this one.', 'Not one answer. We will allow it.', 'A moment of silence for the empty cards.'];
 
-  // ---------- text matching ----------
-  const MOD = new Set('big little small tiny huge giant red green blue yellow black white pink orange purple brown fresh hot cold sweet plain regular real good best favorite favourite old new extra super very really just some my your a an the'.split(' '));
-  const fold = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/&/g, ' and ').replace(/\+/g, ' plus ').replace(/#/g, ' sharp ').replace(/['’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-  function stem(word) {
-    let w = word;
-    if (w.length <= 3) return w;
-    if (/ies$/.test(w) && w.length > 4) w = w.slice(0, -3) + 'y';
-    else if (/(ss|us|is)$/.test(w)) { /* glass, bus, this */ }
-    else if (/(ch|sh|x|z|ss)es$/.test(w)) w = w.slice(0, -2);
-    else if (/s$/.test(w)) w = w.slice(0, -1);
-    if (w.length > 5 && /ing$/.test(w) && /[aeiouy]/.test(w.slice(0, -3))) {
-      w = w.slice(0, -3);
-      if (/([^aeiou])\1$/.test(w)) w = w.slice(0, -1);
+  // ---------- text matching (see match.js) ----------
+  const M = typeof require !== 'undefined' && typeof module !== 'undefined' ? require('./match.js') : window.krillionMatch;
+  const {form, same, distance, normalize, matchCommon, compare} = M;
+  // words that count as "real" for the typo guard (lemon and melon are both real, so never typo-merged): every word in every answer list, built once on first need
+  M.onVocab(() => {
+    const words = new Set();
+    for (const p of cards.PROMPTS) {
+      const raw = (p.list ?? p.common.map(c => [c.a, ...c.aliases].join('=')).join(',')).toLowerCase().replace(/[^a-z0-9 ,=]+/g, '');
+      for (const name of raw.split(/[,=]/)) { words.add(name); for (const w of name.split(' ')) if (w) words.add(w); }
     }
-    if (w.length > 3 && /e$/.test(w)) w = w.slice(0, -1);
-    return w;
-  }
-  function form(text) {
-    let words = fold(text).split(' ').filter(Boolean);
-    const bare = words.filter(w => !/^(a|an|the)$/.test(w));
-    if (bare.length) words = bare;
-    const toks = words.map(stem);
-    const coreToks = toks.filter((t, i) => !MOD.has(words[i]));
-    const core = (coreToks.length ? coreToks : toks).join('');
-    return {toks, flat: toks.join(''), core, sorted: toks.slice().sort().join(''), len: toks.join('').length};
-  }
-  const normalize = text => form(text).toks.join(' ');
-  // optimal-string-alignment distance (Damerau-Levenshtein with adjacent swaps) and plain Levenshtein
-  function distance(a, b, swaps = true) {
-    const n = a.length, m = b.length, d = Array.from({length: n + 1}, (_, i) => [i, ...Array(m).fill(0)]);
-    for (let j = 1; j <= m; j++) d[0][j] = j;
-    for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) {
-      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-      if (swaps && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
-    }
-    return d[n][m];
-  }
-  // Do two answers mean the same thing? Exact stem, modifier-free core, word order, or a length-scaled typo.
-  function same(a, b) {
-    if (!a.flat || !b.flat) return false;
-    if (a.flat === b.flat || a.core === b.core || a.sorted === b.sorted) return true;
-    if (/\d/.test(a.flat + b.flat)) return false;
-    const L = Math.max(a.len, b.len), limit = L < 5 ? 0 : L < 8 ? 1 : L < 13 ? 2 : 3;
-    if (limit && a.flat[0] === b.flat[0] && Math.abs(a.len - b.len) <= limit) {
-      const dl = distance(a.flat, b.flat);
-      if (dl <= limit) {
-        // short words only forgive a swap, a missing letter or an extra one, never a changed letter (bacon is not baton)
-        if (L > 6 || dl < distance(a.flat, b.flat, false) || a.len !== b.len) return true;
-      }
-    }
-    // "big red apple" is "red apple": one extra word on a two-word answer
-    const [s, l] = a.toks.length <= b.toks.length ? [a, b] : [b, a];
-    return s.toks.length >= 2 && l.toks.length - s.toks.length === 1 && s.toks.every(t => l.toks.includes(t));
-  }
-
-  const prepared = new WeakMap();
-  function prep(prompt) {
-    if (!prepared.has(prompt)) prepared.set(prompt, prompt.common.map((c, i) => ({rank: i + 1, a: c.a, forms: [c.a, ...c.aliases].map(form)})));
-    return prepared.get(prompt);
-  }
-  // The best common answer this text matches (exact stem beats a fuzzy hit), or null.
-  function matchCommon(prompt, f) {
-    let best = null, bestScore = 0;
-    for (const entry of prep(prompt)) for (const g of entry.forms) {
-      if (!same(f, g)) continue;
-      const score = f.flat === g.flat ? 3 : f.core === g.core ? 2 : 1;
-      if (score > bestScore) { best = entry; bestScore = score; }
-    }
-    return best;
-  }
+    return words;
+  });
 
   // Too short, mashed keys or no vowels: bounce it back so the player can try again before the timer ends.
-  const MASH = ['qwert', 'werty', 'asdf', 'sdfg', 'dfgh', 'fghj', 'ghjk', 'hjkl', 'zxcv', 'xcvb', 'cvbn', 'vbnm', 'uiop', 'jkl;', 'qaz', 'wsx'];
+  const MASH = ['qwert', 'werty', 'asdf', 'sdfg', 'dfgh', 'fghj', 'ghjk', 'hjkl', 'zxcv', 'xcvb', 'cvbn', 'vbnm', 'uiop', 'qazwsx'];
+  const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
   function validate(text, prompt) {
-    const t = String(text ?? '').trim().replace(/\s+/g, ' ');
-    const letters = t.toLowerCase().replace(/[^a-z0-9]/g, '');
-    if (!letters) return {ok: false, hint: 'Type a real answer'};
-    if (t.length < 2 && !/\d/.test(t)) return {ok: false, hint: 'A little longer?'};
+    if (typeof text !== 'string') return {ok: false, hint: 'Type a real answer'};
+    if (text.length > 400) return {ok: false, hint: 'Shorter, please'};
+    // invisible and direction-forcing characters (zero-width, RTL override) never reach the TV; tabs and newlines become spaces
+    const t = text.replace(/\p{Cf}/gu, '').replace(/[\p{Cc}\s]+/gu, ' ').replace(/(\p{M}{2})\p{M}+/gu, '$1').trim();   // and stacked combining marks (zalgo) are cut to two
+    const letters = t.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+    if (!letters) return {ok: false, hint: t ? 'Add a word, emoji alone cannot match' : 'Type a real answer'};
+    if ([...t].length < 2 && !/\d/.test(t) && !CJK.test(t)) return {ok: false, hint: 'A little longer?'};
     const max = prompt?.max ?? 32;
-    if (t.length > max + 8) return {ok: false, hint: 'Shorter, please'};
-    if (/(.)\1{3,}/i.test(letters) || (letters.length > 1 && new Set(letters).size <= 1)) return {ok: false, hint: 'Hmm, try a real word'};
-    if (letters.length >= 4 && new Set(letters).size / letters.length < .3) return {ok: false, hint: 'Hmm, try a real word'};
-    if (letters.length >= 4 && !/[aeiouy0-9]/.test(letters)) return {ok: false, hint: 'Add a few vowels'};
+    if ([...t].length > max + 8) return {ok: false, hint: 'Shorter, please'};
+    if (prompt && form(t).flat && form(t).flat === form(prompt.text).flat) return {ok: false, hint: 'That is the question! Answer it'};
+    // only obvious junk bounces: a character five or more times in a row, a letter-soup with almost no variety, keyboard mashing, a run of 6+ consonants. "zzzz", "brrr", "shh", acronyms and foreign words pass.
+    if (/(.)\1{4,}/i.test(letters) || (letters.length >= 5 && new Set(letters).size <= 1)) return {ok: false, hint: 'Hmm, try a real word'};
+    if (letters.length >= 6 && !/\s/.test(t) && new Set(letters).size / letters.length < .3) return {ok: false, hint: 'Hmm, try a real word'};   // "pizza pizza pizza" is fine, "hahahaha" is not
+    if (t.toLowerCase().split(/\s+/).some(w => /[bcdfghjklmnpqrstvwxz]{6,}/.test(w))) return {ok: false, hint: 'Add a few vowels'};   // "html", "lgbtq" and "strengths" (5) pass
     if (MASH.some(k => letters.includes(k)) && !/\s/.test(t)) return {ok: false, hint: 'Keyboard smash! Try again'};
-    return {ok: true, text: t.slice(0, max)};
+    return {ok: true, text: [...t].slice(0, max).join('').trim()};
   }
 
   // ---------- scoring ----------
@@ -111,7 +68,7 @@
   // Crowd Pleaser: the biggest crowd wins. Common-list rank helps when nobody else matched (2-player games).
   function crowdScore(n, players, rank) {
     const share = n >= 2 && players > 1 ? Math.round(KRILLION * (n - 1) / (players - 1)) : 0;
-    const known = rank ? Math.round(Math.max(20, KRILLION - 6 * (rank - 1)) * .4) : 0;
+    const known = rank ? Math.round(Math.max(20, KRILLION - 6 * (rank - 1)) * .4) : 0;   // rank 1 gives 40, rank 14 and deeper give 8
     return Math.min(KRILLION, share + known);
   }
 
@@ -122,6 +79,14 @@
   }
   const shuffle = (list, random) => { const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
+  // A shuffled pick that avoids repeating a category inside one match (letters, brands, ...) while categories last.
+  function pickPrompts(pool, n, random) {
+    const mixed = shuffle(pool, random), out = [], cats = new Set();
+    for (const p of mixed) if (out.length < n && !cats.has(p.category)) { out.push(p); cats.add(p.category); }
+    for (const p of mixed) if (out.length < n && !out.includes(p)) out.push(p);
+    return out;
+  }
+
   // ---------- game ----------
   const plan = rounds => rounds <= 5 ? ['normal', 'speed', 'crowd', 'normal', 'double'] : ['normal', 'normal', 'speed', 'normal', 'crowd', 'normal', 'double', 'double'].slice(0, rounds);
 
@@ -129,14 +94,14 @@
     const random = opts.random || rng(opts.seed ?? 1);
     const rounds = opts.rounds ?? 8;
     const pool = (opts.prompts || cards.PROMPTS).filter(p => !(opts.exclude || []).includes(p.id));
-    const prompts = shuffle(pool.length >= rounds ? pool : cards.PROMPTS, random).slice(0, rounds);
+    const prompts = pickPrompts(pool.length >= rounds ? pool : cards.PROMPTS, rounds, random);
     const players = list.map((p, i) => ({
       id: p.id, name: p.name, color: p.color, cpu: Boolean(p.cpu), order: i, away: false, score: 0, rank: 1, prevRank: 1, gain: 0, missed: 0,
-      stats: {krillions: 0, basics: 0, banned: 0, snoozed: 0, shared: 0}, best: null, log: [],
+      stats: {krillions: 0, basics: 0, banned: 0, snoozed: 0, shared: 0}, best: null, log: [], voteMiss: 0,
     }));
     const s = {
       random, players, kinds: opts.kinds || plan(rounds), prompts, total: rounds, roundNo: 0, round: null, phase: 'intro', sub: '', t: 0, clock: 0, left: 0, timerTotal: 0,
-      answers: {}, queue: [], cur: -1, votes: {}, voteLeft: 0, allAt: null, snoozed: [], over: false, awards: null, champions: [], seq: 0, nonce: 0,
+      answers: {}, queue: [], maybes: [], cur: -1, votes: {}, voteLeft: 0, allAt: null, snoozed: [], over: false, awards: null, champions: [], seq: 0, nonce: 0,
     };
     startRound(s, []);
     return s;
@@ -145,7 +110,9 @@
   function startRound(s, ev) {
     const kind = s.kinds[s.roundNo], prompt = s.prompts[s.roundNo];
     s.round = {n: s.roundNo + 1, kind, prompt, mult: KINDS[kind].mult, timer: kind === 'speed' ? T.speed : T.answer};
-    s.answers = {}; s.queue = []; s.cur = -1; s.votes = {}; s.allAt = null; s.snoozed = [];
+    // everything per-round goes back to blank here (votes, voters, vote timers, hints, a pending skip) so nothing from the last verdict leaks into the next intro
+    s.answers = {}; s.queue = []; s.maybes = []; s.cur = -1; s.votes = {}; s.eligible = []; s.voteLeft = 0; s.allVoted = undefined; s.allAt = null; s.snoozed = []; s.hints = {}; s.hintTexts = {}; s.skip = false; s.pending = null;
+    M.warm(prompt);   // the matcher's one-time setup happens here, behind the intro, not during the first reveal
     s.phase = 'intro'; s.sub = ''; s.t = 0; s.left = s.timerTotal = s.round.timer;
     for (const p of s.players) p.gain = 0;
     ev.push({t: 'round', n: s.round.n, kind});
@@ -184,25 +151,44 @@
     const {prompt, kind} = s.round;
     const list = Object.values(s.answers);
     for (const a of list) { a.form = form(a.text); a.common = matchCommon(prompt, a.form); }
+    const cands = M.candidates(prompt, list.map(a => a.form));
     const parent = list.map((_, i) => i);
     const find = i => parent[i] === i ? i : (parent[i] = find(parent[i]));
+    const maybes = [];   // pairs the matcher is unsure about: scored as different, offered to the host
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
-      if ((list[i].common && list[i].common === list[j].common) || same(list[i].form, list[j].form)) parent[find(i)] = find(j);
+      if (list[i].common && list[i].common === list[j].common) { parent[find(i)] = find(j); continue; }
+      if (list[i].common && list[j].common) continue;   // two different list entries are two answers, however alike they look
+      const r = compare(list[i].form, list[j].form, cands);
+      if (r.level === 'same') parent[find(i)] = find(j);
+      else if (r.level === 'maybe') maybes.push({a: list[i].id, b: list[j].id, score: r.score, why: r.why});
     }
     const groups = new Map();
     list.forEach((a, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(a); });
     const clusters = [...groups.values()].map((members, id) => makeCluster(s, members, id));
     sortQueue(clusters, kind === 'crowd');
     s.queue = clusters; s.cur = -1;
+    s.maybes = maybes.filter(m => clusters.find(c => c.ids.includes(m.a)) !== clusters.find(c => c.ids.includes(m.b)));
     s.snoozed = s.players.filter(p => !s.answers[p.id]).map(p => p.id);
     for (const p of s.players) if (s.answers[p.id]) p.missed = 0; else { p.missed++; p.stats.snoozed++; }
+  }
+  // The earlier, already revealed cluster the matcher is unsure about for cluster c (best score), or null. Used for the host's one-key "merge?" hint.
+  function maybeFor(s, c) {
+    if (!c || c.host || !s.maybes?.length) return null;
+    let best = null;
+    for (const m of s.maybes) {
+      const other = c.ids.includes(m.a) ? m.b : c.ids.includes(m.b) ? m.a : null;
+      const at = other ? s.queue.findIndex(x => x.ids.includes(other)) : -1;
+      if (at >= 0 && at < s.cur && !s.queue[at].host && (!best || m.score > best.score)) best = {at, id: s.queue[at].id, text: s.queue[at].text, score: m.score, why: m.why};
+    }
+    return best;
   }
   function makeCluster(s, members, id) {
     const commons = members.map(a => a.common).filter(Boolean).sort((a, b) => a.rank - b.rank);
     const common = commons[0] || null;
     const first = members.slice().sort((a, b) => a.at - b.at)[0];
     return {
-      id: s.nonce * 100 + id, ids: members.map(a => a.id), texts: members.map(a => a.text), text: common ? common.a : tidy(first.text),
+      id: s.nonce * 100 + id, ids: members.map(a => a.id), texts: members.map(a => a.text), text: first.text,   // as typed (trimmed): "tv" stays "tv", "NASA" stays "NASA"
+     
       common: common ? {rank: common.rank, a: common.a} : null, status: 'queued', verdict: null, pts: 0, base: 0, tier: 'common', yes: 0, no: 0, host: false,
     };
   }
@@ -211,6 +197,8 @@
     // fewest answers last (most last for Crowd Pleaser); basic answers come before lone unique ones
     clusters.sort((a, b) => (ascending ? a.ids.length - b.ids.length : b.ids.length - a.ids.length) || (a.common ? 0 : 1) - (b.common ? 0 : 1) || a.id - b.id);
   }
+  // Many groups make a long reveal: past four groups every beat gets shorter (down to 60%), so 8 players x 8 rounds stays near ten minutes.
+  const pace = s => s.queue.length <= 4 ? 1 : Math.max(.6, 4 / s.queue.length + .15);
   const needsVote = (s, c) => s.round.kind !== 'crowd' && !c.common && c.ids.length === 1;
 
   // Score a cluster that needs no vote (or whose vote passed).
@@ -250,6 +238,7 @@
     const c = s.queue[s.cur];
     c.yes = Object.values(s.votes).filter(Boolean).length;
     c.no = Object.values(s.votes).filter(v => !v).length;
+    for (const id of s.eligible) { const p = s.players.find(x => x.id === id); if (p) p.voteMiss = id in s.votes ? 0 : p.away ? p.voteMiss : p.voteMiss + 1; }   // two missed votes in a row: stop waiting for them
     const passed = c.no <= c.yes;   // a tie passes
     finalize(s, c, passed);
     s.phase = 'reveal'; s.sub = 'hold'; s.t = 0; s.nonce++;
@@ -274,15 +263,23 @@
     go(s, 'scores', ev);
     ev.push({t: 'scores', round: s.round.n});
   }
-  function rank(s) {
-    const sorted = s.players.slice().sort((a, b) => b.score - a.score || a.order - b.order);
-    sorted.forEach((p, i) => { p.rank = i && p.score === sorted[i - 1].score ? sorted[i - 1].rank : i + 1; });
+  // Pure layout of a ranked list: every row gets its own slot (pos) even when scores tie; tied rows share a rank and are ordered by seat.
+  function layout(rows, scoreOf = r => r.score) {
+    const sorted = rows.slice().sort((a, b) => scoreOf(b) - scoreOf(a) || a.order - b.order), out = [];
+    sorted.forEach((row, i) => {
+      const tiedPrev = i > 0 && scoreOf(row) === scoreOf(sorted[i - 1]);
+      out.push({row, pos: i, rank: tiedPrev ? out[i - 1].rank : i + 1, tied: false});
+    });
+    for (const x of out) x.tied = out.filter(y => y.rank === x.rank).length > 1;
+    return out;
   }
+  const rankLabel = (rank, tied) => (tied ? 'T-' : '') + rank;
+  function rank(s) { for (const x of layout(s.players)) x.row.rank = x.rank; }
 
   // The host can merge the last-revealed cluster into its neighbour, or split it into single answers.
   function hostEdit(s, op) {
-    if (s.phase !== 'reveal' || s.sub !== 'hold') return {ok: false};
     const c = s.queue[s.cur];
+    if (s.phase !== 'reveal' || s.sub !== 'hold' || !c) return {ok: false};
     const ev = s.pending || (s.pending = []);
     if (op === 'split') {
       if (c.ids.length < 2) return {ok: false};
@@ -290,19 +287,21 @@
       for (const id of c.ids) Object.assign(s.answers[id], {pts: 0, verdict: null});
       for (const x of singles) x.host = true;
       s.queue.splice(s.cur, 1, ...singles);
-      s.cur--; s.t = T.hold;
+      s.cur--; s.sub = 'next'; s.t = 0;   // 'next': advance on the following step; no more host edits meanwhile
       ev.push({t: 'split', cluster: c.id});
       return {ok: true};
     }
     if (op === 'merge') {
-      const at = s.cur > 0 ? s.cur - 1 : s.cur, other = s.queue[at === s.cur ? s.cur + 1 : at];
+      // the matcher's "maybe" partner if there is one, else the previous group (or the next one when this is the first)
+      const hint = maybeFor(s, c), pi = hint ? hint.at : s.cur > 0 ? s.cur - 1 : s.cur + 1, other = s.queue[pi];
       if (!other) return {ok: false};
       const members = [...c.ids, ...other.ids].map(id => s.answers[id]);
       for (const a of members) Object.assign(a, {pts: 0, verdict: null});
       const m = makeCluster(s, members, s.nonce * 100 + 90);
       m.host = true; m.status = 'shown';
-      s.queue.splice(at, 2, m);
-      s.cur = at;
+      s.queue.splice(pi, 1);
+      if (pi < s.cur) s.cur--;
+      s.queue[s.cur] = m;
       finalize(s, m, true);
       s.t = 0; s.nonce++;
       ev.push({t: 'merge', cluster: m.id, pts: m.pts});
@@ -316,13 +315,14 @@
     const ev = s.pending || [];
     s.pending = null;
     if (s.over) return ev;
+    dt = Number.isFinite(dt) && dt > 0 ? dt : 0;   // NaN, negative or infinite time must never freeze a timer
     s.clock += dt; s.t += dt;
     const skip = s.skip; s.skip = false;
     switch (s.phase) {
       case 'intro': if (s.t >= T.intro || skip) go(s, 'answer', ev); break;
       case 'answer': {
         s.left = Math.max(0, s.left - dt);
-        const who = active(s), done = who.length && who.every(p => s.answers[p.id]);
+        const who = active(s), done = who.every(p => s.answers[p.id]);   // nobody connected counts as done: no point waiting out the clock
         if (done && s.allAt === null) s.allAt = s.t;
         if (!done) s.allAt = null;
         if (s.left <= 0 || (s.allAt !== null && s.t - s.allAt >= T.grace) || skip && done) { s.left = 0; go(s, 'lock', ev); }
@@ -331,13 +331,14 @@
       case 'lock':
         if (s.t >= T.lock || skip) {
           buildClusters(s);
-          if (!s.queue.length) endRound(s, ev); else nextCluster(s, ev);
+          if (!s.queue.length) { s.phase = 'reveal'; s.sub = 'empty'; s.t = 0; s.nonce++; s.emptyLine = NOBODY[(s.round.n + s.seq++) % NOBODY.length]; ev.push({t: 'empty'}); } else nextCluster(s, ev);
         }
         break;
       case 'reveal': {
-        const c = s.queue[s.cur];
+        if (s.sub === 'empty') { if (s.t >= T.empty || skip) endRound(s, ev); break; }
+        const c = s.queue[s.cur], f = pace(s);
         if (!c) { nextCluster(s, ev); break; }
-        if (s.sub === 'stack' && (s.t >= T.stack + T.perChip * c.ids.length || skip)) {
+        if (s.sub === 'stack' && (s.t >= (T.stack + T.perChip * c.ids.length) * f || skip)) {
           if (needsVote(s, c)) {
             s.eligible = s.players.filter(p => !p.away && !c.ids.includes(p.id)).map(p => p.id);
             s.votes = {}; s.voteLeft = T.vote;
@@ -348,13 +349,15 @@
             s.sub = 'hold'; s.t = 0; s.nonce++;
             ev.push({t: 'verdict', cluster: c.id, verdict: c.verdict, pts: c.pts});
           }
-        } else if (s.sub === 'hold' && (s.t >= (c.verdict === 'krillion' || c.verdict === 'banned' ? T.verdict : T.hold) || skip)) nextCluster(s, ev);
+        } else if (s.sub === 'next') nextCluster(s, ev);
+        else if (s.sub === 'hold' && (s.t >= (c.verdict === 'krillion' || c.verdict === 'banned' ? T.verdict : T.hold) * f + (maybeFor(s, c) ? 1.6 : 0) || skip)) nextCluster(s, ev);
         break;
       }
       case 'vote': {
         s.voteLeft = Math.max(0, s.voteLeft - dt);
-        const all = s.eligible.every(id => id in s.votes);
-        if (!s.eligible.length || s.voteLeft <= 0 || (all && s.t >= T.voteGrace && (s.allVoted ??= s.t) !== undefined && s.t - s.allVoted >= T.voteGrace) || skip) { s.allVoted = undefined; resolveVote(s, ev); }
+        // judges who dropped out mid-vote, or who let the last two votes time out (AFK), are not waited for (they abstain); nobody left to ask means the answer passes
+        const live = s.eligible.filter(id => id in s.votes || (p => p && !p.away && p.voteMiss < 2)(s.players.find(p => p.id === id))), all = live.every(id => id in s.votes);
+        if (!live.length || s.voteLeft <= 0 || (all && s.t >= T.voteGrace && (s.allVoted ??= s.t) !== undefined && s.t - s.allVoted >= T.voteGrace) || skip) { s.allVoted = undefined; resolveVote(s, ev); }
         break;
       }
       case 'scores':
@@ -386,13 +389,17 @@
 
   // ---------- what the screens read ----------
   function standings(s) {
-    return s.players.slice().sort((a, b) => a.rank - b.rank || a.order - b.order).map(p => ({id: p.id, name: p.name, color: p.color, score: p.score, rank: p.rank, prevRank: p.prevRank, gain: p.gain, away: p.away}));
+    const before = new Map(layout(s.players, p => p.score - p.gain).map(x => [x.row.id, x]));
+    return layout(s.players).map(({row: p, pos, rank, tied}) => {
+      const prev = before.get(p.id);
+      return {id: p.id, name: p.name, color: p.color, score: p.score, rank, tied, label: rankLabel(rank, tied), pos, prevRank: prev.rank, prevPos: prev.pos, prevLabel: rankLabel(prev.rank, prev.tied), gain: p.gain, away: p.away};
+    });
   }
   const submitted = s => Object.keys(s.answers).length;
   function view(s) {
     return {phase: s.phase, sub: s.sub, round: s.round, roundNo: s.roundNo + 1, total: s.total, left: s.left, timerTotal: s.timerTotal, submitted: submitted(s),
       standings: standings(s), cluster: s.queue[s.cur] || null, clusters: s.queue.slice(0, Math.max(0, s.cur + 1)), voteLeft: s.voteLeft, votes: Object.keys(s.votes).length,
-      over: s.over, champions: s.champions, awards: s.awards, snoozed: s.snoozed};
+      over: s.over, champions: s.champions, awards: s.awards, snoozed: s.snoozed, mergeHint: s.phase === 'reveal' && s.sub === 'hold' ? maybeFor(s, s.queue[s.cur]) : null, empty: s.phase === 'reveal' && s.sub === 'empty' ? s.emptyLine : null};
   }
   const emoji = {intro: '🎲', lock: '⏱', scores: '📊'};
   // The phone screen for one player (the shared answer-controller protocol).
@@ -400,15 +407,16 @@
     const p = s.players.find(x => x.id === id);
     if (!p) return {answer: {mode: 'wait', emoji: '📺', text: 'Watch the TV'}};
     const team = {name: p.name, color: p.color};
-    const base = {team, id: 'r' + s.round.n + s.phase + (s.phase === 'vote' ? s.cur : '')};
+    const badge = BADGES[s.round.kind];
+    const base = {team, id: 'r' + s.round.n + s.phase + (s.phase === 'vote' ? s.cur : ''), ...(badge && s.phase !== 'scores' && !s.over ? {badge} : {})};
     const a = s.answers[id], prompt = s.round.prompt.text;
     switch (s.phase) {
       case 'intro': return {answer: {...base, mode: 'wait', emoji: s.round.kind === 'crowd' ? '👯' : s.round.kind === 'speed' ? '⚡' : s.round.kind === 'double' ? '✌️' : '🎲', text: 'Round ' + s.round.n, sub: KINDS[s.round.kind].name}};
       case 'answer': {
-        const out = {...base, mode: 'type', prompt, maxLen: s.round.prompt.max, canEdit: true, timer: Math.ceil(s.left), timerTotal: s.timerTotal};
+        const out = {...base, mode: 'type', prompt, maxLen: s.round.prompt.max, canEdit: true, persist: true, timer: Math.ceil(s.left), timerTotal: s.timerTotal};
         if (a) out.answered = a.text;
-        else if (s.hints?.[id]) out.hint = s.hints[id];
-        else out.hint = s.round.kind === 'crowd' ? 'Match the crowd!' : 'Be one in a krillion';
+        if (s.hints?.[id]) { out.hint = s.hints[id]; out.bounce = s.bounces?.[id]; if (s.hintTexts?.[id] !== undefined) out.hintFor = s.hintTexts[id]; }   // the hint belongs to the rejected text; the phone hides it once the box changes
+        else if (!a) out.hint = s.round.kind === 'crowd' ? 'Match the crowd!' : 'Be one in a krillion';
         return {answer: out};
       }
       case 'lock': return {answer: {...base, mode: 'wait', emoji: '⏱', text: a ? 'Locked in' : 'Time is up', sub: a ? a.text : 'Snoozed this round'}};
@@ -416,19 +424,21 @@
         const c = s.queue[s.cur];
         if (!c || c.ids.includes(id) || !s.eligible?.includes(id)) return {answer: {...base, mode: 'wait', emoji: '⚖️', text: c?.ids.includes(id) ? 'Judges are voting on yours' : 'Hang tight', sub: c?.text}};
         const voted = id in s.votes;
-        return {answer: {...base, mode: 'vote', id: 'v' + c.id, prompt, answer: c.text, ...(voted ? {voted: s.votes[id] ? 'ok' : 'no'} : {})}};
+        return {answer: {...base, mode: 'vote', id: 'v' + c.id, prompt: 'Does it count?', answer: c.text, hint: prompt, ...(voted ? {voted: s.votes[id] ? 'ok' : 'no'} : {})}};
       }
       case 'reveal': {
+        if (s.sub === 'empty') return {answer: {...base, id: 'r' + s.round.n + 'empty', mode: 'wait', emoji: '🦗', text: 'Nobody answered!', sub: s.emptyLine}};
         const mine = a && s.queue.find(c => c.ids.includes(id));
         const done = mine && mine.status === 'done';
         return {answer: {...base, id: 'r' + s.round.n + 'rev', mode: 'wait', emoji: done ? ({krillion: '✨', banned: '🚫', basic: '🥔'}[mine.verdict] || '🎯') : '👀',
           text: done ? (mine.verdict === 'krillion' ? 'KRILLION! +' + mine.pts : mine.verdict === 'banned' ? 'BANNED' : '+' + mine.pts) : 'Watch the TV', sub: done ? mine.text : ''}};
       }
-      case 'scores': return {answer: {...base, mode: 'wait', emoji: '📊', text: '+' + p.gain + ' points', sub: 'Rank ' + p.rank + ' · ' + p.score}};
+      case 'scores': return {answer: {...base, mode: 'wait', emoji: '📊', text: '+' + p.gain + ' points', sub: 'Rank ' + standings(s).find(x => x.id === id).label + ' · ' + p.score}};
       default: return {answer: {...base, mode: 'wait', emoji: s.champions.includes(id) ? '🏆' : '🎉', text: s.champions.includes(id) ? 'You won!' : 'Thanks for playing', sub: p.score + ' points'}};
     }
   }
-  const setHint = (s, id, hint) => { (s.hints ||= {})[id] = hint; };
+  // bounce counts rejections: it makes the phone's description change even when the same hint repeats, so the phone never claims a rejected answer was locked in
+  const setHint = (s, id, hint, text) => { (s.hints ||= {})[id] = hint; (s.hintTexts ||= {})[id] = typeof text === 'string' ? text.trim() : undefined; (s.bounces ||= {})[id] = (s.bounces[id] || 0) + 1; };
 
   // ---------- bots (used by the ?demo mode and the tests) ----------
   const ODD = ['glitter', 'a sentient toaster', 'grandmas sock', 'nebula soup', 'tuesday', 'my left elbow', 'space cheese', 'a pirate', 'moonbeam', 'wizard hat', 'confetti', 'banana phone', 'dragon', 'mystery', 'unicorn', 'sock puppet', 'jellyfish', 'a loud pigeon', 'rubber duck', 'velociraptor'];
@@ -440,15 +450,28 @@
       const other = cards.PROMPTS[Math.floor(random() * cards.PROMPTS.length)];
       return random() < .5 ? ODD[Math.floor(random() * ODD.length)] : other.common[Math.floor(random() * other.common.length)].a;
     }
-    // common answers, biased toward the top of the list
-    const list = prompt.common, i = Math.min(list.length - 1, Math.floor(Math.pow(random(), 1.8) * list.length));
-    let text = list[i].a;
-    if (random() < .08 && text.length > 5) text = text.slice(0, 2) + text.slice(3);   // typo
-    return text;
+    // common answers: a long tail like people give (rank k is picked about 1/k as often as rank 1), sometimes typed sloppily
+    const list = prompt.common, i = Math.min(list.length - 1, Math.floor(Math.pow(list.length, random())) - 1);
+    return mangle(list[i].a, random, quirk.sloppy ?? .12);
+  }
+  // typos and habits people really have: a missing, doubled or swapped letter, a neighbouring key, an article, a hedge, shouting, a plural
+  function mangle(text, random, chance) {
+    if (random() >= chance) return text;
+    const pick = Math.floor(random() * 8), k = 1 + Math.floor(random() * Math.max(1, text.length - 2));
+    switch (pick) {
+      case 0: return text.length > 5 ? text.slice(0, k) + text.slice(k + 1) : text;
+      case 1: return text.length > 4 ? text.slice(0, k) + text[k] + text.slice(k) : text;
+      case 2: return text.length > 4 ? text.slice(0, k) + text[k + 1] + text[k] + text.slice(k + 2) : text;
+      case 3: return ['a ', 'the ', 'my ', 'some '][Math.floor(random() * 4)] + text;
+      case 4: return ['i think ', "i'd say ", 'maybe ', 'probably '][Math.floor(random() * 4)] + text;
+      case 5: return text.toUpperCase() + (random() < .5 ? '!!' : '');
+      case 6: return /s$/.test(text) ? text : text + 's';
+      default: return text.length > 5 ? text.slice(0, k) + 'e' + text.slice(k + 1) : text;
+    }
   }
   const botDelay = (random, left) => Math.min(left - .4, 5 + random() * 16);
 
-  const api = {T, KINDS, SHARE, KRILLION, TIERS, create, step, command, view, lens, setHint, standings, normalize, form, same, distance, matchCommon, validate, shareScore, basicCap, crowdScore, tierOf, botAnswer, botDelay, rng, shuffle, tidy, prep, cards};
+  const api = {layout, rankLabel, T, KINDS, SHARE, KRILLION, TIERS, create, step, command, view, lens, setHint, standings, normalize, form, same, distance, matchCommon, compare, candidates: M.candidates, lookup: M.lookup, validate, shareScore, basicCap, crowdScore, tierOf, botAnswer, mangle, botDelay, rng, shuffle, tidy, buildClusters, mergeHint: (s) => s.phase === 'reveal' && s.sub === 'hold' ? maybeFor(s, s.queue[s.cur]) : null, prep: M.prep, pickPrompts, cards};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else window.krillion = api;
 })();

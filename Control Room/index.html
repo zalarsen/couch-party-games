@@ -10,13 +10,14 @@
 <script src="../game-runtime.js" defer></script>
 <script src="/joinstick-host.js" data-game="control" defer></script>
 <script src="../Paradox/three.min.js" defer></script>
+<script src="./maps.js" defer></script>
 <script src="./sim.js" defer></script>
 <script src="./audio.js" defer></script>
 <script src="./art.js" defer></script>
 <script src="./game.js" defer></script>
 </head>
 <body>
-<canvas id="stage" aria-label="A 3D amusement pier with rides, workers and emergencies"></canvas>
+<canvas id="stage" aria-label="A 3D amusement park with rides, workers and emergencies"></canvas>
 <div id="tiles" aria-hidden="true"></div>
 <header id="hud" hidden>
   <p class="stat">Park rating<meter class="rating" min="0" max="100" value="80"></meter></p>
@@ -40,8 +41,14 @@
 <p id="banner" role="status"></p>
 <section id="menu" class="panel" aria-labelledby="menu-title">
   <h1 id="menu-title">CONTROL ROOM</h1>
-  <p id="pitch">The pier is falling apart and the guests are still arriving. <b>Everybody run.</b></p>
+  <p id="pitch">The park is falling apart and the guests are still arriving. <b>Everybody run.</b></p>
+  <ol id="briefing">
+    <li><b>Follow the yellow trail</b> to the glowing pillar.</li>
+    <li><b>Do the lit step</b> on your checklist.</li>
+    <li><b>Shout.</b> Some jobs need more than one of you.</li>
+  </ol>
   <div id="options" role="group" aria-label="Match settings"></div>
+  <p id="where"></p>
   <p id="blurb"></p>
   <ul id="roster" aria-label="Joined players"></ul>
   <div id="invite" hidden><img id="qr" alt="QR code to join with your phone"><p>Join code <strong id="code"></strong></p></div>
@@ -50,11 +57,11 @@
     <summary>How to play</summary>
     <dl>
       <dt>Goal</dt><dd>Keep the park rating up until closing time. Broken rides earn nothing and guests leave.</dd>
-      <dt>Parts</dt><dd>Grab a fuse, gear, water or popcorn from the middle of the pier with A, then run it to the problem.</dd>
+      <dt>Parts</dt><dd>Each park keeps its parts on stands. Grab one with A and carry it to the broken ride.</dd>
       <dt>Repairs</dt><dd>Stand in a gold ring and hold A. Some jobs need two people, or both sides held at once.</dd>
-      <dt>Lockouts</dt><dd>One phone shows the lever order. Somebody else pulls it at the ride: A red, B blue, X yellow. Shout!</dd>
-      <dt>All hands</dt><dd>Blackouts and storms need the whole crew spread across the park.</dd>
-      <dt>Controls</dt><dd>Stick, A use, B drop, X dash, Y call for help, Start pause. Keyboard: arrows, Space, B, X, H, P.</dd>
+      <dt>Lockouts</dt><dd>One player is given the color order. Somebody pulls it at the ride: A red, B blue, X yellow.</dd>
+      <dt>All hands</dt><dd>Power cuts and storms need the whole crew spread across the park.</dd>
+      <dt>Controls</dt><dd>Left stick walks, right stick or swipe looks. A use, B drop or next job, X dash, Y help, Start pause. Keyboard: WASD walk, arrows turn, Space, B, X, H, P.</dd>
     </dl>
   </details>
 </section>

@@ -1,0 +1,136 @@
+# Review pass removals. x | Prompt text | entry;entry   (all entries safe/ambiguous/non-answers)
+x | Worst job in the world | president;police officer;soldier;prison guard;traffic cop;crime scene cleaner;butt tester
+x | A famous athlete | lance armstrong;tonya harding;hulk hogan;stone cold;undertaker
+x | A kind of mushroom | death cap;magic mushroom
+x | A reason to see a doctor | depression;anxiety
+x | A symptom | depression;diarrhea
+x | A natural disaster | climate change;sea level rise;erosion;tectonic shift;expansive soil;subsidence;glacier collapse;gamma ray burst;limnic eruption;geomagnetic storm;fog;smog
+x | A kind of cuisine | gluten free;keto;paleo;fast food;comfort food;asian;african;pan asian
+x | A flower | sunflower seed
+x | A famous museum | hagia sophia;colosseum;stonehenge;versailles;terracotta army;bible lands museum;boyana church;chora church;saint isaac's cathedral;fort jesus museum
+x | A famous landmark | fort jesus museum;las vegas strip
+x | A national park | fort jesus museum
+x | A kind of meat | dog meat;cat meat;bat meat;whale meat;human meat
+x | A kind of tea | pineapple spear;sprite
+x | A soft drink | pineapple spear
+x | A kind of cat | asian
+x | A mammal | denisovan;neanderthal;poponejo
+x | A pet | neanderthal;imaginary friend;plant;west indian manatee
+x | An animal that can fly | gypsy moth
+x | A fish | convict cichlid
+x | A famous author | pope francis
+x | A famous band | cannibal corpse;napalm death;die antwoord;dead kennedys
+x | A famous movie | blood diamond
+x | A TV show | queer as folk;true blood
+x | A famous album | ready to die
+x | A boy's name | jesus
+x | A famous historical figure | jesus;crazy horse
+x | A job | military attache;war correspondent
+x | A Halloween costume | gypsy;bank robber
+x | A Broadway musical | gypsy
+x | A famous painting or sculpture | the sleeping gypsy;the gates of hell
+x | A fast food chain | church's chicken
+x | A restaurant | church's
+x | Something you find in a bedroom | bra;underwear
+x | A piece of clothing | bra;underwear
+x | Something you can sit on | high chair
+x | A thing people do on their phone | lottery;vote;pray;bible app;poker
+x | A reason to go to the grocery store | period;bet;lottery ticket
+x | A reason to call in sick | death in the family;family death;diarrhea
+x | A reason to be late | funeral;police
+x | Something you find in a supermarket | lottery tickets
+x | Something quiet | funeral;thief;prayer;church;empty church
+x | Something that is cold | dead body;corpse;war;cold war
+x | Something black | hell;death;funeral
+x | Something that is old | bible;church;old church
+x | Something that is tiny | period
+x | Something you can hang | bra;underwear
+x | Something that is fast | child on a sugar high
+x | Something that is slippery | snot;body wash
+x | A Christmas gift | knife set;body lotion;socks and underwear
+x | A birthday gift | knife set
+x | Worst holiday gift | underwear;socks and underwear;body lotion
+x | A way to relax | go to church;pray
+x | A weekend activity | church
+x | A hobby | poker
+x | A card game | poker;baccarat;casino;oh hell;idiot
+x | A party game | poker;war;nerf war
+x | Something you do on vacation | casino
+x | What you would do with a million dollars | buy a casino;lottery tickets
+x | A bad thing to yell in a library | i found a body;dead body;fart;die;war;lottery;police;i have to pee
+x | Something you should not do at a funeral | touch the body;kiss the body;steal the urn;roast the dead;fart;speak ill of the dead
+x | A bad name for a restaurant | death row;dead end;puke;fart;the barf bucket
+x | Something you would NOT want to find in your soup | blood;snot;booger;vomit;puke;poop;pee;underwear;bra;fat
+x | Worst thing to find in a sandwich | blood;snot;booger;vomit;poop;pee;period;knife;fat
+x | Worst thing to find in your shoe | blood;vomit;puke;pee;poop;dog poop;dead mouse;dead bug
+x | Worst smell in the world | blood;dead body;funeral home;breast milk;pee;cat pee;baby poop;asparagus pee
+x | Worst place to get stuck | prison;jail;funeral;church;dead end
+x | Worst place to lose your phone | church;funeral;casino;police station;jail;prison
+x | Worst thing to wear to a wedding | police uniform;military uniform;underwear;sports bra
+x | Worst thing to forget | to wear underwear;underwear
+x | Worst thing to hear on a first date | i've been to jail;i went to prison;my ex was crazy;all my exes are crazy;i have to pee
+x | Worst thing to say when meeting your partner's parents | i love your daughter's body;i love your son's body;your dog is ugly;your family is crazy;you're crazy;you're fat;you got fat;i dated your ex wife;i dated your ex husband;i'm an atheist;i don't vote;he said you were crazy
+x | Worst thing to say at a wedding | you look fat;divorce
+x | Worst way to wake up | police at the door;police knocking;needing to pee
+x | Worst superpower | body odor powers
+x | Something that would be awful to have as a pet | tasmanian devil
+x | A terrible name for a pet | satan;devil;demon;knife
+x | Something you should not touch | president;dead animal
+x | Something you should never bring to a job interview | body odor
+x | Something you should not microwave | breast milk;underwear
+x | A weird thing to wear on your head | underwear;bra;devil horns
+x | A strange thing to put on pizza | blood sausage
+x | A weird thing to bring to a party | fart spray
+x | Something that is huge | christ the redeemer
+x | A famous landmark | christ the redeemer
+x | A famous painting or sculpture | christ the redeemer
+x | Something with wheels | police car
+x | A toy | police car;army men
+x | An emoji | poop;devil;police car;church
+x | A kind of hat | police hat;army cap;devil horns
+x | Something you wear on your head | military cap;police hat;devil horns
+x | A college major | criminal justice
+x | A school subject | bible
+x | A book you read in school | the book thief
+x | A famous book | the bible;the art of war
+x | A scary movie | night of the living dead
+x | A video game | god of war;dead by daylight;death stranding;devil may cry;red dead redemption
+x | A job that pays well | president;vice president;police chief
+x | A dream job | president;police officer;soldier;marine
+x | A job a kid wants when they grow up | president;police officer;soldier;marine
+x | A stressful job | police officer;soldier;prison guard;funeral director;president;marine
+x | A hard job | police officer;soldier;war correspondent;marine
+x | A job you would be bad at | police officer;soldier;president
+x | A job that is important | police officer;soldier;marine
+x | A job you could never do | police officer;soldier;funeral director;marine
+x | A job that sounds cool | police officer;cop;soldier;marine
+x | A job | police officer;cop;soldier;military personnel;prison officer;funeral director
+x | A Halloween costume | devil;demon;police officer;cop;soldier;roman soldier
+x | A famous duo | iron man and war machine
+x | A superhero | war machine;winter soldier
+x | A mythical creature | demon;jersey devil
+x | Something people collect | military items
+x | Something you can throw | spear;axe;knife;axe throwing;knife throwing;hand grenade;ninja star;shuriken
+x | Something that flies | spear
+x | Something that is sharp | knife;sword;axe;machete;dagger;spear;samurai sword;utility knife
+x | Something you find in a kitchen | knife block
+x | A kitchen utensil | carving knife;bread knife;paring knife;chef's knife;steak knife;butter knife;oyster knife;knife sharpener
+x | Something you pack for a trip | pocket knife
+x | Something you keep in your pocket | pocket knife;swiss army knife;lighter;poker chip
+x | Something with a battery | lighter;electric lighter
+x | A Minecraft thing | sword;diamond sword;axe
+x | Something that floats | dead fish;dead man;man o war
+x | A famous skyscraper | world trade center
+x | A famous basketball player | bird
+x | A currency | denarius;solidus;akce;aureus;groschen;as;obol;guinea;kopeck;pfennig;cfp franc;falkland islands pound;saint helena pound;cook islands dollar;cayman islands dollar;solomon islands dollar;netherlands antillean guilder;convertible peso;cape verdean escudo;costa rican colon;nakfa;ariary;leone;boliviano
+x | A city in the United Kingdom | city of westminster;wrexham county borough;brighton and hove
+x | A famous skyscraper | vehicle assembly building;philadelphia city hall;plaza hotel
+x | A mountain or mountain range | mount herzl;mount scopus;aburaj;yushan main peak
+x | An organ in the body | testicles;testes;breast;mammary glands;fallopian tubes;placenta;umbilical cord;fat;lymph;valve;pacemaker;heart valve
+x | A famous castle | citadel of aleppo;kantara castle
+x | A famous band | buranovskiye babushki;burzum;mayhem
+x | A TV show | wwe smackdown;enfermeras
+x | A bone in the body | back of the skull;top of the skull;side of the skull;forehead bone;nose bone;eye socket;voice box bone;ear bones;leg bones;arm bones;foot bones;hand bones
+x | A superhero | kick ass
+x | Something you can roll | r
+x | A thing people do on their phone | x

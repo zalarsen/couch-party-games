@@ -71,6 +71,13 @@ ${G} .join-recovery{position:relative;z-index:3}
 .an-choices{display:grid;gap:10px;width:100%}
 .an-choices .an-btn{font-size:1.25rem;text-transform:none;min-height:60px;background:${theme.panel};color:#fff;border-color:${theme.edge}}
 .an-choices .an-btn.mine{background:var(--accent);color:${theme.ink};border-color:#fff}
+.an-choices .an-btn.rich{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:14px;text-align:left;text-transform:uppercase;min-height:104px;font-size:1.9rem;padding:10px 18px}
+.an-choices .an-btn.rich i{font-style:normal;font-size:3rem;grid-row:span 2}
+.an-choices .an-btn.rich small{font-size:.9rem;font-weight:700;text-transform:none;letter-spacing:0;opacity:.9;line-height:1.2}
+.an-choices .an-btn.go{background:#3ddc84;color:#08210f;border-color:#fff}
+.an-choices .an-btn.skip{background:#ffb43d;color:#2a1700;border-color:#fff}
+.an-choices .an-btn.go:disabled:not(.mine),.an-choices .an-btn.skip:disabled:not(.mine){filter:grayscale(.8) brightness(.55)}
+.an-emoji.huge{font-size:clamp(7rem,38dvh,13rem)}
 .an-ring{position:relative;width:64px;height:64px;flex:none}
 .an-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
 .an-ring circle{fill:none;stroke-width:7}
@@ -78,6 +85,10 @@ ${G} .join-recovery{position:relative;z-index:3}
 .an-ring span{position:absolute;inset:0;display:grid;place-items:center;font-weight:900;font-size:1.3rem;font-variant-numeric:tabular-nums}
 .an-ring.low .fg{stroke:#ff6b5e}
 .an-top{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+.an-badge{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:12px;width:100%;padding:8px 14px;border-radius:18px;text-align:left;color:#12082a;background:var(--bc,#ffd23f);border:3px solid #fff;box-shadow:0 5px 0 #0007}
+.an-badge i{font-style:normal;font-size:2.2rem;line-height:1;grid-row:span 2}
+.an-badge b{font-size:1.25rem;font-weight:900;letter-spacing:.06em;line-height:1.1}
+.an-badge span{font-size:.95rem;font-weight:800;line-height:1.2}
 .an-done{display:grid;gap:8px;justify-items:center;width:100%}
 .an-check{font-size:3.4rem;line-height:1;animation:an-pop .45s}
 @keyframes an-bob{to{transform:translateY(-10px) rotate(3deg)}}
@@ -130,7 +141,7 @@ ${G} .join-recovery{position:relative;z-index:3}
   fit();
 
   let info = {mode: 'wait', emoji: '📺', text: 'Watch the TV'};
-  let sig = '', drawnSig = '', seq = 0, local = null, editing = false, draft = '', timerBase = null, ring = null, ringTotal = 0, sentTimer = 0, lastMode = null;
+  let sig = '', drawnSig = '', seq = Date.now(), offline = false, local = null, editing = false, draft = '', timerBase = null, ring = null, ringTotal = 0, sentTimer = 0, lastMode = null;
   const lastSent = {};
   let content = el('div', '', root);
 
@@ -139,8 +150,8 @@ ${G} .join-recovery{position:relative;z-index:3}
     const now = performance.now();
     const k = msg.type + (msg.id ?? '');
     if (now - (lastSent[k] ?? -1e9) < 400) return false;   // double tap
-    lastSent[k] = now;
-    send({answer: {...msg, seq: ++seq}});
+    if (send({answer: {...msg, seq: seq + 1}}) === false) { offline = true; return false; }   // pad.send returns false while disconnected: do not pretend it was sent
+    seq++; lastSent[k] = now; offline = false;
     buzz(18);
     return true;
   }
@@ -160,6 +171,20 @@ ${G} .join-recovery{position:relative;z-index:3}
     if (t.icon) el('b', '', band, str(t.icon, 4)).setAttribute('aria-hidden', 'true');
     el('span', '', band, str(t.name, 24) || 'Your team');
   }
+  // Optional {badge: {icon, text, sub, color}}: a coloured strip that marks a special round (see ANSWER-PROTOCOL.md). Hosts that send none are unaffected.
+  function badgeBand(parent) {
+    const b = info.badge;
+    if (!b || typeof b !== 'object' || !b.text) return;
+    const band = el('div', 'an-badge an-wide', parent);
+    band.style.setProperty('--bc', COLOR.test(b.color) ? b.color : accent);
+    band.setAttribute('role', 'note');
+    if (b.icon) el('i', '', band, str(b.icon, 8)).setAttribute('aria-hidden', 'true');
+    el('b', '', band, str(b.text, 28));
+    if (b.sub) el('span', '', band, str(b.sub, 70));
+  }
+  // Optional {persist: true}: the typed draft survives a reload (sessionStorage, per page + prompt id).
+  const draftKey = () => 'ans-draft:' + location.pathname + location.search + '|' + (info.id ?? '') + '|' + (info.prompt ?? '');
+  const store = (fn) => { try { fn(sessionStorage); } catch {} };
   function timerRing(parent) {
     ring = null;
     if (!timerBase) return;
@@ -202,19 +227,29 @@ ${G} .join-recovery{position:relative;z-index:3}
   function renderWait(body) {
     body.classList.add('single');
     teamBand(body);
-    el('div', 'an-emoji', body, str(info.emoji, 8) || '📺').setAttribute('aria-hidden', 'true');
+    badgeBand(body);
+    el('div', 'an-emoji' + (info.keep ? ' huge' : ''), body, str(info.emoji, 8) || '📺').setAttribute('aria-hidden', 'true');
     el('h1', 'an-big', body, str(info.text, 80) || 'Watch the TV');
     if (info.sub) el('p', 'an-sub', body, str(info.sub, 120));
+    // optional button (e.g. "A CPU is playing for you" > Take over): sends {type: action.type} (only 'ready' is allowed)
+    if (info.action && typeof info.action === 'object' && info.action.type === 'ready') {
+      const sent = local?.type === 'ready';
+      const b = btn('an-btn', sent ? 'Taking over…' : str(info.action.label, 24) || 'Take over', body, () => { if (!sent && emit({type: 'ready'})) { mark({type: 'ready'}); render(); } });
+      b.disabled = sent || Boolean(info.locked);
+    }
   }
 
   function renderType(body) {
     const maxLen = Math.max(1, Math.min(120, Math.floor(info.maxLen) || 40));
     const done = local?.type === 'submit' && !editing ? local : null;
+    if (info.persist && !draft && !info.answered) store(ss => { draft = ss.getItem(draftKey()) || ''; });
+    badgeBand(body);
     const answeredText = info.answered ? (typeof info.answered === 'string' ? str(info.answered, 120) : done?.text ?? draft) : done?.text;
     const head = el('div', 'an-top an-wide', body);
     teamBand(head);
     if (timerBase) timerRing(head);
     if (info.prompt) el('h1', 'an-prompt', body, str(info.prompt, 140));
+    if (info.sub) el('p', 'an-sub', body, str(info.sub, 120));
     const form = el('form', 'an-form', body);
     if ((info.answered || done) && !editing) {
       form.className = 'an-done';
@@ -238,7 +273,13 @@ ${G} .join-recovery{position:relative;z-index:3}
     input.disabled = Boolean(info.locked);
     const msg = el('p', 'an-msg', form);
     msg.setAttribute('role', 'status');
-    input.addEventListener('input', () => { draft = input.value; msg.textContent = ''; });
+    // A bounce hint belongs to the text that was rejected: it hides the moment the box changes.
+    let hintEl = null;
+    input.addEventListener('input', () => {
+      draft = input.value; msg.textContent = '';
+      if (hintEl && typeof info.hintFor === 'string' && input.value.trim() !== info.hintFor) hintEl.hidden = true;
+      if (info.persist) store(ss => ss.setItem(draftKey(), draft));
+    });
     if (Array.isArray(info.chips) && info.chips.length) {
       const chips = el('div', 'an-chips', form);
       for (const c of info.chips.slice(0, 8)) {
@@ -260,15 +301,22 @@ ${G} .join-recovery{position:relative;z-index:3}
         input.focus();
         return;
       }
-      if (!emit({type: 'submit', text})) return;
+      if (!emit({type: 'submit', text})) {
+        if (offline) { msg.textContent = 'Offline: reconnecting, tap Submit again'; msg.className = 'an-msg err'; }
+        return;
+      }
       draft = text;
       editing = false;
+      if (info.persist) store(ss => ss.removeItem(draftKey()));
       mark({type: 'submit', text});
       input.blur();
       say('Answer sent');
       render();
     });
-    if (info.hint) el('p', 'an-hint', form, str(info.hint, 120));
+    if (info.hint) {
+      hintEl = el('p', 'an-hint', form, str(info.hint, 120));
+      if (typeof info.hintFor === 'string' && input.value.trim() !== info.hintFor) hintEl.hidden = true;
+    }
   }
 
   function renderBuzz(body) {
@@ -296,17 +344,24 @@ ${G} .join-recovery{position:relative;z-index:3}
 
   function renderVote(body) {
     body.classList.add('single');
-    teamBand(body);
+    if (timerBase) { const head = el('div', 'an-top', body); teamBand(head); timerRing(head); } else teamBand(body);
+    badgeBand(body);
     if (info.prompt) el('p', 'an-prompt small', body, str(info.prompt, 140));
     const choices = Array.isArray(info.choices) ? info.choices.slice(0, 8).filter(c => c && c.id !== undefined) : null;
     const chosen = local?.id ?? (info.voted === true ? '_' : info.voted ?? null);
     if (choices?.length) {
       const box = el('div', 'an-choices', body);
       for (const c of choices) {
-        const b = btn('an-btn', str(c.label, 60) || String(c.id), box, () => {
+        const rich = c.emoji || c.desc;
+        const b = btn('an-btn' + (rich ? ' rich' : '') + (c.tone === 'go' || c.tone === 'skip' ? ' ' + c.tone : ''), rich ? '' : str(c.label, 60) || String(c.id), box, () => {
           if (info.locked || chosen !== null && chosen !== undefined) return;
           if (emit({type: 'pick', id: c.id})) { mark({type: 'pick', id: c.id}); render(); }
         });
+        if (rich) {
+          if (c.emoji) el('i', '', b, str(c.emoji, 8)).setAttribute('aria-hidden', 'true');
+          el('span', '', b, str(c.label, 60) || String(c.id));
+          if (c.desc) el('small', '', b, str(c.desc, 60));
+        }
         b.disabled = Boolean(info.locked) || (chosen !== null && chosen !== undefined);
         if (chosen === c.id) b.classList.add('mine');
       }
@@ -350,6 +405,11 @@ ${G} .join-recovery{position:relative;z-index:3}
     const timer = Number.isFinite(next.timer) ? Math.max(0, Math.min(999, next.timer)) : null;
     const nextSig = JSON.stringify(next, (k, v) => k === 'timer' || k === 'timerTotal' ? undefined : v);
     info = ['wait', 'type', 'buzz', 'vote', 'ready'].includes(next.mode) ? next : {...next, mode: 'wait'};
+    if (next.keep === true) {   // an overlay card (the TV paused): show it, but leave the draft and the screen underneath untouched
+      timerBase = null;
+      if (nextSig !== drawnSig) { render(); drawnSig = nextSig; say(str(info.text, 140)); }
+      return;
+    }
     if (nextSig !== sig) {
       // New info from the TV means it handled whatever we sent; a new round also clears the draft.
       if (JSON.parse(sig || '{}').id !== next.id || JSON.parse(sig || '{}').prompt !== next.prompt || info.mode !== lastMode) { draft = ''; editing = false; }

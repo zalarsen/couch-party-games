@@ -40,9 +40,31 @@ meter.low::-webkit-meter-optimum-value { background: #ff5d73; }
 #crew span, #feed li { font-size: .85rem; color: #c8c4ff; }
 #feed { overflow: hidden; }
 
+#menu { left: 0; top: 0; bottom: 0; translate: none; width: min(34rem, 100vw); max-height: none; border-radius: 0 1.5rem 1.5rem 0; }
+#options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#briefing { text-align: left; margin: .4rem auto .8rem; width: fit-content; padding-left: 1.4rem; }
+#briefing b { color: #ffd166; }
+#where { margin: .5rem 0 0; font-weight: 800; color: #ffd166; }
+
 #tiles { position: fixed; inset: 0; pointer-events: none; }
-.tile { position: absolute; border: 3px solid var(--c); overflow: hidden; }
-.tile b { position: absolute; top: .3rem; left: .4rem; padding: .1rem .7rem; border-radius: 99px; background: var(--c); color: #14162b; }
-.tile p { position: absolute; bottom: 8%; left: 0; right: 0; margin: 0; text-align: center; font-weight: 900; font-size: clamp(1rem, 1.8vw, 1.6rem); text-shadow: 0 2px 8px #000, 0 0 4px #000; }
-.arrow { position: absolute; translate: -50% -50%; padding: .1rem .6rem; border-radius: 99px; background: #ffd166; color: #14162b; font-weight: 900; font-size: .75rem; white-space: nowrap; }
-@media (max-width: 900px) { #options { grid-template-columns: 1fr; } #hud { grid-template-columns: 7rem auto 6rem 1fr; gap: .5rem; } }
+.tile { position: absolute; border: 3px solid var(--c); overflow: hidden; font-weight: 800; }
+.tile > b { position: absolute; top: .3rem; left: .4rem; padding: .1rem .7rem; border-radius: 99px; background: var(--c); color: #14162b; }
+.plan { position: absolute; top: 2.3rem; left: .4rem; max-width: min(24rem, 52%); padding: .35rem .7rem; border-radius: .7rem; background: #14162bcc; }
+.plan h4 { margin: 0; color: #ffd166; font-size: .9rem; }
+.plan ol { margin: .2rem 0 0; padding-left: 1.2rem; font-size: .85rem; }
+.plan li { color: #a9a6d6; }
+.plan li.done { text-decoration: line-through; }
+.plan li.now { color: #fff; font-size: 1.05rem; }
+.compass, .tile small { position: absolute; left: 50%; pointer-events: none; }
+.compass { top: 8%; width: 3rem; height: 3.6rem; translate: 0; transform: translateX(-50%); background: #ffe066; clip-path: polygon(50% 0, 100% 55%, 66% 55%, 66% 100%, 34% 100%, 34% 55%, 0 55%); filter: drop-shadow(0 0 6px #000); }
+.tile small { top: calc(8% + 3.8rem); translate: -50%; font-size: 1rem; text-shadow: 0 0 4px #000, 0 2px 8px #000; }
+.tile p { position: absolute; bottom: 9%; left: 0; right: 0; margin: 0; text-align: center; font-weight: 900; font-size: clamp(1.1rem, 2vw, 1.8rem); color: #fff; text-shadow: 0 2px 8px #000, 0 0 4px #000; }
+.tile > i { position: absolute; bottom: 4%; left: 30%; right: 30%; height: .8rem; border-radius: 9px; background: linear-gradient(90deg, #4dff9a var(--done), #0009 var(--done)); }
+.code { position: absolute; bottom: 20%; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: .3rem; flex-wrap: wrap; text-shadow: 0 0 4px #000; }
+.code b { padding: .1rem .5rem; border-radius: .4rem; color: #14162b; text-shadow: none; }
+.tile.small .plan { font-size: .8rem; max-width: 62%; }
+.tile.small .plan li:not(.now) { display: none; }
+.tile.small .plan li.now { font-size: .85rem; }
+.tile.small .compass { width: 2rem; height: 2.4rem; top: 6%; left: 82%; }
+.tile.small small { top: calc(6% + 2.5rem); left: 82%; }
+@media (max-width: 900px) { #menu { width: 100vw; border-radius: 0; } #options { grid-template-columns: 1fr 1fr; } #hud { grid-template-columns: 7rem auto 6rem 1fr; gap: .5rem; } }

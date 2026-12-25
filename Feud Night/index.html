@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="./style.css">
 <script src="../game-runtime.js" defer></script>
 <script src="/joinstick-host.js" data-game="feud" defer></script>
+<script src="./match.js" defer></script>
 <script src="./cards.js" defer></script>
 <script src="./sim.js" defer></script>
 <script src="./audio.js" defer></script>
@@ -20,7 +21,7 @@
 <main id="game" hidden>
   <section class="team" id="team0" aria-label="Team one"></section>
   <section id="center">
-    <header id="top"><span id="round">Round 1</span><span id="mult" hidden>x2</span><span id="pot" class="pot" hidden></span></header>
+    <header id="top"><span id="round">Round 1</span><span id="mult" hidden>x2</span><span id="pot" class="pot" hidden></span><span id="queue" hidden></span></header>
     <h1 id="question" aria-live="polite"></h1>
     <ol id="board" aria-label="Survey answers"></ol>
     <div id="fm" hidden aria-label="Fast Money"></div>
@@ -39,6 +40,7 @@
 <div id="announce" role="status" aria-live="assertive"></div>
 <div id="kbd" hidden><label>Typing for <b id="kbd-who">-</b><input id="kbd-in" type="text" maxlength="40" autocomplete="off" placeholder="Type an answer, Enter to send"></label></div>
 <canvas id="fx" aria-hidden="true"></canvas>
+<div id="oops" role="alert" hidden></div>
 
 <section id="menu" class="panel" aria-labelledby="menu-title">
   <h1 id="menu-title">FEUD NIGHT</h1>

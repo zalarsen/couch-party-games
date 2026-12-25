@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wobble Bowl | Couch Party Games</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./style.css">
+<script src="../game-runtime.js" defer></script>
+<script src="/joinstick-host.js" data-game="wobble" defer></script>
+<script src="../Paradox/three.min.js" defer></script>
+<script src="./sim.js" defer></script>
+<script src="./audio.js" defer></script>
+<script src="./art.js" defer></script>
+<script src="./game.js" defer></script>
+</head>
+<body>
+<canvas id="stage" aria-label="3D car soccer in a picnic meadow: silly vehicles push a giant jelly ball into monster mouths"></canvas>
+<div id="tags" aria-hidden="true"></div>
+<div id="huds" aria-hidden="true"></div>
+<header id="scoreboard" hidden>
+  <p class="team pink"><span>Pink</span><strong id="score0">0</strong></p>
+  <p id="clock">3:00</p>
+  <p class="team teal"><strong id="score1">0</strong><span>Teal</span></p>
+</header>
+<p id="banner" role="status"></p>
+
+<section id="menu" class="panel" aria-labelledby="menu-title">
+  <h1 id="menu-title"><span>Wobble</span> <span>Bowl</span></h1>
+  <p class="pitch">Silly rides. One very wobbly ball. Two hungry goals.</p>
+  <div id="options" role="group" aria-label="Match settings"></div>
+  <div class="sides">
+    <div class="side pink"><h2>Team Pink ▸</h2><ul id="roster0"></ul></div>
+    <div class="side teal"><h2>◂ Team Teal</h2><ul id="roster1"></ul></div>
+  </div>
+  <p id="join">Press any button to hop in. Stick left or right picks your team, button B (or R) swaps your ride. CPUs fill empty seats.</p>
+  <div id="invite" hidden><img id="qr" alt="QR code to join with your phone"><p>Join code <strong id="code"></strong></p></div>
+  <button id="start" class="big" type="button">Kick off!</button>
+  <details>
+    <summary>How to play</summary>
+    <dl>
+      <dt>Goal</dt><dd>Shove the jelly ball into the other team’s monster. Pink scores on the right, Teal on the left.</dd>
+      <dt>Phone and gamepad</dt><dd>Stick drives. A jump (twice to flip), X boost, B drift, Y honk, R ball camera, Start pause.</dd>
+      <dt>Keyboard 1</dt><dd>WASD drive, Space jump, Left Shift boost, F drift, H honk, C ball camera.</dd>
+      <dt>Keyboard 2</dt><dd>Arrows drive, Enter jump, Right Shift boost, slash drift, period honk, comma ball camera.</dd>
+      <dt>Treats</dt><dd>Cupcakes fill your boost. Sprinkles give a sip.</dd>
+    </dl>
+  </details>
+</section>
+
+<dialog id="paused" aria-labelledby="paused-title">
+  <h1 id="paused-title">Snack break</h1>
+  <button id="resume" class="big" type="button" autofocus>Resume</button>
+  <button id="restart" type="button">Restart match</button>
+  <button id="quit" type="button">Change setup</button>
+</dialog>
+<dialog id="results" aria-labelledby="winner">
+  <h1 id="winner"></h1>
+  <p id="final"></p>
+  <table>
+    <caption>Totally official awards</caption>
+    <thead><tr><th scope="col">Driver</th><th scope="col">Award</th><th scope="col">Goals</th><th scope="col">Saves</th></tr></thead>
+    <tbody id="awards"></tbody>
+  </table>
+  <div class="row">
+    <button id="again" class="big" type="button" autofocus>Rematch</button>
+    <button id="setup" type="button">Change setup</button>
+    <button id="lobby" type="button">Lobby</button>
+  </div>
+</dialog>
+<nav class="corner" aria-label="Game options"><button id="sound" type="button" aria-pressed="true">Sound on</button><button id="music" type="button" aria-pressed="true">Music on</button><button id="pause" type="button" hidden>Pause</button><a href="/">← All games</a></nav>
+</body>
+</html>

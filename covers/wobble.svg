@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 450" role="img" aria-label="A toaster and a rubber duck racing a giant jelly ball toward a toothy goal">
+<rect width="960" height="450" fill="#9fd8ff"/>
+<g fill="#fff"><circle cx="120" cy="80" r="34"/><circle cx="165" cy="70" r="46"/><circle cx="215" cy="85" r="30"/><circle cx="640" cy="60" r="28"/><circle cx="680" cy="50" r="38"/></g>
+<path d="M0 290 Q200 200 420 290 T960 270 V450 H0Z" fill="#62ad55"/><rect y="320" width="960" height="130" fill="#8fd16a"/>
+<g stroke="#3a1d4a" stroke-width="8" stroke-linejoin="round">
+<path d="M790 130 H945 V370 H790Z" fill="#4a1838"/><path d="M770 90 H960 V170 H770Z" fill="#3fd0c9"/>
+<path d="M780 170 l24 48 24-48 24 48 24-48 24 48 24-48 24 48 14-48" fill="#fffdf2"/>
+<circle cx="820" cy="62" r="34" fill="#fff"/><circle cx="910" cy="62" r="34" fill="#fff"/>
+<ellipse cx="520" cy="215" rx="132" ry="118" fill="#ff6f9f"/><path d="M520 97 Q430 215 520 333 Q610 215 520 97Z" fill="#ffd35c" stroke="none"/>
+<circle cx="480" cy="185" r="30" fill="#fff"/><circle cx="560" cy="185" r="30" fill="#fff"/><ellipse cx="520" cy="262" rx="26" ry="32" fill="#1c1230"/>
+<rect x="70" y="265" width="190" height="100" rx="24" fill="#dfe6f0"/><path d="M105 265 v-40 q26-22 52 0 v40 M180 265 v-40 q26-22 52 0 v40" fill="#e0a45c"/>
+<circle cx="110" cy="375" r="30" fill="#2b2440"/><circle cx="222" cy="375" r="30" fill="#2b2440"/>
+<ellipse cx="330" cy="135" rx="78" ry="48" fill="#ffd93d"/><circle cx="385" cy="85" r="40" fill="#ffd93d"/><path d="M420 82 l48 10 -46 20Z" fill="#ff8a3d"/>
+</g>
+<g fill="#1c1230"><circle cx="828" cy="68" r="13"/><circle cx="902" cy="68" r="13"/><circle cx="490" cy="190" r="13"/><circle cx="570" cy="190" r="13"/><circle cx="392" cy="76" r="9"/><circle cx="215" cy="300" r="10"/><circle cx="245" cy="300" r="10"/></g>
+<g stroke="#fff" stroke-width="10" stroke-linecap="round"><path d="M20 290 h40 M10 330 h45 M200 120 h40 M190 160 h45"/></g>
+</svg>

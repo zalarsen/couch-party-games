@@ -27,8 +27,11 @@ const cafeAssets = new Map(await Promise.all([
   type, body: await readFile(new URL('../Oscar%20Cafe/' + file, import.meta.url)),
 }])));
 // Control Room draws its park on the phone with the game's own files.
-const parkScripts = new Map(await Promise.all(['Paradox/three.min.js', 'Control Room/sim.js', 'Control Room/art.js']
+const parkScripts = new Map(await Promise.all(['Paradox/three.min.js', 'Control Room/maps.js', 'Control Room/sim.js', 'Control Room/art.js']
   .map(async file => ['/' + encodeURI(file), await readFile(new URL('../' + file, import.meta.url))])));
+for (const file of ['Wobble Bowl/sim.js', 'Wobble Bowl/art.js']) {
+  parkScripts.set('/' + encodeURI(file), await readFile(new URL('../' + file, import.meta.url)));
+}
 const server = createServer((request, response) => {
   const parkScript = parkScripts.get(request.url?.split('?')[0]);
   if (request.method === 'GET' && parkScript) {

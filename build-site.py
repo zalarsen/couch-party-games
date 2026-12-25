@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent
 # Each game's folder and the files to publish from it come from the registry in games.js.
 GAMES = registry.load()
 PAGES = {game["folder"]: " ".join(game["files"]) for game in GAMES}
-LAUNCHER_FILES = "grid-navigation.js game-runtime.js lobby-world.js big-lobby.js launcher.js"
+LAUNCHER_FILES = "grid-navigation.js game-runtime.js lobby.js launcher.js"
 NOINDEX = '<head>\n<meta name="robots" content="noindex">'
 
 
@@ -24,11 +24,11 @@ def build(output, relay):
     version_inputs = [ROOT / "joinstick-host.js", source / "index.html", source / "profiles.js",
                       source / "pad.js", ROOT / "Oscar Cafe/index.html"]
     version_inputs += [ROOT / "Oscar Cafe" / name for name in PAGES["Oscar Cafe"].split()]
-    version_inputs += [ROOT / game / name for game in ("Control Room", "Live on Air", "Paradox", "Masquerade", "Keep Out", "Bankrupt Buddies", "Chain Gang", "Feud Night", "Krillion", "Synergize") for name in PAGES[game].split()]
-    version_inputs += [source / "paradox-controller.js", source / "masquerade-controller.js", source / "keepout-controller.js", source / "bankrupt-controller.js", source / "lobby-controller.js",
-                       source / "synergize-controller.js", source / "synergize-controller.css", source / "answer-controller.js", source / "control-controller.js"]
+    version_inputs += [ROOT / game / name for game in ("Control Room", "Live on Air", "Paradox", "Masquerade", "Keep Out", "Bankrupt Buddies", "Chain Gang", "Feud Night", "Krillion", "Synergize", "Wobble Bowl") for name in PAGES[game].split()]
+    version_inputs += [source / "paradox-controller.js", source / "masquerade-controller.js", source / "keepout-controller.js", source / "bankrupt-controller.js",
+                       source / "synergize-controller.js", source / "synergize-controller.css", source / "answer-controller.js", source / "control-controller.js", source / "wobble-controller.js"]
     version_inputs += [source / "track-controller.js"] + [ROOT / "Blitz Track" / name for name in PAGES["Blitz Track"].split()]
-    version_inputs += [source / "flagship-controller.js", source / "flagship-controller.css", ROOT / "index.html", ROOT / "lobby-world.js", ROOT / "big-lobby.js",
+    version_inputs += [source / "flagship-controller.js", source / "flagship-controller.css", ROOT / "index.html", ROOT / "lobby.js",
                        ROOT / "games.js", ROOT / "launcher.js"]
     digest = hashlib.sha256(relay.encode())
     for path in version_inputs:
@@ -48,8 +48,8 @@ def build(output, relay):
             html = html.replace('src="./games.js"', f'src="./games.js?v={revision}"')
             html = html.replace('src="./launcher.js"', f'src="./launcher.js?v={revision}"')
             html = html.replace('src="./profiles.js"', f'src="./{profiles}"')
-            html = html.replace('src="./lobby-world.js"', f'src="./lobby-world.js?v={revision}"')
-            html = html.replace('src="./big-lobby.js"', f'src="./big-lobby.js?v={revision}"')
+            html = html.replace('src="./lobby.js"', f'src="./lobby.js?v={revision}"')
+            html = html.replace('src="./Paradox/three.min.js"', f'src="./Paradox/three.min.js?v={revision}"')
         else:
             parent = "../" * len(Path(folder).parts)
             html = html.replace('src="/joinstick-host.js"', f'src="{parent}{host}"')
@@ -64,10 +64,10 @@ def build(output, relay):
                 html = html.replace(f'"{asset}"', f'"{asset}?v={revision}"')
         if folder in ("Masquerade", "Keep Out", "Control Room"):
             html = html.replace('href="../Paradox/style.css"', f'href="../Paradox/style.css?v={revision}"')
-        if folder in ("Control Room", "Paradox", "Masquerade", "Keep Out", "Bankrupt Buddies", "Chain Gang", "Feud Night", "Krillion", "Synergize"):
-            for name in ("sim", "audio", "art", "cards"):
+        if folder in ("Control Room", "Paradox", "Masquerade", "Keep Out", "Bankrupt Buddies", "Chain Gang", "Feud Night", "Krillion", "Synergize", "Wobble Bowl"):
+            for name in ("maps", "sim", "audio", "art", "cards", "match"):
                 html = html.replace(f'src="./{name}.js"', f'src="./{name}.js?v={revision}"')
-        if folder in ("Control Room", "Live on Air", "Paradox", "Masquerade", "Keep Out", "Bankrupt Buddies", "Chain Gang", "Feud Night", "Krillion", "Synergize"):
+        if folder in ("Control Room", "Live on Air", "Paradox", "Masquerade", "Keep Out", "Bankrupt Buddies", "Chain Gang", "Feud Night", "Krillion", "Synergize", "Wobble Bowl"):
             html = html.replace('src="./game.js"', f'src="./game.js?v={revision}"')
             html = html.replace('href="./style.css"', f'href="./style.css?v={revision}"')
         (destination / "index.html").write_text(html)
@@ -84,6 +84,10 @@ def build(output, relay):
                 (destination / asset).write_text(css)
             else:
                 copyfile(ROOT / folder / asset, destination / asset)
+        # a page that loads a script missing from games.js "files" would 404 only on the published site
+        for name in re.findall(r'src="\./([\w.-]+\.js)', html) if folder else []:
+            if not (destination / name).exists():
+                raise SystemExit(f"{folder}/index.html loads ./{name} but it is not in the games.js file list")
 
     (output / "games.js").write_text(f"window.couchGamesVersion = {json.dumps(revision)};\n"
                                      + (ROOT / "games.js").read_text())
@@ -115,11 +119,11 @@ def build(output, relay):
         copyfile(source / "masquerade-controller.js", phone / "masquerade-controller.js")
         copyfile(source / "keepout-controller.js", phone / "keepout-controller.js")
         copyfile(source / "bankrupt-controller.js", phone / "bankrupt-controller.js")
-        copyfile(source / "lobby-controller.js", phone / "lobby-controller.js")
         copyfile(source / "synergize-controller.js", phone / "synergize-controller.js")
         copyfile(source / "synergize-controller.css", phone / "synergize-controller.css")
         copyfile(source / "answer-controller.js", phone / "answer-controller.js")
         copyfile(source / "control-controller.js", phone / "control-controller.js")
+        copyfile(source / "wobble-controller.js", phone / "wobble-controller.js")
         copyfile(source / "flagship-controller.js", phone / "flagship-controller.js")
         copyfile(source / "flagship-controller.css", phone / "flagship-controller.css")
         phone_script = (f"const couchPhoneRelay = {json.dumps(relay)};\n" + (source / "pad.js").read_text())
@@ -130,9 +134,9 @@ def build(output, relay):
                                  .replace("./masquerade-controller.js", f"./masquerade-controller.js?v={revision}")
                                  .replace("./keepout-controller.js", f"./keepout-controller.js?v={revision}")
                                  .replace("./bankrupt-controller.js", f"./bankrupt-controller.js?v={revision}")
-                                 .replace("./lobby-controller.js", f"./lobby-controller.js?v={revision}")
                                  .replace("./answer-controller.js", f"./answer-controller.js?v={revision}")
                                  .replace("./control-controller.js", f"./control-controller.js?v={revision}")
+                                 .replace("./wobble-controller.js", f"./wobble-controller.js?v={revision}")
                                  .replace("./synergize-controller.js", f"./synergize-controller.js?v={revision}")
                                  .replace("../Oscar%20Cafe/controller.js", f"../Oscar%20Cafe/controller.js?v={revision}"))
     (output / "joinstick-host.js").write_text(script)

@@ -1,0 +1,45 @@
+# Review pass: old prompt | new prompt | new category. (Same text keeps the wording and only moves the category.)
+x | Name a fruit | Name a fruit | food
+x | Something you keep in your pocket | Something you keep in your pocket | everyday
+x | Something you can sit on | Something you can sit on | house
+x | A thing you plug in | A thing you plug in | house
+x | Something that is round | Something that is round | descriptors
+x | Something you find in a garage | Something you find in a garage | house
+x | A reason to be late | A reason to be late | life
+x | Something in your fridge right now | Something in your fridge right now | house
+x | A holiday | A holiday | holidays
+x | Something with wheels | Something with wheels | vehicles
+x | Something people collect | Something people collect | hobbies
+x | A hobby | A hobby | hobbies
+x | Something you do on vacation | Something you do on vacation | travel
+x | A thing people do on their phone | A thing people do on their phone | tech
+x | Something you wear on your head | Something you wear on your head | clothing
+x | A piece of clothing | A piece of clothing | clothing
+x | A kind of hat | A kind of hat | clothing
+x | A kind of shoe | A kind of shoe | clothing
+x | A kind of fabric | A kind of fabric | clothing
+x | Something you find in a supermarket | Something you find in a supermarket | life
+x | A cartoon character | A cartoon character | kids
+x | A board game | A board game | games
+x | A Thanksgiving dish | A Thanksgiving dish | holidays
+x | A fast food chain | A fast food chain | brands
+x | A famous university | A famous university | school
+x | A video game | A video game | games
+x | A card game | A card game | games
+x | A fish | A fish | animals
+x | A chemical element | A chemical element | school
+x | A vehicle | A vehicle | vehicles
+x | A toy | A toy | games
+x | A famous museum | A famous museum | travel
+x | A famous castle | A famous castle | travel
+x | A famous skyscraper | A famous skyscraper | travel
+x | A famous waterfall | A famous waterfall | travel
+x | A national park | A national park | travel
+x | A famous author | A famous author | school
+x | A famous painter | A famous painter | arts
+x | A famous lake | A famous lake | travel
+x | A famous desert | A famous desert | travel
+x | A famous soccer player | A famous soccer player | sports
+x | A holiday | A holiday | holidays
+x | A famous inventor | A famous inventor | school
+x | A reason to call in sick | A reason to call in sick | body

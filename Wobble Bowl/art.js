@@ -1,0 +1,454 @@
+'use strict';
+// Everything three.js. Reads the sim state and draws it; never changes it.
+// The bundled three.js is trimmed (see ../Paradox/three.min.js): no planes, sprites or instancing.
+(root => {
+  const TEAMS = ['#ff6f9f', '#3fd0c9'];
+  // lite: for phones - no shadows or antialiasing, one pixel per CSS pixel.
+  function create(canvas, tagLayer, sim, {lite = false} = {}) {
+    const A = sim.ARENA;
+    const renderer = new THREE.WebGLRenderer({canvas, antialias: !lite, powerPreference: 'high-performance'});
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = !lite;
+    renderer.shadowMap.autoUpdate = false; // once per frame, not once per split view
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#9fd8ff');
+    scene.fog = new THREE.Fog('#bfe6ff', 140, 320);
+    scene.add(new THREE.HemisphereLight('#ffffff', '#5a9a50', 1.6));
+    const sun = new THREE.DirectionalLight('#fff0d0', 1.8);
+    sun.position.set(-25, 60, 30);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, {left: -62, right: 62, top: 45, bottom: -45, near: 10, far: 130});
+    scene.add(sun);
+
+    const materials = new Map();
+    const solid = color => {
+      if (!materials.has(color)) materials.set(color, new THREE.MeshStandardMaterial({color, roughness: .75, flatShading: true}));
+      return materials.get(color);
+    };
+    function mesh(geometry, color, parent, x = 0, y = 0, z = 0, shadow = true) {
+      const m = new THREE.Mesh(geometry, typeof color === 'string' ? solid(color) : color);
+      m.position.set(x, y, z);
+      m.castShadow = shadow;
+      parent.add(m);
+      return m;
+    }
+    const box = (w, h, d, color, parent, x, y, z, shadow) => mesh(new THREE.BoxGeometry(w, h, d), color, parent, x, y, z, shadow);
+    const tube = (top, bottom, h, color, parent, x, y, z, sides = 8) => mesh(new THREE.CylinderGeometry(top, bottom, h, sides), color, parent, x, y, z);
+    const orb = (r, color, parent, x, y, z, detail = 0) => mesh(new THREE.IcosahedronGeometry(r, detail), color, parent, x, y, z);
+    const group = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
+    const flat = (color, opacity) => new THREE.MeshBasicMaterial({color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide});
+
+    // ---------- the picnic meadow ----------
+    box(400, 1, 300, '#79c25a', scene, 0, -1.02, 0, false).receiveShadow = true;
+    for (let i = 0; i < 12; i++) {
+      const w = A.x * 2 / 12;
+      box(w, 1, A.z * 2, i % 2 ? '#8fd16a' : '#82c860', scene, -A.x + w * (i + .5), -.5, 0, false).receiveShadow = true;
+    }
+    const line = (w, d, x, z) => box(w, .04, d, '#fff8e6', scene, x, .02, z, false);
+    line(.5, A.z * 2, 0, 0);
+    const ring = mesh(new THREE.RingGeometry(8.6, 9.1, 32), '#fff8e6', scene, 0, .05, 0, false);
+    ring.rotation.x = -Math.PI / 2;
+    for (const s of [-1, 1]) {
+      line(.4, A.goalW * 2 + 8, s * (A.x - 9), 0);
+      for (const t of [-1, 1]) line(9, .4, s * (A.x - 4.5), t * (A.goalW + 4));
+    }
+    // Low picket fence following the rounded walls, plus a see-through jelly wall above it.
+    const wallGlass = flat('#ffffff', .09);
+    const path = [];
+    const cx = A.x - A.corner, cz = A.z - A.corner;
+    [[cx, cz, 0], [-cx, cz, 1], [-cx, -cz, 2], [cx, -cz, 3]].forEach(([x, z, q]) => {
+      for (let i = 0; i <= 6; i++) {
+        const a = (q + i / 6) * Math.PI / 2;
+        path.push([x + Math.cos(a) * A.corner, z + Math.sin(a) * A.corner]);
+      }
+    });
+    function wall(x1, z1, x2, z2) {
+      const len = Math.hypot(x2 - x1, z2 - z1), angle = -Math.atan2(z2 - z1, x2 - x1);
+      const g = group(scene, (x1 + x2) / 2, 0, (z1 + z2) / 2);
+      g.rotation.y = angle;
+      const near = z1 > A.z - 3 && z2 > A.z - 3; // the camera side stays clear
+      if (!near) box(len, A.goalH, .1, wallGlass, g, 0, A.goalH / 2, .15, false);
+      box(len, .35, .4, '#fff1c9', g, 0, near ? .9 : 1.5, .3);
+      for (let t = -len / 2 + .6; t < len / 2; t += 1.6) box(.7, near ? 1.2 : 2, .3, '#ffffff', g, t, near ? .6 : 1, .3);
+    }
+    path.forEach((p, i) => {
+      const n = path[(i + 1) % path.length];
+      if (Math.abs(p[0] - n[0]) < .01 && Math.abs(Math.abs(p[0]) - A.x) < .01) {
+        for (const [a, b] of [[A.goalW, cz], [-cz, -A.goalW]]) wall(p[0], p[0] > 0 ? a : b, p[0], p[0] > 0 ? b : a);
+      } else wall(p[0], p[1], n[0], n[1]);
+    });
+
+    // ---------- goals: two hungry monsters ----------
+    const mouths = [0, 1].map(team => {
+      // Team 0 scores in the +x mouth, so that mouth wears team 1's colour.
+      const side = team === 0 ? 1 : -1, color = TEAMS[1 - team];
+      const g = group(scene, side * A.x, 0, 0);
+      box(A.goalD, .1, A.goalW * 2, '#7a2850', g, side * A.goalD / 2, .03, 0, false);
+      box(.6, A.goalH, A.goalW * 2, '#4a1838', g, side * (A.goalD + .3), A.goalH / 2, 0);
+      for (const t of [-1, 1]) {
+        box(A.goalD, A.goalH, .8, color, g, side * A.goalD / 2, A.goalH / 2, t * (A.goalW + .4));
+        const eye = group(g, side * 2, A.goalH + 3.4, t * 4.5);
+        orb(1.9, '#ffffff', eye, 0, 0, 0, 1);
+        orb(.8, '#1c1230', eye, -side * 1.5, -.1, 0, 1);
+      }
+      const jaw = group(g, side * A.goalD / 2, A.goalH + .9, 0);
+      box(A.goalD + .4, 1.8, A.goalW * 2 + 1.6, color, jaw);
+      for (let z = -A.goalW + 1.1; z < A.goalW; z += 2.2) {
+        const tooth = mesh(new THREE.ConeGeometry(.75, 1.6, 4), '#fffdf2', jaw, -side * A.goalD / 2, -1.5, z);
+        tooth.rotation.x = Math.PI;
+      }
+      return {jaw, chomp: 0};
+    });
+
+    // ---------- crowd, hills, clouds, balloons ----------
+    let seed = 7;
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const crowd = [];
+    for (let row = 0; row < 3; row++) {
+      const z = -A.z - 4 - row * 3.4, y = row * 1.9;
+      box(A.x * 1.7, y + 1, 3.4, row % 2 ? '#f4c27a' : '#e9ad66', scene, 0, (y + 1) / 2 - .5, z);
+      for (let x = -A.x * .8; x < A.x * .8; x += 2.6) {
+        const color = ['#ff6f9f', '#3fd0c9', '#ffd35c', '#b58cff', '#ff9a5c'][Math.floor(rand() * 5)];
+        const fan = group(scene, x + rand(), y + 1.2, z);
+        orb(.8, color, fan);
+        for (const t of [-.28, .28]) orb(.16, '#1c1230', fan, t, .2, .72);
+        crowd.push({fan, base: y + 1.2, phase: rand() * 7});
+      }
+    }
+    for (let i = 0; i < 22; i++) {
+      const a = i / 22 * Math.PI * 2, r = 110 + rand() * 40;
+      mesh(new THREE.ConeGeometry(14 + rand() * 16, 14 + rand() * 20, 6), i % 2 ? '#62ad55' : '#4f9b62', scene, Math.cos(a) * r, 5, Math.sin(a) * r, false);
+    }
+    for (const [x, z] of [[-55, -38], [55, -38], [-62, 20], [62, 22], [-30, -50], [30, -50]]) {
+      tube(.6, .9, 4, '#8a5a3b', scene, x, 2, z);
+      orb(3.6, '#4fae58', scene, x, 6.4, z);
+      orb(2.4, '#62bf5e', scene, x + 2, 8.6, z);
+    }
+    const clouds = Array.from({length: 9}, (_, i) => {
+      const g = group(scene, -130 + i * 32, 34 + rand() * 14, -80 - rand() * 40);
+      for (let j = 0; j < 4; j++) orb(3 + rand() * 3, '#ffffff', g, j * 4 - 6, rand() * 2, rand() * 3).castShadow = false;
+      return g;
+    });
+    const balloons = [['#ff6f9f', -48, -40], ['#ffd35c', 0, -52], ['#b58cff', 48, -40]].map(([color, x, z], i) => {
+      const g = group(scene, x, 17, z);
+      orb(3.4, color, g, 0, 0, 0, 1).scale.y = 1.2;
+      box(.08, 6, .08, '#fff8e6', g, 0, -7, 0, false);
+      return {g, phase: i * 2};
+    });
+
+    // ---------- boost pads: cupcakes and sprinkles ----------
+    const pads = [];
+    function padMesh(pad) {
+      const g = group(scene, pad.x, 0, pad.z);
+      const treat = group(g, 0, 0, 0);
+      tube(pad.big ? 2 : .9, pad.big ? 2.2 : 1, .2, '#fff1c9', g, 0, .1, 0, 10);
+      if (pad.big) {
+        tube(1.2, .9, 1.1, '#d98a4e', treat, 0, 1, 0);
+        orb(1.25, '#ff8fc0', treat, 0, 1.9, 0, 1).scale.y = .65;
+        orb(.35, '#e8324f', treat, 0, 2.8, 0);
+      } else orb(.55, '#ffd35c', treat, 0, .8, 0);
+      return treat;
+    }
+
+    // ---------- the rides ----------
+    function wheels(g, color = '#2b2440') {
+      const list = [];
+      for (const x of [-1, 1]) for (const z of [-1.05, 1.05]) {
+        const w = group(g, x, .5, z);
+        const tyre = tube(.55, .55, .45, color, w, 0, 0, 0, 10);
+        tyre.rotation.x = Math.PI / 2;
+        box(.6, .16, .5, '#fff1c9', w, 0, 0, 0);
+        list.push(w);
+      }
+      return list;
+    }
+    function googly(g, x, y, z) {
+      for (const t of [-z, z]) {
+        orb(.34, '#ffffff', g, x, y, t, 1);
+        orb(.15, '#1c1230', g, x + .27, y, t);
+      }
+    }
+    const RIDE = {
+      toaster(g, c) {
+        box(2.7, 1.5, 1.8, '#dfe6f0', g, 0, 1.5, 0); box(2.8, .35, 1.9, c, g, 0, .95, 0);
+        for (const z of [-.42, .42]) box(1.5, 1, .35, '#e0a45c', g, -.15, 2.4, z);
+        box(.3, .2, .5, c, g, 1.5, 1.8, 0); googly(g, 1.3, 1.6, .5);
+      },
+      tub(g, c) {
+        box(3, .9, 1.9, '#ffffff', g, 0, 1.3, 0); box(3.2, .25, 2.1, c, g, 0, 1.85, 0);
+        for (const [x, y, z, r] of [[-.6, 2.1, .3, .55], [0, 2.15, -.3, .65], [.6, 2.05, .2, .45]]) orb(r, '#eaf8ff', g, x, y, z, 1);
+        tube(.12, .12, .9, '#b9c4d6', g, -1.35, 2.3, 0); box(.5, .15, .15, '#b9c4d6', g, -1.15, 2.75, 0); googly(g, 1.5, 1.45, .45);
+      },
+      duck(g, c) {
+        orb(1.35, '#ffd93d', g, -.2, 1.45, 0, 1).scale.set(1.15, .8, .85);
+        orb(.85, '#ffd93d', g, .9, 2.45, 0, 1); box(.75, .28, .7, '#ff8a3d', g, 1.75, 2.3, 0);
+        mesh(new THREE.ConeGeometry(.5, 1, 5), '#ffd93d', g, -1.75, 1.9, 0).rotation.z = .9;
+        box(.7, .25, 1.5, c, g, .65, 1.85, 0); googly(g, 1.55, 2.75, .4);
+      },
+      hotdog(g, c) {
+        for (const z of [-.6, .6]) mesh(new THREE.CapsuleGeometry(.62, 2, 3, 8), '#e8a85a', g, 0, 1.4, z).rotation.z = Math.PI / 2;
+        mesh(new THREE.CapsuleGeometry(.52, 2.7, 3, 8), '#c4472f', g, 0, 1.95, 0).rotation.z = Math.PI / 2;
+        for (let i = -3; i <= 3; i++) box(.45, .14, .18, '#ffd93d', g, i * .4, 2.5, i % 2 ? .18 : -.18);
+        box(.5, .9, 2.3, c, g, -.4, 1.25, 0); googly(g, 1.65, 2.1, .32);
+      },
+      shoe(g, c) {
+        box(3.1, .45, 1.8, '#ffffff', g, 0, .95, 0); box(2.9, .8, 1.6, c, g, 0, 1.55, 0);
+        box(1.2, 1.1, 1.5, c, g, -.8, 2.4, 0); orb(.85, c, g, 1.05, 1.55, 0, 1).scale.set(1.1, .8, 1);
+        for (const x of [-.1, .25, .6]) box(.18, .12, 1.3, '#ffffff', g, x, 2.02, 0);
+        tube(.65, .65, .2, '#2b2440', g, -.8, 3, 0); googly(g, 1.8, 1.9, .38);
+      },
+      cheese(g, c) {
+        const wedge = tube(1.9, 1.9, 1.4, '#ffd35c', g, -.1, 1.6, 0, 3);
+        wedge.rotation.y = Math.PI / 2;
+        for (const [x, y, z, r] of [[-.6, 2.3, .4, .3], [.5, 2.3, -.2, .22], [-.2, 1.6, 1, .28], [-.2, 1.6, -1, .28]]) orb(r, '#e5a52e', g, x, y, z);
+        box(.5, .3, 2.2, c, g, -.7, .95, 0); googly(g, 1.45, 2.25, .3);
+      },
+    };
+    function carMesh(car) {
+      const g = group(scene);
+      const tilt = group(g); // flips and spins turn around the middle of the ride
+      const body = group(tilt, 0, -1.4, 0);
+      RIDE[car.ride] ? RIDE[car.ride](body, TEAMS[car.team]) : RIDE.toaster(body, TEAMS[car.team]);
+      const spin = wheels(body);
+      // A tall team flag so sides are readable from the couch.
+      box(.1, 1.8, .1, '#fff8e6', body, -1.3, 3, -.7);
+      box(.9, .55, .08, TEAMS[car.team], body, -1.75, 3.6, -.7);
+      const disc = mesh(new THREE.RingGeometry(1.7, 2.15, 20), flat(TEAMS[car.team], .85), scene, 0, .07, 0, false);
+      disc.rotation.x = -Math.PI / 2;
+      const tag = document.createElement('span');
+      tag.textContent = car.bot ? car.name + ' · CPU' : car.name;
+      tag.style.setProperty('--team', TEAMS[car.team]);
+      tagLayer.append(tag);
+      return {g, tilt, body, spin, disc, tag, roll: 0, shout: 0};
+    }
+    let cars = new Map();
+
+    // ---------- the jelly ball ----------
+    const ballGroup = group(scene);
+    let ballBase, ballMesh, ballRadius = 0;
+    function buildBall(r) {
+      ballGroup.clear();
+      ballRadius = r;
+      const geometry = new THREE.IcosahedronGeometry(r, 3);
+      ballBase = geometry.attributes.position.array.slice();
+      const colors = new Float32Array(ballBase.length);
+      const palette = ['#ff6f9f', '#ffd35c', '#7ee081', '#b58cff'].map(c => new THREE.Color(c));
+      for (let i = 0; i < colors.length; i += 9) {
+        const x = ballBase[i], z = ballBase[i + 2];
+        const c = palette[Math.floor((Math.atan2(z, x) / Math.PI + 1) * 4) % 4];
+        for (let v = 0; v < 3; v++) colors.set([c.r, c.g, c.b], i + v * 3);
+      }
+      geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      ballMesh = mesh(geometry, new THREE.MeshStandardMaterial({vertexColors: true, roughness: .35, flatShading: true}), ballGroup);
+    }
+    const face = group(scene);
+    for (const t of [-.7, .7]) {
+      orb(.55, '#ffffff', face, t, .25, 0, 1);
+      orb(.25, '#1c1230', face, t, .25, .48, 1);
+    }
+    box(.9, .18, .2, '#1c1230', face, 0, -.55, .15);
+    const mouthO = orb(.35, '#1c1230', face, 0, -.6, .15, 1);
+    const landing = mesh(new THREE.RingGeometry(1, 1.35, 24), flat('#ffffff', .8), scene, 0, .09, 0, false);
+    landing.rotation.x = -Math.PI / 2;
+
+    // ---------- bubbles and confetti ----------
+    const bits = Array.from({length: 320}, () => {
+      const m = mesh(new THREE.OctahedronGeometry(.3), '#ffffff', scene, 0, -5, 0, false);
+      m.visible = false;
+      return {m, life: 0, vx: 0, vy: 0, vz: 0, fall: 0};
+    });
+    let nextBit = 0;
+    function puff(x, y, z, color, count, speed, fall = 14, life = .6, size = 1) {
+      for (let i = 0; i < count; i++) {
+        const b = bits[nextBit = (nextBit + 1) % bits.length];
+        b.m.material = solid(color);
+        b.m.position.set(x, y, z);
+        b.m.visible = true;
+        b.vx = (Math.random() - .5) * speed; b.vy = Math.random() * speed * .7; b.vz = (Math.random() - .5) * speed;
+        b.fall = fall; b.size = size; b.life = life * (.6 + Math.random() * .8);
+      }
+    }
+
+    // ---------- cameras ----------
+    const cams = Array.from({length: 8}, () => new THREE.PerspectiveCamera(50, 16 / 9, 1, 500));
+    const look = new THREE.Vector3(), want = new THREE.Vector3(), spot = new THREE.Vector3();
+    const follow = cams.map(() => ({pos: new THREE.Vector3(0, 30, 50), look: new THREE.Vector3(), fresh: true}));
+    let shake = 0, width = 0, height = 0;
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+    function partyCamera(cam, state, dt) {
+      const b = state.ball;
+      let minX = b.x, maxX = b.x, minZ = b.z, maxZ = b.z;
+      for (const car of state.cars) if (!car.bot) {
+        minX = Math.min(minX, car.x); maxX = Math.max(maxX, car.x); minZ = Math.min(minZ, car.z); maxZ = Math.max(maxZ, car.z);
+      }
+      const x = (minX + maxX) / 2, z = (minZ + maxZ) / 2;
+      const spread = Math.max((maxX - minX + 26) / Math.max(1, cam.aspect), (maxZ - minZ + 22) * 1.15, 34, b.y * 2.4);
+      const d = spread * .95;
+      want.set(x * .85, d * .78 + 4, z * .4 + d * .82);
+      const f = follow[0];
+      if (f.fresh) { f.pos.copy(want); f.look.set(x, 1, z); f.fresh = false; }
+      f.pos.lerp(want, 1 - Math.exp(-2.6 * dt));
+      f.look.lerp(look.set(x, 1 + b.y * .25, z * .75), 1 - Math.exp(-4 * dt));
+      cam.position.copy(f.pos);
+      cam.lookAt(f.look);
+    }
+
+    function chaseCamera(cam, f, car, ball, ballCam, dt) {
+      let fx = Math.cos(car.dir), fz = Math.sin(car.dir);
+      if (car.spun) { fx = Math.sign(-car.x) || 1; fz = 0; }
+      if (ballCam) {
+        const dx = ball.x - car.x, dz = ball.z - car.z, d = Math.hypot(dx, dz);
+        if (d > 2) { fx = dx / d; fz = dz / d; }
+      }
+      want.set(car.x - fx * 13, car.y + 7, car.z - fz * 13);
+      want.x = Math.max(-A.x - 4, Math.min(A.x + 4, want.x));
+      want.z = Math.max(-A.z - 2, Math.min(A.z + 2, want.z));
+      look.set(car.x + fx * 9, car.y + 2 + (ballCam ? Math.min(8, ball.y * .5) : 0), car.z + fz * 9);
+      if (f.fresh) { f.pos.copy(want); f.look.copy(look); f.fresh = false; }
+      f.pos.lerp(want, 1 - Math.exp(-7 * dt));
+      f.look.lerp(look, 1 - Math.exp(-10 * dt));
+      cam.position.copy(f.pos);
+      cam.lookAt(f.look);
+    }
+
+    function reset(state) {
+      for (const view of cars.values()) { scene.remove(view.g, view.disc); view.tag.remove(); }
+      cars = new Map(state.cars.map(car => [car.id, carMesh(car)]));
+      for (const g of pads.splice(0)) scene.remove(g.parent);
+      for (const pad of state.pads) pads.push(padMesh(pad));
+      if (state.ball.r !== ballRadius) buildBall(state.ball.r);
+      for (const f of follow) f.fresh = true;
+    }
+
+    function events(list, state) {
+      for (const e of list) {
+        const view = cars.get(e.id), car = state.cars.find(c => c.id === e.id);
+        if (e.type === 'goal') {
+          shake = 1.4;
+          mouths[e.team].chomp = 1.6;
+          for (const color of ['#ff6f9f', '#ffd35c', '#3fd0c9', '#ffffff']) puff(e.x, e.y + 2, e.z, color, 45, 40, 18, 2);
+        } else if (e.type === 'bonk') { shake = Math.max(shake, .6); puff(e.x, e.y + 2, e.z, '#ffd35c', 24, 18); }
+        else if (e.type === 'honk' && view) { view.shout = .45; puff(car.x, car.y + 3.5, car.z, '#ffffff', 6, 8, -4); }
+        else if ((e.type === 'jump' || e.type === 'land' || e.type === 'flip') && car) puff(car.x, car.y + .3, car.z, '#fff1c9', 8, 9);
+        else if (e.type === 'touch' && e.power > 14) puff(state.ball.x, state.ball.y, state.ball.z, '#ffffff', 14, 22);
+        else if (e.type === 'pad' && car) puff(car.x, 1, car.z, '#ff8fc0', e.big ? 26 : 8, 10);
+      }
+    }
+
+    function resize() {
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      if (w === width && h === height) return;
+      width = w; height = h;
+      renderer.setPixelRatio(lite ? 1 : Math.min(devicePixelRatio, 1.75));
+      renderer.setSize(w, h, false);
+    }
+
+    // views: [] for the shared camera, or [{id, ballCam}] for split screen. Returns the rectangles used.
+    function render(state, views, dt, time) {
+      resize();
+      const b = state.ball;
+      for (const car of state.cars) {
+        const v = cars.get(car.id);
+        if (!v) continue;
+        const speed = car.vx * Math.cos(car.dir) + car.vz * Math.sin(car.dir);
+        v.g.position.set(car.x, car.y + 1.4, car.z);
+        v.g.rotation.y = -car.dir;
+        v.tilt.rotation.z = car.flip ? -(1 - car.flip / .5) * Math.PI * 2 : car.ground ? 0 : Math.max(-.5, Math.min(.5, car.vy * .03));
+        const bob = car.ground ? Math.sin(time * 18 + car.x) * Math.min(.035, Math.abs(speed) * .002) : 0;
+        v.shout = Math.max(0, v.shout - dt);
+        const sq = car.squish + bob - v.shout * .35;
+        v.tilt.scale.set(1 + sq * .45, 1 - sq * .7, 1 + sq * .45);
+        v.roll -= speed * dt / .55;
+        for (const w of v.spin) w.rotation.z = v.roll;
+        v.disc.position.set(car.x, .07, car.z);
+        if (car.boosting) puff(car.x - Math.cos(car.dir) * 2, car.y + 1.3, car.z - Math.sin(car.dir) * 2, Math.random() < .5 ? '#ffffff' : TEAMS[car.team], 1, 4, -3, .35, .55);
+      }
+      state.pads.forEach((pad, i) => {
+        const treat = pads[i];
+        if (!treat) return;
+        treat.visible = pad.wait <= 0;
+        treat.rotation.y = time * 1.6 + i;
+        treat.position.y = Math.sin(time * 3 + i) * .18;
+      });
+      // Jelly: squash along y, bulge sideways, and ripple while the spring is still moving.
+      const p = ballMesh.geometry.attributes.position, array = p.array;
+      const wobble = Math.min(.22, Math.abs(b.squishV) * .03);
+      for (let i = 0; i < array.length; i += 3) {
+        const x = ballBase[i], y = ballBase[i + 1], z = ballBase[i + 2];
+        const ripple = 1 + wobble * Math.sin(x * 2.1 + time * 17) * Math.sin(z * 1.7 + y * 2.3 + time * 13);
+        array[i] = x * (1 + b.squish * .45) * ripple;
+        array[i + 1] = y * (1 - b.squish * .7) * ripple;
+        array[i + 2] = z * (1 + b.squish * .45) * ripple;
+      }
+      p.needsUpdate = true;
+      ballGroup.position.set(b.x, b.y, b.z);
+      ballGroup.rotation.y += b.spin * dt;
+      const speed = Math.hypot(b.vx, b.vy, b.vz);
+      mouthO.visible = speed > 24;
+      const k = b.r / 2.4;
+      face.scale.setScalar(k);
+      landing.visible = b.y > b.r + 1.5;
+      landing.position.set(b.x, .09, b.z);
+      landing.scale.setScalar(b.r * (.6 + Math.min(.6, b.y / 25)));
+
+      for (const bit of bits) {
+        if (!bit.m.visible) continue;
+        bit.life -= dt;
+        bit.vy -= bit.fall * dt;
+        bit.m.position.x += bit.vx * dt; bit.m.position.y = Math.max(.15, bit.m.position.y + bit.vy * dt); bit.m.position.z += bit.vz * dt;
+        bit.m.rotation.x += dt * 9;
+        bit.m.scale.setScalar(Math.max(.01, Math.min(1, bit.life * 3)) * bit.size);
+        if (bit.life <= 0) bit.m.visible = false;
+      }
+      mouths.forEach(m => {
+        m.chomp = Math.max(0, m.chomp - dt);
+        m.jaw.position.y = A.goalH + .9 + (m.chomp ? Math.abs(Math.sin(m.chomp * 11)) * 3 : Math.sin(time * 2) * .12);
+      });
+      const excited = state.phase === 'goal' ? 3 : 1;
+      for (const f of crowd) f.fan.position.y = f.base + Math.max(0, Math.sin(time * 5 * (excited > 1 ? 2 : 1) + f.phase)) * .35 * excited;
+      clouds.forEach(c => { c.position.x = c.position.x > 150 ? -150 : c.position.x + dt * 1.2; });
+      for (const item of balloons) item.g.position.y = 17 + Math.sin(time + item.phase) * 1.4;
+      shake = Math.max(0, shake - dt * 2);
+
+      const rects = !views.length ? [{x: 0, y: 0, w: width, h: height}]
+        : views.map((_, i) => {
+          const cols = views.length > 4 ? 4 : views.length > 1 ? 2 : 1, rows = views.length > 2 ? 2 : 1;
+          return {x: (i % cols) * width / cols, y: Math.floor(i / cols) * height / rows, w: width / cols, h: height / rows};
+        });
+      renderer.setScissorTest(true);
+      renderer.shadowMap.needsUpdate = true;
+      if (views.length % 2 && views.length > 1) { renderer.setViewport(0, 0, width, height); renderer.setScissor(0, 0, width, height); renderer.clear(); }
+      rects.forEach((rect, i) => {
+        const cam = cams[i], car = views[i] && state.cars.find(c => c.id === views[i].id);
+        cam.aspect = rect.w / rect.h;
+        cam.fov = car ? 62 : 46;
+        cam.updateProjectionMatrix();
+        if (car) chaseCamera(cam, follow[i], car, b, views[i].ballCam, dt);
+        else partyCamera(cam, state, dt);
+        if (shake && !still.matches) { cam.position.x += (Math.random() - .5) * shake; cam.position.y += (Math.random() - .5) * shake; }
+        // The ball's face sits on whichever side the camera is on.
+        spot.copy(cam.position).sub(ballGroup.position).normalize();
+        face.position.copy(ballGroup.position).addScaledVector(spot, b.r * (1.02 + Math.abs(b.squish) * .3));
+        face.lookAt(cam.position);
+        renderer.setViewport(rect.x, height - rect.y - rect.h, rect.w, rect.h);
+        renderer.setScissor(rect.x, height - rect.y - rect.h, rect.w, rect.h);
+        renderer.render(scene, cam);
+      });
+      for (const car of state.cars) {
+        const v = cars.get(car.id);
+        if (!v) continue;
+        spot.set(car.x, car.y + 5.2, car.z).project(cams[0]);
+        const show = !views.length && spot.z < 1 && Math.abs(spot.x) < 1 && Math.abs(spot.y) < 1;
+        v.tag.hidden = !show;
+        if (show) v.tag.style.transform = `translate(${(spot.x + 1) / 2 * width}px, ${(1 - spot.y) / 2 * height}px) translate(-50%, -100%)`;
+      }
+      return rects;
+    }
+
+    return {reset, events, render};
+  }
+  root.WobbleArt = {create, TEAMS};
+})(this);

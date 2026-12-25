@@ -26,7 +26,7 @@ const games = {
     ], hint: 'Walk into rock to dig. Carry ore home.',
   },
   cafe: {title: 'Oscar’s Cat Cafe', move: 'Walk', actions: [], hint: 'Waiting for the shared screen to open the café.'},
-  control: {title: 'Control Room', move: 'Run', actions: [[0, 'Use'], [1, 'Drop'], [2, 'Dash'], [3, 'Help!'], [9, 'Pause']],
+  control: {title: 'Control Room', move: 'Walk', aim: true, actions: [[0, 'Use'], [1, 'Drop'], [2, 'Dash'], [3, 'Help!'], [9, 'Pause']],
     hint: 'Hold Use to repair. Levers: A red, B blue, X yellow.'},
   air: {title: 'Live on Air', actions: [], hint: 'Your production desk will appear here.'},
   bankrupt: {title: 'Bankrupt Buddies', actions: [], hint: 'Your hand is private. Watch the shared screen.'},
@@ -35,6 +35,8 @@ const games = {
   // Text-answer games: answer-controller.js draws everything (see ANSWER-PROTOCOL.md).
   feud: {title: 'Feud Night', actions: [], hint: 'Type the most popular answer.'},
   krillion: {title: 'Krillion', actions: [], hint: 'Be one in a krillion.'},
+  wobble: {title: 'Wobble Bowl', move: 'Drive', actions: [[0, 'Jump'], [2, 'Boost'], [1, 'Drift'], [3, 'Honk'], [5, 'Ball cam'], [9, 'Pause']],
+    hint: 'Double tap Jump to flip into the ball.'},
   ringout: {
     title: 'Ringout', move: 'Move', aim: true, actions: [
       [2, 'Push'], [0, 'Join'], [1, 'Dodge'], [3, 'Emote'], [5, 'Trick'], [9, 'Ready'],
@@ -108,8 +110,8 @@ let masqueradeController;
 let keepoutController;
 let bankruptController;
 let synergizeController;
+let wobbleController;
 let answerController;
-let lobbyController, lobbyPending;
 let bedrockController, heartbeatTimer;
 const heartbeats = {
   blitz: {interval: 400, message: {blitzActive: true}},
@@ -140,7 +142,9 @@ function savedController(key) {
 }
 
 function send(message) {
-  if (message && pad?.status === 'connected') pad.send(message);
+  if (!message || pad?.status !== 'connected') return false;
+  pad.send(message);
+  return true;
 }
 
 function heartbeat() {
@@ -209,13 +213,13 @@ function publish(force = false, motion = false) {
   if (!pad || (!force && pad.status !== 'connected')) return;
   const x = sticks.move?.x ?? 0;
   const y = sticks.move?.y ?? 0;
-  const aimX = sticks.aim?.x ?? 0;
-  const aimY = sticks.aim?.y ?? 0;
+  // Control Room sends where the player faces instead of the raw right stick.
+  const [aimX, aimY] = controlController?.aim() ?? [sticks.aim?.x ?? 0, sticks.aim?.y ?? 0];
   let mask = 0;
   for (const [number, action] of actions) if (action.held) mask |= 1 << number;
   const now = performance.now();
   const channel = direct?.channel;
-  if (!direct?.active && channel?.readyState === 'open' && !mask && !x && !y && !aimX && !aimY) {
+  if (!direct?.active && channel?.readyState === 'open' && !mask && !x && !y && !sticks.aim?.x && !sticks.aim?.y) {
     pad.setInput({x: 0, y: 0, buttons: {}});
     direct.active = true;
   }
@@ -464,13 +468,12 @@ function roomStatus(status) {
     const connected = status === 'connected';
     $('leave').hidden = $('profile-open').hidden = $('controls').hidden = $('hint').hidden = !connected;
     showRejoin(status);
-    lobbyController?.status(status);
     if (connected) stayAwake();
     $('status').textContent = connected ? 'Paired. Find yourself on the shared screen.'
       : status === 'closed' ? 'Disconnected' : 'Reconnecting…';
     if (connected) {
       updateLobbySelection();
-      pad.send({ready: true, couchGame: null, couchLobbyV: 1, ...(profile && {couchProfile: profile})});
+      pad.send({ready: true, couchGame: null, ...(profile && {couchProfile: profile})});
     } else {
       neutral();
     }
@@ -840,8 +843,10 @@ async function openDirectLink() {
 async function connect() {
   try {
     const {join} = await import(relay + '/joinstick/client.js');
-    // Synergize remembers the seat per room, so scanning the code again after closing the tab returns the same character.
-    const savedSlot = gameKey === 'synergize' ? Number(localStorage.getItem('couch-slot:' + code)) || undefined : undefined;
+    // Synergize, Feud Night and Krillion remember the seat per room, so reopening the page after closing the tab returns the same player.
+    const keepsSeat = ['synergize', 'feud', 'krillion'].includes(gameKey);
+    // The invite link opens as 'lobby' first and is then sent to the game, so the lobby page also asks for the remembered seat.
+    const savedSlot = keepsSeat || gameKey === 'lobby' ? Number(localStorage.getItem('couch-slot:' + code)) || undefined : undefined;
     const slot = Number(params.get('s')) || savedSlot;
     try {
       pad = await join({room: code, slot, server: relay});
@@ -849,7 +854,7 @@ async function connect() {
       if (!savedSlot || slot !== savedSlot || error.code !== 'slot-taken') throw error;
       pad = await join({room: code, server: relay});   // that seat now belongs to someone else: take a free one
     }
-    if (gameKey === 'synergize') try { localStorage.setItem('couch-slot:' + code, pad.slot); } catch {}
+    if (keepsSeat) try { localStorage.setItem('couch-slot:' + code, pad.slot); } catch {}
     params.set('g', gameKey);
     params.set('r', code);
     params.set('s', pad.slot);
@@ -892,11 +897,6 @@ async function connect() {
       location.replace('?' + params);
     });
     if (lobby) pad.on('message', data => {
-      // Big Room hosts send an object (games, votes, countdown, lock); the plaza still sends a text hint.
-      if (data?.couchLobby && typeof data.couchLobby === 'object') {
-        if (lobbyController) lobbyController.update(data.couchLobby);
-        else lobbyPending = {...lobbyPending, ...data.couchLobby}; // keep the game list from an earlier message
-      }
       if (typeof data?.couchLobby === 'string') {
         lobbyHint = data.couchLobby.slice(0, 160);
         updateLobbySelection();
@@ -916,6 +916,7 @@ async function connect() {
        keepout: keepoutController?.update,
        bankrupt: bankruptController?.update,
        synergize: synergizeController?.update,
+       wobble: wobbleController?.update,
        feud: answerController?.update,
        krillion: answerController?.update}[gameKey];
     if (update) pad.on('message', data => {
@@ -1137,9 +1138,19 @@ if (validCode && (lobby || game)) {
       console.error(error);
       connect(); // The buttons still work without the lens.
     });
+  } else if (gameKey === 'wobble') {
+    import('./wobble-controller.js').then(async ({installWobblePhone}) => {
+      wobbleController = await installWobblePhone({send, buzz});
+      connect();
+      // Ask the shared screen to describe this phone again now that the screen is ready.
+      setTimeout(() => send({ready: true}), 1500);
+    }).catch(error => {
+      console.error(error);
+      connect(); // The stick and buttons still drive without the phone screen.
+    });
   } else if (gameKey === 'control') {
     import('./control-controller.js').then(async ({installControlPhone}) => {
-      controlController = await installControlPhone();
+      controlController = await installControlPhone({sticks, actions, setActionLabel, publish});
       connect();
     }).catch(error => {
       console.error(error);
@@ -1152,16 +1163,6 @@ if (validCode && (lobby || game)) {
     }).catch(error => {
       $('status').textContent = 'Role controller unavailable. Refresh to retry.';
       console.error(error);
-    });
-  } else if (gameKey === 'lobby') {
-    import('./lobby-controller.js').then(({installLobbyPhone}) => {
-      lobbyController = installLobbyPhone({send, buzz, getProfile: () => profile, getSlot: () => pad?.slot, leave: () => $('leave').click(),
-        customize: () => $('profile-open').click()});
-      if (lobbyPending) lobbyController.update(lobbyPending);
-      connect();
-    }).catch(error => {
-      console.error(error);
-      connect(); // The classic stick still works without the new lobby screen.
     });
   } else if (gameKey === 'track') {
     import('./track-controller.js').then(({installTrackPhone}) => {

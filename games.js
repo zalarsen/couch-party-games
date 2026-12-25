@@ -17,7 +17,7 @@ window.couchGames = [
     "cover": "covers/feud.svg",
     "coverAlt": "A glowing survey board with ranked answers flipping over as two teams buzz in",
     "coverSize": [960, 450],
-    "files": ["cards.js", "sim.js", "audio.js", "art.js", "game.js", "style.css"],
+    "files": ["match.js", "cards.js", "sim.js", "audio.js", "art.js", "game.js", "style.css"],
     "controller": {"title": "Feud Night", "actions": [[0, "Buzz"]], "hint": "Type the most popular answer."}
   },
   {
@@ -32,7 +32,7 @@ window.couchGames = [
     "cover": "covers/krillion.svg",
     "coverAlt": "A crowd of different answer cards with one glowing one-in-a-krillion answer in the middle",
     "coverSize": [960, 450],
-    "files": ["cards.js", "sim.js", "audio.js", "art.js", "game.js", "style.css"],
+    "files": ["match.js", "cards.js", "sim.js", "audio.js", "art.js", "game.js", "style.css"],
     "controller": {"title": "Krillion", "actions": [[0, "Submit"]], "hint": "Be one in a krillion."}
   },
   {
@@ -228,14 +228,14 @@ window.couchGames = [
     "folder": "Control Room",
     "genre": "3D co-op panic",
     "players": "1–8 players",
-    "details": "Phone screens or split screen · 6 min shift",
+    "details": "First person · 4 parks · phone or split screen",
     "pad": "1–8 · All hands on deck",
     "accent": "#f3ba8e",
     "cover": "covers/control.svg",
     "coverAlt": "A glowing miniature amusement pier with an illuminated Ferris wheel",
     "coverSize": [960, 450],
-    "files": ["sim.js", "audio.js", "art.js", "game.js", "style.css"],
-    "controller": {"title": "Control Room", "move": "Run", "actions": [[0, "Use"], [1, "Drop"], [2, "Dash"], [3, "Help!"], [9, "Pause"]],
+    "files": ["maps.js", "sim.js", "audio.js", "art.js", "game.js", "style.css"],
+    "controller": {"title": "Control Room", "move": "Walk", "aim": true, "actions": [[0, "Use"], [1, "Drop"], [2, "Dash"], [3, "Help!"], [9, "Pause"]],
       "hint": "Keep the park open. Shout your lever codes."}
   },
   {
@@ -294,5 +294,21 @@ window.couchGames = [
     "files": ["game.js", "simulation.js", "controller.js", "checkpoint.js", "story.js", "audio.js", "fx.js", "floor.js", "cafe-art.js", "cafe-sfx.m4a", "airport-lounge.m4a",
       "bossa-antigua.m4a", "ceramic-cup.m4a", "coffee-pour.m4a", "cat-purr.m4a", "style.css", "controller.css", "cafe.svg",
       "cat.svg", "cat-plum.svg", "cat-cream.svg", "staff.svg", "floor.svg", "menu-icons.svg"]
+  },
+  {
+    "key": "wobble",
+    "title": "Wobble Bowl",
+    "folder": "Wobble Bowl",
+    "genre": "Jelly car soccer",
+    "players": "1–8 players",
+    "details": "Teams · CPUs fill seats · About 4 min",
+    "pad": "1–8 · Car soccer",
+    "accent": "#3fd0c9",
+    "cover": "covers/wobble.svg",
+    "coverAlt": "A toaster and a rubber duck racing a giant googly-eyed jelly ball toward a toothy goal",
+    "coverSize": [960, 450],
+    "files": ["sim.js", "audio.js", "art.js", "game.js", "style.css"],
+    "controller": {"title": "Wobble Bowl", "move": "Drive", "actions": [[0, "Jump"], [2, "Boost"], [1, "Drift"], [3, "Honk"], [5, "Ball cam"], [9, "Pause"]],
+      "hint": "Double tap Jump to flip into the ball."}
   }
 ];

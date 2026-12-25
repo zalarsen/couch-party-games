@@ -11,7 +11,7 @@ Copy `Game Template/` to a new folder, for example `Space Race/`. The template i
 <script src="/joinstick-host.js" data-game="space" defer></script>
 ```
 
-Set `data-game` to the game's key (step 2). Keep the `← All games` link pointing at `/`: inside the launcher it returns everyone to the lobby plaza.
+Set `data-game` to the game's key (step 2). Keep the `← All games` link pointing at `/`: inside the launcher it returns everyone to the lobby.
 
 In `game.js`, read controllers with `gameControllerInputs()`. Phones show up there as standard gamepads (`axes[0..1]` is the stick, `buttons[n].pressed` for buttons 0, 1, 2, 3, 5, 7 and 9). `window.couchJoinstick` adds `label(index)`, `profile(index)`, `haptic(index, ms)`, `invite()` and `backToLobby()`.
 
@@ -43,7 +43,7 @@ Add an object to the list in `games.js`. The list order is the order of the card
 | `key` | Short id, lowercase letters, numbers and dashes. Must match `data-game`. |
 | `folder` | The game's folder (can be nested, like `Blitz 7/game`). |
 | `title`, `genre`, `players`, `details` | The launcher card text. |
-| `pad` | Optional shorter line for the plaza pad. Defaults to `players`. |
+| `pad` | Optional shorter line kept for older pages; the plaza uses `players`. Defaults to `players`. |
 | `accent` | Card and pad highlight colour. |
 | `cover`, `coverAlt`, `coverSize` | Card and pad art, relative to the repository root, with its pixel size. Wide art (about 2:1) looks best. |
 | `files` | Every file in the folder that the published site needs, besides `index.html`. |
@@ -53,9 +53,9 @@ Add an object to the list in `games.js`. The list order is the order of the card
 
 ## 3. Try it
 
-Run `Play.command` (or `python3 serve.py`). The site opens straight into the lobby plaza: click it and use the arrow keys to run onto your game's pad, or scroll down to its card. For phones, run the relay (`node phone-controllers/server.js`) and `python3 serve.py --joinstick http://127.0.0.1:3000`.
+Run `Play.command` (or `python3 serve.py`). the site opens straight into the lobby: click your game’s pad. For phones, run the relay (`node phone-controllers/server.js`) and `python3 serve.py --joinstick http://127.0.0.1:3000`.
 
-The plaza fits about 12 pads comfortably; past that they get narrow.
+Pads go round the edge of the plaza and shrink as games are added; past about 28 they get small. `players` must hold the real range, such as "2–8 players", because the lobby reads it to decide which games fit.
 
 ## When a game needs more
 

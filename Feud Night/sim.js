@@ -11,64 +11,11 @@
   const WILD = ['banana', 'my cousin', 'a spoon', 'sandwich', 'penguin', 'the moon', 'jazz', 'a llama', 'soup', 'tuesday', 'wizard', 'spaghetti', 'a goose', 'cheese', 'pants'];
 
   // ---------- matcher ----------
-  const clean = cardsApi.clean;
-  const norm = cardsApi.norm;
-  function dl(a, b, max) {
-    // Damerau-Levenshtein (optimal string alignment), early-out when the length gap is over max.
-    if (Math.abs(a.length - b.length) > max) return max + 1;
-    const d = Array.from({length: a.length + 1}, (_, i) => [i, ...Array(b.length).fill(0)]);
-    for (let j = 1; j <= b.length; j++) d[0][j] = j;
-    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
-      const c = a[i - 1] === b[j - 1] ? 0 : 1;
-      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c);
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
-    }
-    return d[a.length][b.length];
-  }
-  const allow = len => len < 4 ? 0 : Math.min(3, Math.floor(len * .25));
-  const keysCache = new WeakMap();
-  function keysOf(q) {
-    let k = keysCache.get(q);
-    if (!k) {
-      k = q.answers.map(a => [...new Set([a.text, ...a.aliases].map(norm).filter(Boolean))]);
-      keysCache.set(q, k);
-    }
-    return k;
-  }
-  // Returns {id, kind, already} | {ambiguous: true} | null. `revealed` is any object keyed by answer id.
-  function match(q, text, revealed = {}) {
-    const g = norm(text);
-    if (g.length < 2 || !/[a-z0-9]/.test(g)) return null;
-    const keys = keysOf(q), gt = g.split(' ');
-    const done = (i, kind) => ({id: q.answers[i].id, kind, already: Boolean(revealed[q.answers[i].id])});
-    for (let i = 0; i < keys.length; i++) if (keys[i].includes(g)) return done(i, 'exact');
-    // token containment: every token of a key appears in the guess ("pizza slice" -> pizza), or a long single guess word names part of a key
-    const hits = new Set();
-    for (let i = 0; i < keys.length; i++) for (const key of keys[i]) {
-      const kt = key.split(' ');
-      if (kt.length === 1 ? key.length >= 4 && gt.includes(key) && gt.length <= 4 : kt.every(t => gt.includes(t)) && gt.length <= kt.length + 2) hits.add(i);
-      else if (gt.length === 1 && g.length >= 5 && kt.length > 1 && kt.includes(g)) hits.add(i);
-    }
-    if (hits.size === 1) return done([...hits][0], 'token');
-    if (hits.size > 1) {
-      const open = [...hits].filter(i => !revealed[q.answers[i].id]);
-      if (open.length !== 1) return {ambiguous: true};
-      return done(open[0], 'token');
-    }
-    // fuzzy: whole phrase, or one guess word against a one-word key
-    if (g.length < 4) return null;
-    let best = Infinity, bestSet = new Set();
-    for (let i = 0; i < keys.length; i++) for (const key of keys[i]) {
-      const lim = allow(Math.min(key.length, g.length));
-      if (!lim) continue;
-      let dist = dl(g, key, lim);
-      if (dist > lim && gt.length > 1 && !key.includes(' ')) for (const t of gt) if (t.length >= 4) dist = Math.min(dist, dl(t, key, allow(key.length)));
-      if (dist > lim) continue;
-      if (dist < best) { best = dist; bestSet = new Set([i]); } else if (dist === best) bestSet.add(i);
-    }
-    if (bestSet.size === 1) return done([...bestSet][0], 'fuzzy');
-    return bestSet.size ? {ambiguous: true} : null;
-  }
+  // All matching lives in match.js (documented there). `match(q, text, revealed)` -> {id, kind, score, already} | {ambiguous} | null
+  const matcher = typeof module !== 'undefined' ? require('./match.js') : window.feudMatch;
+  const match = matcher.match, norm = matcher.norm;
+  // Anything typed by a player: no control/format characters (newlines, zero-width, bidi overrides), collapsed spaces, capped by characters.
+  const cleanText = (value, max) => [...String(value ?? '').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('').trim();
 
   // ---------- helpers ----------
   function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -85,8 +32,10 @@
 
   function create(roster, opts = {}) {
     const rng = opts.random || mulberry(opts.seed ?? 1);
+    roster = [...roster];
+    while (roster.length < 2) roster.push({id: 'cpu' + roster.length, name: 'CPU', cpu: true});   // both teams always need someone
     const s = {rng, clock: 0, phase: 'intro', t: 0, then: null, events: [], round: 0, quick: Boolean(opts.quick), rounds: opts.quick ? 3 : 5,
-      players: roster.map((r, i) => ({id: r.id, name: r.name, cpu: Boolean(r.cpu), auto: false, team: r.team ?? i % 2,
+      players: roster.map((r, i) => ({id: String(r.id), name: cleanText(r.name, 14) || 'PLAYER ' + (i + 1), cpu: Boolean(r.cpu), auto: false, afk: false, afkStreak: 0, team: r.team ?? i % 2,
         skill: .45 + rng() * .3, stats: {points: 0, tops: 0, strikes: 0, wrong: [], steals: 0, guesses: 0}})),
       teams: [], used: new Set(), sched: {}, sig: '', last: {}, seq: 0, winner: null, sudden: false, fm: null};
     // keep both teams non-empty
@@ -114,7 +63,9 @@
     emit(s, 'round', {n: s.round, mult: mult(s)});
   }
   function resetRound(s) {
-    s.rev = {}; s.revOrder = []; s.pot = 0; s.strikes = 0; s.control = null; s.face = null; s.play = null; s.steal = null; s.pending = null; s.tries = 0; s.wrongShown = null;
+    s.rev = {}; s.revOrder = []; s.pot = 0; s.strikes = 0; s.control = null; s.face = null; s.play = null; s.steal = null; s.pending = null; s.tries = 0; s.wrongShown = null; s.freeUsed = ''; s.retries = 0; s.notice = null;
+    // everything below is per round too: answer ids repeat across questions, so a stale entry would show the NEW answer's text
+    s.restShown = {}; s.restQueue = []; s.bank = null; s.choice = null; s.buzzers = null; s.last = {}; s.then = null; s.sched = {}; s.sig = '';
   }
   function enter(s, phase, t = 0) { s.phase = phase; s.t = t; s.then = null; s.pending = null; }
 
@@ -222,17 +173,31 @@
     if (s.then || s.pending) return false;
     if (s.phase === 'fma' || s.phase === 'fmb') return fmSubmit(s, pid, text);
     if (actor(s) !== pid) return false;
-    text = String(text ?? '').trim().slice(0, 60);
+    text = cleanText(text, 60);
     if (!text) return false;
-    const p = P(s, pid); p.stats.guesses++;
+    const p = P(s, pid);
     const r = match(s.q, text, s.rev);
     s.seq++;
+    // An answer that is already on the board is not a strike the first time in a turn: the player gets one free retry.
+    if (r && !r.ambiguous && r.already && s.freeUsed !== turnKey(s)) {
+      s.freeUsed = turnKey(s); s.retries++;
+      s.notice = {pid, key: turnKey(s), text: 'Already up there! No strike, try another'};
+      s.pending = {pid, text, already: true, retry: true};
+      s.last[pid] = {text, ok: false, already: true, retry: true, seq: s.seq};
+      emit(s, 'dup', {pid, text});
+      later(s, T.verdict, 'retry', s.pending);
+      return true;
+    }
+    p.stats.guesses++; p.afkStreak = 0;
     if (r && !r.ambiguous && !r.already) { hit(s, pid, r.id, text); return true; }
     s.pending = {pid, text, already: Boolean(r?.already), ambiguous: Boolean(r?.ambiguous)};
     emit(s, 'reject', {pid, text, already: s.pending.already});
     later(s, T.verdict, 'miss', s.pending);
     return true;
   }
+  const strikesLeft = s => { const n = MAX_STRIKES - s.strikes; return n > 0 ? `${n} strike${n === 1 ? '' : 's'} left` : 'Strike three!'; };
+  const turnKey = s => `${s.phase}|${s.round}|${s.face?.step}|${s.tries}|${s.play?.turn}`;
+  THEN.retry = (s, arg) => { if (s.pending === arg) { s.pending = null; s.t = Math.max(s.t, 7); } };
   function hit(s, pid, id, text) {
     const team = teamOf(s, pid), rank = s.q.answers.findIndex(a => a.id === id);
     reveal(s, id, team, pid);
@@ -243,7 +208,7 @@
   }
   function afterHit(s, {phase, pid}) {
     if (phase === 'face') return faceNext(s);
-    if (phase === 'steal') return endRound(s, s.steal.team);
+    if (phase === 'steal') { P(s, pid).stats.steals++; return endRound(s, s.steal.team); }
     if (allRevealed(s)) return endRound(s, s.play.team);
     advanceTurn(s);
   }
@@ -275,6 +240,7 @@
       case 'face': case 'play': case 'steal': {
         if (s.pending || s.then) return;
         const p = P(s, pid); p.stats.guesses++;
+        if (!p.cpu && !p.auto && ++p.afkStreak >= 2 && !p.afk) { p.afk = true; emit(s, 'afk', {pid}); }   // two silent turns: the CPU covers until they answer again
         s.pending = {pid, text: '', already: false, afk: true};
         emit(s, 'reject', {pid, text: '', afk: true});
         return later(s, 1.2, 'miss', s.pending);
@@ -322,7 +288,7 @@
   function fmSubmit(s, pid, text) {
     const f = s.fm, pass = s.phase === 'fma' ? 0 : 1;
     if (f.who[pass] !== pid || f.qi >= 5) return false;
-    text = String(text ?? '').trim().slice(0, 60);
+    text = cleanText(text, 40);
     if (!text) return false;
     const q = f.qs[f.qi], r = match(q, text, {});
     const hitId = r && !r.ambiguous ? r.id : null;
@@ -381,8 +347,17 @@
 
   // ---------- commands ----------
   function command(s, c) {
-    if (s.phase === 'over') return false;
+    if (s.phase === 'over' || !c || typeof c !== 'object') return false;
+    if (c.type === 'skip') { // host skips waits: bank banner, intro, verdict
+      if (['intro', 'bank'].includes(s.phase)) { s.t = 1e-6; return true; }   // not 0: step() only runs the timeout of a phase whose clock is still positive
+      if (s.then) { s.then.t = 0; return true; }
+      return false;
+    }
+    const who = P(s, c.pid);
+    if (!who) return false;
+    if (!c.auto && (who.afk || who.afkStreak)) { who.afk = false; who.afkStreak = 0; }   // any message from the phone means they are back
     switch (c.type) {
+      case 'resume': return true;   // the phone's "take over" button: any message already cleared the away flag above
       case 'buzz': {
         if (s.phase !== 'buzz' || s.then || !s.buzzers.includes(c.pid)) return false;
         const t = teamOf(s, c.pid);
@@ -394,16 +369,13 @@
       case 'answer': return submit(s, c.pid, c.text);
       case 'vote': {
         if (s.phase === 'choice' && c.pid === s.choice.voter) {
+          if (c.id !== 'pass' && c.id !== 'play') return false;
           if (c.id === 'pass') { s.control = other(s.choice.team); emit(s, 'pass', {team: s.choice.team}); startPlay(s, s.control); } else startPlay(s, s.choice.team);
           return true;
         }
         if (s.phase === 'stealpick' && c.pid === s.steal.voter && members(s, s.steal.team).includes(c.id)) { s.steal.pid = c.id; enter(s, 'steal', T.steal); return true; }
         return false;
       }
-      case 'skip': // host skips waits: bank banner, intro, verdict
-        if (['intro', 'bank'].includes(s.phase)) { s.t = 0; return true; }
-        if (s.then) { s.then.t = 0; return true; }
-        return false;
     }
     return false;
   }
@@ -433,7 +405,7 @@
   function cpuActs(s) {
     if (s.then || s.pending) return [];
     const list = [];
-    const isCpu = id => P(s, id).cpu || P(s, id).auto;
+    const isCpu = id => P(s, id).cpu || P(s, id).auto || P(s, id).afk;
     switch (s.phase) {
       case 'buzz': for (const id of s.buzzers) if (isCpu(id)) list.push([id, 'buzz']); break;
       case 'face': case 'play': case 'steal': { const a = actor(s); if (a && isCpu(a)) list.push([a, 'answer']); break; }
@@ -450,15 +422,15 @@
       if (s.sched[pid] === undefined) s.sched[pid] = s.clock + delayFor(s, pid, kind === 'answer' && s.phase !== 'steal' ? 'answer' : kind);
       if (s.clock < s.sched[pid]) continue;
       s.sched[pid] = Infinity;
-      if (kind === 'buzz') command(s, {type: 'buzz', pid});
-      else if (kind === 'answer') command(s, {type: 'answer', pid, text: cpuGuess(s, pid)});
-      else if (kind === 'choice') command(s, {type: 'vote', pid, id: s.rng() < .9 ? 'play' : 'pass'});
-      else if (kind === 'pick') command(s, {type: 'vote', pid, id: pick(s, members(s, s.steal.team))});
+      if (kind === 'buzz') command(s, {type: 'buzz', pid, auto: true});
+      else if (kind === 'answer') command(s, {type: 'answer', pid, auto: true, text: cpuGuess(s, pid)});
+      else if (kind === 'choice') command(s, {type: 'vote', pid, auto: true, id: s.rng() < .9 ? 'play' : 'pass'});
+      else if (kind === 'pick') command(s, {type: 'vote', pid, auto: true, id: pick(s, members(s, s.steal.team))});
       else if (kind === 'fm') {
         const f = s.fm, pass = s.phase === 'fma' ? 0 : 1, q = f.qs[f.qi];
         let text = cpuGuess(s, pid, q, {}, true);
         if (pass === 1) for (let k = 0; k < 4 && match(q, text, {})?.id === f.answers[0][f.qi]?.id && f.answers[0][f.qi]?.id; k++) text = cpuGuess(s, pid, q, {});
-        command(s, {type: 'answer', pid, text});
+        command(s, {type: 'answer', pid, auto: true, text});
         s.sched[pid] = undefined; // next question after a fresh think
       }
     }
@@ -485,12 +457,12 @@
     const total = {intro: T.intro, buzz: T.buzz, face: T.face, choice: T.choice, play: T.play, stealpick: T.stealPick, steal: T.steal, bank: T.bank, fmintro: T.fmIntro, fma: T.fmA, fmb: T.fmB, fmswap: T.fmSwap}[s.phase] || 0;
     const v = {
       phase: s.phase, round: s.round, rounds: s.rounds, sudden: s.sudden, quick: s.quick, mult: mult(s), t: s.then ? 0 : s.t, total, hold: Boolean(s.then),
-      teams: s.teams.map((t, i) => ({...t, index: i})), players: s.players.map(p => ({id: p.id, name: p.name, team: p.team, cpu: p.cpu || p.auto, stats: p.stats})),
+      teams: s.teams.map((t, i) => ({...t, index: i})), players: s.players.map(p => ({id: p.id, name: p.name, team: p.team, cpu: p.cpu || p.auto || p.afk, stats: p.stats})),
       question: q.text, level: q.level, strikes: s.strikes, pot: s.pot, control: s.control, bank: s.bank, winner: s.winner,
       actor: s.phase === 'fma' || s.phase === 'fmb' ? s.fm.who[s.phase === 'fma' ? 0 : 1] : actor(s), buzzers: s.phase === 'buzz' ? s.buzzers : null,
       answers: q.answers.map((a, i) => {
         const r = s.rev[a.id], shown = r || s.restShown?.[a.id];
-        return {rank: i + 1, id: a.id, text: shown ? a.text : null, points: shown ? a.points : null, revealed: Boolean(r), team: r ? r.team : null, rest: Boolean(!r && shown)};
+        return {rank: i + 1, id: a.id, text: shown ? a.text : null, points: shown ? a.points : null, revealed: Boolean(r), team: r ? r.team : null, rest: Boolean(!r && shown), pid: r ? r.pid : null};
       }),
       pending: s.pending && {text: s.pending.text, pid: s.pending.pid, already: s.pending.already, afk: s.pending.afk},
       choice: s.phase === 'choice' ? s.choice : null, steal: s.steal, face: s.face && {step: s.face.step, order: s.face.order, steps: s.face.steps},
@@ -511,12 +483,15 @@
     const teamInfo = p => ({name: s.teams[p.team].name, color: s.teams[p.team].color, icon: s.teams[p.team].icon});
     const wait = (p, text, emoji, sub) => ({mode: 'wait', text, emoji, sub, team: teamInfo(p)});
     const secs = Math.max(0, Math.ceil(s.t));
+    const note = id => s.notice && s.notice.pid === id && s.notice.key === turnKey(s) ? s.notice.text : '';
     for (const p of s.players) {
       const id = p.id, mine = s.teams[p.team], last = s.last[id];
       let a;
       // The player who just answered sees what happened instead of an empty box.
+      // A silent player is covered by the CPU: tell them, with a button that gives the seat back.
+      if (p.afk && !p.cpu && s.phase !== 'over') { out[id] = {answer: {...wait(p, 'A CPU is playing for you', '🤖', 'Tap to take over'), action: {label: 'Take over', type: 'ready'}}}; continue; }
       const live = ['face', 'play', 'steal'].includes(s.phase) && actor(s) === id;
-      if (live && s.pending) { out[id] = {answer: wait(p, s.pending.afk ? 'Out of time' : 'Checking...', '🤔', s.pending.text ? `"${s.pending.text}"` : '')}; continue; }
+      if (live && s.pending) { out[id] = {answer: s.pending.retry ? wait(p, 'Already up there!', '🔁', 'No strike. Try another answer') : wait(p, s.pending.afk ? 'Out of time' : s.pending.ambiguous ? 'Too vague' : 'Checking...', '🤔', s.pending.text ? `"${s.pending.text}"` : '')}; continue; }
       if (live && s.then && last && last.seq === s.seq) {
         out[id] = {answer: last.ok ? wait(p, 'Survey says!', '✅', `"${last.text}" is on the board`) : wait(p, 'Strike!', '❌', last.already ? 'Already up there' : 'Not on the board')};
         continue;
@@ -526,24 +501,24 @@
         case 'buzz':
           a = s.buzzers.includes(id) ? {mode: 'buzz', prompt: 'Captain: be first!', timer: secs, team: teamInfo(p)} : wait(p, 'Captains are buzzing', '🔔', 'Cheer them on'); break;
         case 'face':
-          a = s.face.actor === id ? {mode: 'type', prompt: q.text, maxLen: 40, timer: secs, id: `f${s.round}${s.face.step}${s.tries}`, team: teamInfo(p), hint: 'Most popular answer wins', ...(s.pending || s.then ? {locked: true} : {})}
+          a = s.face.actor === id ? {mode: 'type', prompt: q.text, maxLen: 40, timer: secs, id: `f${s.round}${s.face.step}${s.tries}${s.retries}`, team: teamInfo(p), hint: note(id) || 'Most popular answer wins', ...(s.pending || s.then ? {locked: true} : {})}
             : wait(p, s.face.actor && P(s, s.face.actor).team === p.team ? 'Your captain is answering' : 'Other captain is up', '🎙️', 'Shhh'); break;
         case 'choice':
-          a = s.choice.voter === id ? {mode: 'vote', prompt: 'You won the face-off', choices: [{id: 'play', label: 'Play'}, {id: 'pass', label: 'Pass'}], id: `c${s.round}`, team: teamInfo(p)} : wait(p, p.team === s.choice.team ? 'Captain is choosing' : 'Winners are choosing', '🤔'); break;
+          a = s.choice.voter === id ? {mode: 'vote', prompt: 'You won the face-off', choices: [{id: 'play', label: 'PLAY', emoji: '▶️', tone: 'go', desc: 'Your team answers the board'}, {id: 'pass', label: 'PASS', emoji: '⏭️', tone: 'skip', desc: 'Hand the board to the other team'}], timer: secs, timerTotal: T.choice, id: `c${s.round}`, team: teamInfo(p)} : wait(p, p.team === s.choice.team ? 'Captain is choosing' : 'Winners are choosing', '🤔'); break;
         case 'play':
-          a = s.play.actor === id ? {mode: 'type', prompt: q.text, maxLen: 40, timer: secs, id: `p${s.round}${s.play.turn}`, team: teamInfo(p), hint: `${MAX_STRIKES - s.strikes} strikes left`, ...(s.pending || s.then ? {locked: true} : {})}
+          a = s.play.actor === id ? {mode: 'type', prompt: q.text, maxLen: 40, timer: secs, id: `p${s.round}${s.play.turn}${s.retries}`, team: teamInfo(p), hint: note(id) || strikesLeft(s), ...(s.pending || s.then ? {locked: true} : {})}
             : p.team === s.play.team ? wait(p, 'Your team is up', '✋', `${P(s, s.play.actor).name} is answering`) : wait(p, 'Stay quiet', '🤫', 'Maybe they will strike out'); break;
         case 'stealpick':
-          a = s.steal.voter === id ? {mode: 'vote', prompt: 'Who steals?', choices: members(s, s.steal.team).map(m => ({id: m, label: P(s, m).name})), id: `s${s.round}`, team: teamInfo(p)}
+          a = s.steal.voter === id ? {mode: 'vote', prompt: 'Who steals?', choices: members(s, s.steal.team).map(m => ({id: m, label: P(s, m).name})), timer: secs, timerTotal: T.stealPick, id: `s${s.round}`, team: teamInfo(p)}
             : wait(p, p.team === s.steal.team ? 'Captain picks the stealer' : 'Steal chance coming', '🦝'); break;
         case 'steal':
-          a = s.steal.pid === id ? {mode: 'type', prompt: q.text, maxLen: 40, timer: secs, id: `t${s.round}`, team: teamInfo(p), hint: 'ONE answer. Make it count.', ...(s.pending || s.then ? {locked: true} : {})}
+          a = s.steal.pid === id ? {mode: 'type', prompt: q.text, maxLen: 40, timer: secs, id: `t${s.round}${s.retries}`, team: teamInfo(p), hint: note(id) || 'ONE answer. Make it count.', ...(s.pending || s.then ? {locked: true} : {})}
             : p.team === s.steal.team ? wait(p, 'Your steal chance', '🦝', `${P(s, s.steal.pid).name} is answering`) : wait(p, 'Hold your breath', '😬'); break;
         case 'fma': case 'fmb': {
           const who = s.fm.who[s.phase === 'fma' ? 0 : 1];
           if (who === id) {
             const dup = last?.dup && last.seq === s.seq;
-            a = {mode: 'type', prompt: s.fm.qs[Math.min(s.fm.qi, 4)], maxLen: 30, timer: secs, id: `m${s.phase}${s.fm.qi}`, team: teamInfo(p), sub: `Question ${Math.min(s.fm.qi + 1, 5)} of 5`, hint: dup ? 'Someone already said that!' : 'Quick: first thing that comes to mind', ...(s.fm.qi >= 5 ? {locked: true} : {})};
+            a = {mode: 'type', prompt: s.fm.qs[Math.min(s.fm.qi, 4)].text, maxLen: 30, timer: secs, id: `m${s.phase}${s.fm.qi}`, team: teamInfo(p), sub: `Question ${Math.min(s.fm.qi + 1, 5)} of 5`, hint: dup ? 'Someone already said that!' : 'Quick: first thing that comes to mind', ...(s.fm.qi >= 5 ? {locked: true} : {})};
           } else a = s.fm.who.includes(id) ? wait(p, 'Ears covered!', '🙉', 'No peeking at the TV') : wait(p, 'Fast Money', '💸', 'Shhh, no hints'); break;
         }
         case 'fmswap': a = wait(p, s.fm.who.includes(id) ? 'Ears covered!' : 'Fast Money', '🙉', 'Next player up'); break;
@@ -552,10 +527,10 @@
       }
       out[id] = {answer: a};
     }
-    out._default = {answer: {mode: 'wait', emoji: '📺', text: 'Watch the TV'}};
+    out._default = {answer: {mode: 'wait', emoji: '📺', text: 'Game in progress', sub: "You're in the next game"}};
     return out;
   }
 
-  const api = {create, step, command, view, lens, drain, setAuto, match, norm, cpuGuess, T, GOAL, MULT, QUESTIONS, mulberry, WILD};
+  const api = {cleanText, create, step, command, view, lens, drain, setAuto, match, norm, cpuGuess, T, GOAL, MULT, QUESTIONS, mulberry, WILD};
   if (typeof module !== 'undefined') module.exports = api; else window.feud = api;
 })();

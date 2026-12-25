@@ -41,15 +41,16 @@
     root.querySelector('.front b').textContent = rank;
     return root;
   }
-  function setTile(node, a) {
+  function setTile(node, a, color) {
     const card = node.firstElementChild;
     node.classList.toggle('empty', !a);
-    if (!a) { card.classList.remove('flipped', 'rest', 'team0', 'team1'); return; }
+    if (!a) { card.classList.remove('flipped', 'rest', 'team0', 'team1', 'owned'); return; }
     const txt = node.querySelector('.txt'), len = (a.text ?? '').length;
     txt.textContent = a.text ?? '';
     txt.className = 'txt' + (len > 20 ? ' l' : len > 13 ? ' m' : '');
     node.querySelector('.pts').textContent = a.points ?? '';
     card.classList.toggle('rest', Boolean(a.rest));
+    card.classList.toggle('owned', Boolean(color && a.pid)); if (color) card.style.setProperty('--pc', color); else card.style.removeProperty('--pc');
     card.classList.toggle('team0', a.team === 0); card.classList.toggle('team1', a.team === 1);
     card.classList.toggle('flipped', a.text !== null);
   }

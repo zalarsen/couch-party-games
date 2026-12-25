@@ -24,13 +24,19 @@
   const chips = new Map(), teamEls = [];
   let fmBuilt = null, resultsShown = false;
   let setClock, confetti;
+  const timers = new Set();         // every setTimeout the page starts, so a new game or a quit never leaves one behind
+  const later = (fn, ms) => { const id = setTimeout(() => { timers.delete(id); try { fn(); } catch (e) { fail(e); } }, ms); timers.add(id); return id; };
+  const clearTimers = () => { for (const id of timers) clearTimeout(id); timers.clear(); };
+  const seqSeen = new Map(), burst = new Map();   // phone index -> last seq / recent message times
+  let errorTimes = [], faults = 0, stepFails = 0;
 
   // ---------- seats ----------
   const phoneLabel = index => typeof index === 'number' ? window.couchJoinstick?.label(index) : undefined;
   const phoneColor = index => { const p = window.couchJoinstick?.profile?.(index); return p?.accent || p?.color || null; };
   function syncSeats() {
     const present = new Set();
-    for (const pad of gameControllerInputs()) if (phoneLabel(pad.index) !== undefined) present.add(pad.index);
+    const slotOf = pad => window.couchJoinstick?.slot?.(pad.index) ?? pad.index;   // join order, not the order phones reconnected
+    for (const pad of gameControllerInputs().slice().sort((a, b) => slotOf(a) - slotOf(b))) if (phoneLabel(pad.index) !== undefined) present.add(pad.index);
     if (mode === 'lobby') {
       for (let i = seats.length - 1; i >= 0; i--) if (seats[i].index != null && !present.has(seats[i].index)) seats.splice(i, 1);
       if (keysSeat && !seats.find(s => s.key === 'keys')) seats.unshift(seat({key: 'keys', index: null, cpu: false, name: 'YOU'}));
@@ -39,8 +45,11 @@
       while (cpus.length > cpuCount || seats.length > MAX_PLAYERS && cpus.length) seats.splice(seats.indexOf(cpus.pop()), 1);
       while (seats.length < MAX_PLAYERS && seats.filter(s => s.cpu).length < cpuCount) seats.push(seat({key: 'c' + seats.length + Math.random(), index: null, cpu: true, name: CPU_NAMES[seats.filter(s => s.cpu).length % 8]}));
     }
-    for (const s of seats) if (s.index != null) { const n = phoneLabel(s.index); if (n) s.name = n.toUpperCase().slice(0, 12); s.color = phoneColor(s.index) || s.color; }
-    seats.forEach((s, i) => { s.color ||= PALETTE[i % 8]; });
+    for (const s of seats) if (s.index != null) { const n = phoneLabel(s.index); if (n) s.name = sim.cleanText(n.toUpperCase(), 12) || s.name; s.own = phoneColor(s.index) || null; }
+    // every player gets their own colour: the phone's profile colour, or the next free palette colour when two seats would share one (CPUs always take a free one)
+    const taken = new Set();
+    for (const s of seats) { const c = s.own?.toLowerCase(); if (c && !taken.has(c)) { s.color = s.own; taken.add(c); } else s.color = null; }
+    for (const s of seats) if (!s.color) { s.color = PALETTE.find(c => !taken.has(c)) || PALETTE[seats.indexOf(s) % 8]; taken.add(s.color.toLowerCase()); }
     // two seats with the same name read as one player: number them
     const names = new Map();
     for (const s of seats) { const n = names.get(s.base ?? s.name) ?? 0; names.set(s.base ?? s.name, n + 1); }
@@ -85,7 +94,7 @@
     $('#start').style.opacity = n < 2 ? .5 : 1;
     $('#quick').setAttribute('aria-pressed', String(quick));
     $('#quick').firstChild.textContent = quick ? 'Quick game ✓ ' : 'Quick game ';
-    $('#cpu').disabled = seats.length >= MAX_PLAYERS && cpuCount <= seats.filter(s => s.cpu).length;
+    $('#cpu').disabled = seats.length >= MAX_PLAYERS;
     if (DEMO && seats.length >= 2 && !autoStartAt) autoStartAt = performance.now() + 1500;
     if (autoStartAt && performance.now() > autoStartAt) { autoStartAt = 0; start(); }
   }
@@ -103,6 +112,7 @@
     // keep both teams populated
     if (!seats.some(s => s.team === 0)) seats[0].team = 0;
     if (!seats.some(s => s.team === 1)) seats[seats.length - 1].team = 1;
+    clearTimers(); seqSeen.clear(); burst.clear(); stepFails = 0; gone.clear();
     byPid.clear(); bySeatIndex.clear();
     const roster = seats.map(s => { const id = pidOf(s); byPid.set(id, s); if (s.index != null) bySeatIndex.set(s.index, id); return {id, name: s.shown, cpu: s.cpu, team: s.team}; });
     state = sim.create(roster, {quick, seed: Math.floor(Math.random() * 1e9)});
@@ -114,6 +124,7 @@
     sounds.play('round');
   }
   function toLobby() {
+    clearTimers(); seqSeen.clear(); burst.clear();
     mode = 'lobby'; state = null; paused = false; autoStartAt = 0;
     $('#game').hidden = true; $('#results').hidden = true; $('#paused').hidden = true; $('#menu').hidden = false;
     for (const el of ['#survey', '#bigx', '#announce']) $(el).classList.remove('on');
@@ -122,7 +133,7 @@
     document.body.classList.remove('fast');
     lenses = {};
   }
-  function playAgain() { if (mode === 'play' && state?.phase === 'over') { toLobby(); start(); } }
+  function playAgain() { if (mode === 'play' && state?.phase === 'over') { toLobby(); syncSeats(); start(); } }   // syncSeats drops phones that left during the game
 
   // ---------- board ----------
   function buildTeams() {
@@ -150,24 +161,33 @@
   const tiles = () => [...$('#board').children];
 
   // ---------- phone messages ----------
+  // Everything a phone sends is untrusted: wrong types, floods, replays and out-of-order seq are dropped before the engine sees them.
   window.couchJoinstick?.onStudioMessage((index, msg) => {
-    if (mode !== 'play' || !state || paused || !msg) return;
+    if (mode !== 'play' || !state || paused || !msg || typeof msg !== 'object') return;
     const pid = bySeatIndex.get(index);
     if (!pid) return;
-    if (msg.type === 'submit' && typeof msg.text === 'string') command({type: 'answer', pid, text: msg.text});
+    const now = performance.now(), recent = (burst.get(index) || []).filter(t => now - t < 1000);
+    if (recent.length >= 12) return;
+    burst.set(index, [...recent, now]);
+    const prev = seqSeen.get(index);
+    if (typeof msg.seq === 'number') {
+      // a rejoined phone restarts its counter, so an old seq only counts as stale when it arrives right behind a newer one
+      if (prev && msg.seq <= prev.seq && now - prev.at < 5000) return;
+      seqSeen.set(index, {seq: msg.seq, at: now});
+    }
+    if (msg.type === 'ready' || msg.type === 'resume') command({type: 'resume', pid});   // "A CPU is playing for you: tap to take over"
+    else if (msg.type === 'submit' && typeof msg.text === 'string') command({type: 'answer', pid, text: msg.text.slice(0, 200)});
     else if (msg.type === 'buzz') command({type: 'buzz', pid});
-    else if (msg.type === 'pick') command({type: 'vote', pid, id: msg.id});
+    else if (msg.type === 'pick' && (typeof msg.id === 'string' || typeof msg.id === 'number')) command({type: 'vote', pid, id: msg.id});
   });
-  function command(c) { if (!state) return false; sounds.resume(); return sim.command(state, c); }
+  function command(c) { if (!state) return false; sounds.resume(); try { return sim.command(state, c); } catch (e) { fail(e); return false; } }
 
   // ---------- presentation ----------
-  let announceTimer = 0;
   function announce(html, color, seconds = 2) {
     const node = $('#announce');
     node.replaceChildren(...[].concat(html).map(h => typeof h === 'string' ? document.createTextNode(h) : h));
     node.style.setProperty('--c', color || '#ffd166'); node.style.setProperty('--dur', seconds + 's');
     node.classList.remove('on'); void node.offsetWidth; node.classList.add('on');
-    clearTimeout(announceTimer);
   }
   const small = text => gameElement('small', {text});
   const teamName = i => state.teams[i].name;
@@ -187,11 +207,12 @@
         if (delay) { $('#survey').classList.remove('on'); void $('#survey').offsetWidth; $('#survey').classList.add('on'); }
         firstFlip = false;
         hideUntil[e.id] = performance.now() + delay * 1000;
-        setTimeout(() => { sounds.play(e.rank === 1 ? 'dingbig' : 'ding'); sounds.play('flip'); const t = tiles()[e.rank - 1]; if (t) { t.classList.remove('pop'); void t.offsetWidth; t.classList.add('pop'); } if (e.rank === 1) confetti.burst(40, innerWidth / 2, innerHeight * .4, .6); }, delay * 1000);
+        later(() => { sounds.play(e.rank === 1 ? 'dingbig' : 'ding'); sounds.play('flip'); const t = tiles()[e.rank - 1]; if (t) { t.classList.remove('pop'); void t.offsetWidth; t.classList.add('pop'); } if (e.rank === 1) confetti.burst(40, innerWidth / 2, innerHeight * .4, .6); }, delay * 1000);
         break;
       }
       case 'restflip': sounds.play('flip'); break;
       case 'reject': haptic(e.pid, [30, 40, 30]); break;
+      case 'dup': haptic(e.pid, [20, 30]); sounds.play('click'); break;
       case 'strike': {
         const bx = $('#bigx'), n = e.steal ? 1 : e.n;
         bx.replaceChildren(...Array.from({length: n}, () => art.icon('x')));
@@ -204,13 +225,13 @@
       case 'rebuzz': announce(['NOBODY GOT IT', small('Buzz again')], '#ffd166', 1.4); break;
       case 'bank': {
         sounds.play('bank'); confetti.burst(50, innerWidth * (e.team ? .8 : .2), innerHeight * .3, .7);
-        const g = teamEls[e.team].gain; g.textContent = `+${e.gain}`; setTimeout(() => { g.textContent = ''; }, 3500);
+        const g = teamEls[e.team].gain; g.textContent = `+${e.gain}`; later(() => { g.textContent = ''; }, 3500);
         announce([`+${e.gain}`, small(`${teamName(e.team)} bank the points`)], TEAM_COLORS[e.team], 2.2);
         break;
       }
       case 'fm': announce(['FAST MONEY', small('Get to 200 points')], '#ffd166', 3); sounds.play('round'); break;
       case 'fmflip': sounds.play(e.points >= 30 ? 'fmbig' : e.points ? 'fmflip' : 'fmzero'); if (e.points >= 30) confetti.burst(30, innerWidth / 2, innerHeight * .5, .5); break;
-      case 'fmdone': setTimeout(() => { sounds.play(e.won ? 'win' : 'sad'); if (e.won) { confetti.burst(220); announce(['200 POINTS!', small('Fast Money jackpot')], '#ffd166', 3); } else announce([`${e.total}`, small('So close. Not 200')], '#ff90bd', 2.6); }, 300); break;
+      case 'fmdone': later(() => { sounds.play(e.won ? 'win' : 'sad'); if (e.won) { confetti.burst(220); announce(['200 POINTS!', small('Fast Money jackpot')], '#ffd166', 3); } else announce([`${e.total}`, small('So close. Not 200')], '#ff90bd', 2.6); }, 300); break;
       case 'over': overAt = performance.now() + 2200; break;
     }
   }
@@ -226,7 +247,7 @@
       case 'buzz': line(name(v.buzzers[0]), ' vs ', name(v.buzzers[1]), small('Captains: BUZZ on your phone!')); break;
       case 'face': line(name(v.actor), v.pending ? '' : small(v.face?.step ? 'Beat that answer' : 'Type your answer')); break;
       case 'choice': line(team(v.choice.team), ' win the face-off', small(`${who(v.choice.voter)} picks Play or Pass`)); break;
-      case 'play': line(name(v.actor), ' is up', small(`${teamName(v.control)} · ${3 - v.strikes} strike${3 - v.strikes === 1 ? '' : 's'} left`)); break;
+      case 'play': line(name(v.actor), ' is up', small(`${teamName(v.control)} · ${v.strikes >= 3 ? 'Strike three!' : `${3 - v.strikes} strike${3 - v.strikes === 1 ? '' : 's'} left`}`)); break;
       case 'stealpick': line(team(v.steal.team), ' can steal!', small(`${who(v.steal.voter)} chooses who answers`)); break;
       case 'steal': line(name(v.actor), ' steals', small('ONE answer for the whole pot')); break;
       case 'rest': case 'bank': line(team(v.bank.team), ` bank ${v.bank.gain}`, v.mult > 1 ? small(`Pot ${v.bank.pot} x ${v.bank.mult}`) : ''); break;
@@ -236,7 +257,7 @@
       case 'fmreveal': line(v.fm.done ? (v.fm.won ? 'JACKPOT!' : 'Not quite') : 'Survey says...'); break;
       default: line('');
     }
-    if (v.pending && v.pending.text) line(small(v.pending.already ? `"${v.pending.text}" is already up there` : `"${v.pending.text}"`));
+    if (v.pending && v.pending.text) line(small(v.pending.retry ? `"${v.pending.text}" is already up there. No strike: try another!` : v.pending.already ? `"${v.pending.text}" is already up there` : `"${v.pending.text}"`));
     else if (v.pending?.afk) line(small('Out of time'));
     return frag;
   }
@@ -251,6 +272,8 @@
     const isFm = v.phase.startsWith('fm') || (v.phase === 'over' && v.fm);
     $('#board').hidden = isFm; $('#fm').hidden = !isFm;
     $('#top').hidden = false;
+    const waiting = gameControllerInputs().filter(p => phoneLabel(p.index) !== undefined && !bySeatIndex.has(p.index)).length;   // phones that joined after the start
+    $('#queue').hidden = !waiting; updateGameText($('#queue'), `${waiting} in next game`);
     $('#pot').hidden = isFm || v.phase === 'intro' || v.phase === 'buzz' || !v.pot; updateGameText($('#pot'), `Pot ${v.pot}${v.mult > 1 ? ` x${v.mult}` : ''}`);
     renderDuel(v);
     updateGameText($('#question'), isFm ? (v.fm && v.phase === 'fmreveal' ? 'FAST MONEY' : v.phase === 'fma' || v.phase === 'fmb' ? v.fm.qs[Math.min(v.fm.qi, 4)] : 'FAST MONEY') : v.question);
@@ -258,14 +281,15 @@
     if (!isFm) tiles().forEach((node, i) => {
       const a = v.answers[i]; if (!a) return;
       const hidden = hideUntil[a.id] && now < hideUntil[a.id];
-      const key = hidden ? 'h' : `${a.revealed}${a.rest}${a.text}`;
-      if (node.dataset.key !== key) { node.dataset.key = key; art.setTile(node, hidden ? {text: null} : a.revealed || a.rest ? a : {text: null}); }
+      const key = hidden ? 'h' : `${a.revealed}${a.rest}${a.text}${a.pid}`;
+      if (node.dataset.key !== key) { node.dataset.key = key; art.setTile(node, hidden ? {text: null} : a.revealed || a.rest ? a : {text: null}, a.pid && byPid.get(a.pid)?.color); }
     });
     // strikes
-    [...$('#strikes').children].forEach((el, i) => { el.classList.toggle('on', i < v.strikes && v.phase !== 'fmintro'); if (!el.firstChild) el.append(art.icon('x')); });
-    $('#strikes').style.visibility = ['play', 'stealpick', 'steal'].includes(v.phase) || v.strikes ? 'visible' : 'hidden';
+    const strikeShown = ['play', 'stealpick', 'steal', 'rest', 'bank'].includes(v.phase) ? v.strikes : 0;   // Fast Money and the results never show the last round's strikes
+    [...$('#strikes').children].forEach((el, i) => { el.classList.toggle('on', i < strikeShown); if (!el.firstChild) el.append(art.icon('x')); });
+    $('#strikes').style.visibility = ['play', 'stealpick', 'steal'].includes(v.phase) || strikeShown ? 'visible' : 'hidden';
     // status line
-    const sayKey = JSON.stringify([v.phase, v.actor, v.pending?.text, v.pending?.already, v.strikes, v.face?.step, v.choice?.team, v.bank?.gain, v.fm?.done, v.fm?.won, v.control, state.clock > 0 && v.phase === 'intro' ? 0 : 1]);
+    const sayKey = JSON.stringify([v.phase, v.actor, v.pending?.text, v.pending?.already, v.pending?.retry, v.strikes, v.face?.step, v.choice?.team, v.bank?.gain, v.fm?.done, v.fm?.won, v.control, state.clock > 0 && v.phase === 'intro' ? 0 : 1]);
     if ($('#say').dataset.key !== sayKey) { $('#say').dataset.key = sayKey; $('#say').replaceChildren(...say(v).map(x => typeof x === 'string' ? document.createTextNode(x) : x)); }
     // clock
     const total = v.total || 1, show = v.t > 0 && ['buzz', 'face', 'choice', 'play', 'stealpick', 'steal', 'fma', 'fmb'].includes(v.phase) && !v.hold;
@@ -454,6 +478,13 @@
   }
   function buildLenses() {
     if (mode === 'lobby') return describeLobby();
+    if (paused) {   // phones stop counting and typing while the TV is paused
+      // every phone gets the big pause card; `keep` tells the phone to hold on to a half-typed answer underneath it
+      const card = {answer: {mode: 'wait', emoji: '⏸️', text: 'Paused', sub: 'Waiting for the host', keep: true}};
+      const out = {_default: card};
+      for (const s of byPid.values()) if (s.index != null) out[s.index] = card;
+      return out;
+    }
     const byId = sim.lens(state), out = {};
     for (const [pid, s] of byPid) if (s.index != null) out[s.index] = byId[pid];
     out._default = byId._default;
@@ -463,31 +494,62 @@
   // ---------- away players ----------
   function coverAway() {
     const present = new Set(gameControllerInputs().filter(p => phoneLabel(p.index) !== undefined).map(p => p.index));
-    for (const [pid, s] of byPid) if (s.index != null) sim.setAuto(state, pid, !present.has(s.index));
+    for (const [pid, s] of byPid) {
+      if (s.index == null) continue;
+      const here = present.has(s.index);
+      sim.setAuto(state, pid, !here);
+      // a phone that reopens its page takes its seat back right away: the CPU stops, and the next describe (sent on every rejoin) carries its screen
+      if (here && gone.has(pid)) command({type: 'resume', pid});
+      if (here) gone.delete(pid); else gone.add(pid);
+    }
   }
+  const gone = new Set();
 
   // ---------- loop ----------
-  let awayAt = 0;
-  function frame(now) {
-    const dt = Math.min(.1, (now - last) / 1000); last = now;
+  function tick(now, dt) {
     syncSeats();
-    if (mode === 'lobby') { renderLobby(); lenses = buildLenses(); }
-    else if (state) {
-      if (!paused) {
-        if (now > awayAt) { awayAt = now + 500; coverAway(); }
-        sim.step(state, dt * FAST);
-        if (KEYS) { /* typed on the TV: nothing to simulate */ }
+    if (mode === 'lobby') { renderLobby(); lenses = buildLenses(); return; }
+    if (!state) return;
+    if (!paused) {
+      coverAway();
+      try { sim.step(state, dt * FAST); stepFails = 0; }
+      catch (e) {
+        fail(e);
+        // a throw inside the engine must not freeze the show: drop the half-finished wait and try the next frame; give up after 30
+        state.then = null; state.pending = null;
+        if (++stepFails > 30) { toLobby(); return; }
       }
-      const v = sim.view(state);
-      for (const e of sim.drain(state)) onEvent(e, v);
-      render(v, dt, now);
-      lastView = v;
-      lenses = buildLenses();
-      if (v.phase === 'over' && !overAt && !resultsShown) overAt = now + 2200;
-      if (overAt && now > overAt) { overAt = 0; resultsShown = true; showResults(v); }
     }
+    const v = sim.view(state);
+    for (const e of sim.drain(state)) onEvent(e, v);
+    if (faults > 0) { faults--; throw new Error('injected render fault'); }
+    render(v, dt, now);
+    lastView = v;
+    lenses = buildLenses();
+    if (v.phase === 'over' && !overAt && !resultsShown) overAt = now + 2200;
+    if (overAt && now > overAt) { overAt = 0; resultsShown = true; showResults(v); }
+  }
+  function frame(now) {
+    const dt = Math.min(.1, Math.max(0, (now - last) / 1000)); last = now;
+    try { tick(now, dt); }
+    catch (e) { fail(e); recover(); }
     requestAnimationFrame(frame);
   }
+  // Error boundary: log, tell the room, rebuild the board from the engine state and keep going. Too many in a row sends everyone back to the lobby.
+  function fail(e) {
+    console.error('[feud]', e);
+    const now = performance.now();
+    errorTimes = [...errorTimes.filter(t => now - t < 5000), now];
+    const oops = $('#oops'); if (oops) { oops.hidden = false; oops.textContent = 'Hiccup! Recovering...'; clearTimeout(oops._t); oops._t = setTimeout(() => { oops.hidden = true; }, 2500); }
+  }
+  function recover() {
+    try {
+      if (errorTimes.length > 20) { errorTimes = []; toLobby(); return; }
+      if (mode === 'play' && state) { buildTeams(); buildBoard(state.q); fmBuilt = null; lastView = null; duelKey = ''; for (const el of ['#survey', '#bigx', '#announce']) $(el).classList.remove('on'); }
+    } catch (e) { console.error('[feud] recover failed', e); try { toLobby(); } catch { /* nothing left to do */ } }
+  }
+  addEventListener('error', event => fail(event.error || event.message));
+  addEventListener('unhandledrejection', event => fail(event.reason));
 
   function init() {
     art.marquee($('#bulbs'));
@@ -497,5 +559,5 @@
     requestAnimationFrame(frame);
   }
   init();
-  window.feudDebug = {get state() { return state; }, start, seats, command: c => command(c), get paused() { return paused; }};
+  window.feudDebug = {get state() { return state; }, start, seats, fault(n = 1) { faults = n; }, get timers() { return timers.size; }, errors: () => errorTimes.length, command: c => command(c), get paused() { return paused; }};
 })();

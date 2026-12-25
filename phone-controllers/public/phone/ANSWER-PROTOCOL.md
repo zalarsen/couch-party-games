@@ -15,19 +15,24 @@ couchJoinstick.describe(() => ({
 
 Common to every mode: `team: {name, color: '#hex', icon: '🍕'}` (colored chip), `locked: true` (all inputs disabled, nothing is sent), `hint` (small line), `id` (any value; when `id`, `prompt` or `mode` changes the phone clears the typed draft).
 
+Optional, any mode (older hosts such as Feud Night just omit them; unknown fields are ignored):
+- `badge: {icon: '⚡', text: 'SPEED ROUND', sub: 'Fast! Only 10 seconds', color: '#ffd23f'}`: a colored strip with an icon, a title and a one-line rule at the top of the screen. Krillion marks Crowd Pleaser, Speed and Double Weird rounds with a different color each.
+- `hintFor: 'text'` (`type` mode): `hint` belongs to that rejected text and is hidden as soon as the input differs from it, so a stale "A little longer?" never sits over new typing.
+- `persist: true` (`type` mode): the typed draft is saved to sessionStorage per page and `id`+`prompt`, restored after a reload and removed on submit.
+
 | mode | fields |
 |---|---|
-| `wait` | `emoji`, `text` ("Watch the TV", "Waiting for others…", "Your team is up"), `sub` |
-| `type` | `prompt`, `maxLen` (default 40, max 120), `placeholder`, `chips: ['Pepperoni', ...]` (up to 8 tap-to-fill), `timer` (seconds left, phone counts down locally), `timerTotal` (ring size; default is the largest `timer` seen this screen), `answered` (`true` or the accepted text: shows the locked-in screen), `canEdit` (answered screen offers Edit, which sends another `submit`), `hint` |
+| `wait` | `emoji`, `text` ("Watch the TV", "Waiting for others…", "Your team is up"), `sub`, `action: {label, type: 'ready'}` (a button that sends `ready`, e.g. "Take over"), `keep: true` (an overlay such as a pause card: drawn huge, and the phone keeps its half-typed answer for when the real screen returns) |
+| `type` | `prompt`, `maxLen` (default 40, max 120), `placeholder`, `chips: ['Pepperoni', ...]` (up to 8 tap-to-fill), `timer` (seconds left, phone counts down locally), `timerTotal` (ring size; default is the largest `timer` seen this screen), `sub` (small line under the prompt, e.g. "Question 2 of 5"), `answered` (`true` or the accepted text: shows the locked-in screen), `canEdit` (answered screen offers Edit, which sends another `submit`), `hint` |
 | `buzz` | `prompt` (small), `label` (default BUZZ), `timer`, `result`: `'pressed'` \| `'won'` (green) \| `'lost'` (red, button disabled) |
-| `vote` | `answer` (the text to judge, big) with the Legit / Nope buttons, or `choices: [{id, label}]` for a pick list; `prompt`, `id` (echoed back in the vote), `voted` (`true`, `'ok'`/`'no'` or the picked choice id: shows "Voted"), `locked` closes voting |
+| `vote` | `answer` (the text to judge, big) with the Legit / Nope buttons, or `choices: [{id, label, emoji?, desc?, tone?: 'go'|'skip'}]` for a pick list (`emoji`/`desc` make a big two-line button, `tone` colours it green or amber); `timer` draws the countdown ring; `prompt`, `id` (echoed back in the vote), `voted` (`true`, `'ok'`/`'no'` or the picked choice id: shows "Voted"), `locked` closes voting |
 | `ready` | `prompt`, `ready: true` (shows "Ready ✓") |
 
 Because the host dedupes by JSON, a changing `timer` is re-sent on each change. Send it once at the start of a round for a smooth local countdown, or every second if you want it exact after a rejoin.
 
 ## Phone to TV: `couchJoinstick.onStudioMessage((playerIndex, msg) => ...)`
 
-`msg` is the inner object (the host unwraps `{answer: ...}` for both keys). Every message has an increasing `seq` per phone.
+`msg` is the inner object (the host unwraps `{answer: ...}` for both keys). Every message has an increasing `seq` per phone (it starts at the phone's clock, so it keeps increasing across a reload; compare, never assume it starts at 1). While the phone is disconnected nothing is sent and the submit button asks the player to tap again.
 
 | `msg.type` | extra fields |
 |---|---|

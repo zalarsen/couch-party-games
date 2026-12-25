@@ -10,6 +10,8 @@
   const keysN = params.has('keys') ? (Number(params.get('keys')) > 1 ? num('keys', 3, 2, 8) : 3) : 0;
   const fast = params.has('fast') ? num('fast', 4, 1, 12) : 1;
   const palette = ['#65e7cb', '#ff90bd', '#ffda74', '#7abaff', '#b4ee78', '#ffab73', '#be99ff', '#f5f0e3'];
+  const SAME = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+  const botYes = params.get('votes') === 'no' ? 0 : .8;   // ?votes=no makes bots ban every lone answer (debug)
   const botNames = ['LUNA', 'ZED', 'PIP', 'MOTH', 'ROOK', 'SABLE', 'BEA', 'CAL'];
   const sounds = window.krillionAudio();
   const art = window.krillionArt($('#sky'));
@@ -21,15 +23,15 @@
   $('#logo-krill').innerHTML = window.krillionArt.krill('#ff5fa2');
 
   let mode = 'lobby', paused = false, st = null, cast = [], rounds = 8, last = performance.now(), focusId = null, autoAt = 0, seed = 0, brand = Math.random;
-  let lenses = {}, scoreAnim = null, hintNote = '', hintUntil = 0, prevPhase = '', prevSub = '';
+  let holdAuto = false, emptyAt = 0, lenses = {}, scoreAnim = null, hintNote = '', hintUntil = 0, prevPhase = '', prevSub = '';
   const seats = new Map(), byIndex = new Map(), held = new Set();
   const cardEls = new Map(), tokenEls = new Map();
 
   // ---------- seats ----------
-  const phoneName = index => String(window.couchJoinstick?.label(index) ?? 'Player').toUpperCase().slice(0, 12);
+  const phoneName = index => [...String(window.couchJoinstick?.label(index) ?? '').replace(/[\p{Cf}\p{Cc}]/gu, '').trim().toUpperCase()].slice(0, 12).join('') || 'PLAYER';
   function addSeat(key, kind, index, name) {
     if (seats.size >= 8 || seats.has(key)) return seats.get(key);
-    const seat = {key, kind, index, id: 's' + seats.size, order: seats.size, name, ready: false, away: false, color: palette[seats.size % 8]};
+    const seat = {key, kind, index, id: 's' + seats.size, order: seats.size, name, ready: false, away: false, accent: null, color: palette[seats.size % 8]};
     seats.set(key, seat);
     if (typeof index === 'number') byIndex.set(index, seat);
     return seat;
@@ -38,18 +40,30 @@
   if (demo) for (let i = 0; i < demo; i++) addSeat('bot' + i, 'bot', 'bot' + i, botNames[i]);
   if (keysN) for (let i = 0; i < keysN; i++) addSeat('kb' + i, 'kb', 'kb' + i, 'KEYS ' + (i + 1));
 
+  // Every player gets a distinct colour: a profile accent is kept unless an earlier seat already has it (phones that kept the default look alike), then the palette by seat order.
+  function uniqueColors() {
+    const used = [];
+    for (const seat of [...seats.values()].sort((a, b) => a.order - b.order)) {
+      let c = seat.accent && !used.some(u => SAME(u, seat.accent)) ? seat.accent : palette[seat.order % 8];
+      if (used.some(u => SAME(u, c))) c = palette.find(p => !used.some(u => SAME(u, p))) || c;
+      seat.color = c; used.push(c);
+    }
+  }
   function syncPhones() {
     const present = new Set();
-    for (const pad of gameControllerInputs()) if (typeof pad.index === 'number' && window.couchJoinstick?.reserved(pad.index)) present.add(pad.index);
+    // join order = relay seat number (pad indexes follow the order phones reconnected when the game loaded)
+    const slotOf = pad => window.couchJoinstick?.slot?.(pad.index) ?? pad.index;
+    for (const pad of gameControllerInputs().slice().sort((a, b) => slotOf(a) - slotOf(b))) if (typeof pad.index === 'number' && window.couchJoinstick?.reserved(pad.index)) present.add(pad.index);
     for (const index of present) {
       let seat = byIndex.get(index);
       if (!seat && mode === 'lobby') { seat = addSeat('ph' + index, 'phone', index, phoneName(index)); if (seat) sounds.play('join'); }
       if (seat) {
         seat.name = phoneName(index);
         const accent = window.couchJoinstick?.profile(index)?.accent;
-        if (accent) seat.color = accent;
+        if (accent) seat.accent = accent;
       }
     }
+    if (mode === 'lobby') uniqueColors();
     for (const seat of [...seats.values()]) {
       if (seat.kind !== 'phone') continue;
       seat.away = !present.has(seat.index);
@@ -65,26 +79,27 @@
     if (msg.type === 'ready' && mode === 'lobby') { seat.ready = true; sounds.play('lock'); return; }
     if (mode !== 'play' || !st || !cast.includes(seat)) return;
     if (msg.type === 'submit') submit(seat, msg.text);
-    else if (msg.type === 'vote' && st.phase === 'vote' && (msg.id == null || msg.id === 'v' + st.queue[st.cur]?.id)) sim.command(st, {type: 'vote', id: seat.id, ok: msg.ok === true});
+    // a vote must name the group it judges: a late tap for the previous group must not count for this one
+    else if (msg.type === 'vote' && !paused && st.phase === 'vote' && msg.id === 'v' + st.queue[st.cur]?.id) sim.command(st, {type: 'vote', id: seat.id, ok: msg.ok === true});
   });
   function submit(seat, text) {
     if (paused) return {ok: false, hint: 'Paused'};
     const result = sim.command(st, {type: 'submit', id: seat.id, text});
-    if (result.ok) { delete st.hints?.[seat.id]; sounds.play('lock'); } else sim.setHint(st, seat.id, result.hint || 'Try again');
+    if (result.ok) { delete st.hints?.[seat.id]; sounds.play('lock'); } else sim.setHint(st, seat.id, result.hint || 'Try again', text);
     return result;
   }
   function describe() {
-    const out = {_default: {answer: {mode: 'wait', emoji: '📺', text: 'Watch the TV', sub: mode === 'lobby' ? 'The game is full' : 'Next game soon'}}};
+    const out = {_default: {answer: {mode: 'wait', emoji: '📺', text: mode === 'lobby' ? 'Watch the TV' : 'Game in progress', sub: mode === 'lobby' ? 'The game is full' : "Krillion is being played. You'll be in the next game"}}};
     for (const seat of seats.values()) {
       if (seat.kind !== 'phone') continue;
       const team = {name: seat.name, color: seat.color};
       if (mode === 'lobby') out[seat.index] = {answer: {mode: 'ready', id: 'lobby', team, prompt: 'Tap when you are ready', ready: seat.ready}};
       else if (mode === 'play' && st && cast.includes(seat)) {
         const lens = sim.lens(st, seat.id);
-        if (paused) Object.assign(lens.answer, {locked: true, hint: 'Paused'});
+        if (paused) { Object.assign(lens.answer, {locked: true, hint: 'Paused'}); delete lens.answer.hintFor; }
         out[seat.index] = lens;
       } else if (mode === 'final') out[seat.index] = {answer: {mode: 'wait', emoji: '🏆', text: 'Thanks for playing!', sub: 'Look at the TV', team}};
-      else out[seat.index] = {answer: {mode: 'wait', emoji: '📺', text: 'Next game soon', team}};
+      else out[seat.index] = {answer: {mode: 'wait', emoji: '📺', text: 'Game in progress', sub: "You'll be in the next game", team}};
     }
     return out;
   }
@@ -120,7 +135,7 @@
     if (event.code === 'Enter' && !event.target.closest?.('button, a')) { if (mode === 'lobby') start(); else if (mode === 'final') again(); else if (mode === 'play') skip(); }
     if (event.code === 'Space' && mode === 'play' && !event.target.closest?.('button, a')) { event.preventDefault(); skip(); }
     if (event.code === 'Escape' || event.code === 'KeyP') pause();
-    if (event.code === 'KeyJ' && mode === 'play' && st) sim.command(st, {type: 'host', op: st.queue[st.cur]?.ids.length > 1 ? 'split' : 'merge'});
+    if (event.code === 'KeyJ' && mode === 'play' && st && !paused) sim.command(st, {type: 'host', op: st.queue[st.cur]?.ids.length > 1 && !sim.mergeHint(st) ? 'split' : 'merge'});
   });
   addEventListener('pointerdown', () => sounds.resume());
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
@@ -143,13 +158,22 @@
   function pause(value = !paused) {
     if (mode !== 'play') return;
     paused = value; $('#paused').hidden = !paused;
+    if (st) st.hints = {};   // a bounce hint never survives a pause
+    if (!paused) { holdAuto = false; $('#paused-title').textContent = 'Paused'; }
+  }
+  // One player left (everyone else dropped) cannot judge or be matched: the game waits for a phone to come back, then gives up and returns to the lobby.
+  function watchPlayers(now) {
+    const live = cast.filter(s => !s.away).length;
+    if (live >= 2) { if (holdAuto) pause(false); emptyAt = 0; return; }
+    if (!paused) { pause(true); holdAuto = true; $('#paused-title').textContent = 'Waiting for players…'; }
+    if (holdAuto) { emptyAt ||= now; if (now - emptyAt > 60000) { emptyAt = 0; toLobby(); } }
   }
 
   // ---------- screens ----------
   const screens = ['#lobby', '#game', '#scores', '#final'];
   const show = id => { for (const s of screens) $(s).hidden = s !== id; };
   function toLobby() {
-    mode = 'lobby'; paused = false; st = null; cast = []; $('#paused').hidden = true; show('#lobby');
+    mode = 'lobby'; paused = false; holdAuto = false; emptyAt = 0; $('#paused-title').textContent = 'Paused'; st = null; cast = []; $('#paused').hidden = true; show('#lobby');
     for (const seat of seats.values()) seat.ready = false;
     if (demo || keysN) for (const seat of seats.values()) seat.away = false;
     document.body.dataset.kind = 'normal'; art.speed = 1;
@@ -162,20 +186,29 @@
     if (mode !== 'lobby' && mode !== 'final') return;
     let seen = [];
     try { seen = JSON.parse(localStorage.getItem('krillion-seen') || '[]'); } catch { /* private mode */ }
+    if (!Array.isArray(seen)) seen = [];
     seed = Number(params.get('seed')) || (Math.random() * 1e9 | 0);
     brand = sim.rng(seed + 99);
     cast = list; for (const s of cast) { s.ready = false; s.due = 0; }
     const kinds = params.get('kinds')?.split(',').filter(k => sim.KINDS[k]);
     st = sim.create(cast.map(s => ({id: s.id, name: s.name, color: s.color, cpu: s.kind === 'bot'})), {rounds, seed, exclude: seen, kinds: kinds?.length ? Array.from({length: rounds}, (_, i) => kinds[i] || 'normal') : undefined});
     st.hints = {};
-    try { localStorage.setItem('krillion-seen', JSON.stringify(seen.concat(st.prompts.map(p => p.id)).slice(-100))); } catch { /* private mode */ }
-    mode = 'play'; paused = false; scoreAnim = null; focusId = null;
+    try { localStorage.setItem('krillion-seen', JSON.stringify(seen.concat(st.prompts.map(p => p.id)).slice(-Math.max(0, sim.cards.PROMPTS.length - 60)))); } catch { /* private mode */ }
+    mode = 'play'; paused = false; holdAuto = false; emptyAt = 0; scoreAnim = null; focusId = null;
     onRound(); prevPhase = st.phase; onPhase();
   }
-  function again() { if (mode === 'final') { mode = 'lobby'; start(); } }
+  function again() { if (mode === 'final') { toLobby(); start(); } }   // via the lobby, so a failed start (a phone left) still shows the lobby
   function note(text) { hintNote = text; hintUntil = performance.now() + 2500; }
 
+  // Root cause of "BANNED at the start of the next round": #stamp keeps its .show.banned class after its animation ends, and display:none on #game (the scores screen)
+  // cancels the animation, so it replays from the top when #game comes back. The vote box and tallies were also only refreshed in phases that skip the intro. Blank it all.
+  function clearRoundView() {
+    $('#stamp').className = ''; $('#stamp-t').textContent = ''; $('#stamp-s').textContent = '';
+    $('#empty').hidden = true; $('#votebox').hidden = true; $('#vote-fill').style.width = '0%'; $('#vote-yes b').textContent = $('#vote-no b').textContent = '0';
+    $('#meter').classList.remove('banned', 'pending'); $('#clock').classList.remove('late'); $('#snoozed').textContent = ''; $('#jhint').hidden = true;
+  }
   function onRound() {
+    clearRoundView();
     const r = st.round;
     document.body.dataset.kind = r.kind;
     art.speed = r.kind === 'speed' ? 3 : 1;
@@ -197,6 +230,7 @@
   function onPhase() {
     const phase = st.phase;
     $('#game').dataset.phase = phase;
+    if (phase === 'scores' || phase === 'over') clearRoundView();
     if (phase === 'scores') { buildScores(); show('#scores'); }
     else if (phase === 'over') { buildFinal(); show('#final'); mode = 'final'; }
     else show('#game');
@@ -217,7 +251,8 @@
         case 'reveal': focusId = e.cluster; sounds.play('whoosh'); setMeter(null, true); break;
         case 'vote': setMeter(3, false, true); break;
         case 'verdict': verdict(e); break;
-        case 'merge': case 'split': rebuildCards(); sounds.play('swap'); if (e.t === 'merge') focusId = e.cluster; { const c = st.queue[st.cur]; setMeter(c ? TIER[c.tier] : null); } break;
+        case 'merge': case 'split': $('#stamp').className = ''; rebuildCards(); sounds.play('swap'); if (e.t === 'merge') focusId = e.cluster; { const c = st.queue[st.cur]; setMeter(c ? TIER[c.tier] : null); } break;
+        case 'empty': sounds.play('bounce'); break;
         case 'over': sounds.play('win'); break;
       }
     }
@@ -246,11 +281,18 @@
   function stamp(kind, text, sub) {
     const node = $('#stamp');
     node.className = ''; void node.offsetWidth; node.classList.add('show', kind);
+    const live = cardEls.get(st?.queue[st.cur]?.id);
+    if (live && $('#cards').children.length > 6) {   // 7 or 8 cards: stamp the card itself, small, so it cannot hide another player's answer
+      const g = $('#game').getBoundingClientRect(), r = live.getBoundingClientRect();
+      node.style.setProperty('--sx', r.left + r.width / 2 - g.left + 'px'); node.style.setProperty('--sy', r.bottom - g.top + 'px'); node.dataset.dense = '';
+    } else delete node.dataset.dense;
     $('#stamp-t').textContent = text; $('#stamp-s').textContent = sub;
   }
 
   // ---------- reveal cards ----------
   const TAGS = {basic: 'BASIC', shared: 'MATCH', krillion: 'KRILLION', banned: 'BANNED', crowd: 'CROWD', solo: 'SOLO'};
+  // In Crowd Pleaser a list match is a MATCH with the crowd's favourites, never "BASIC"
+  const tagFor = c => st.round.kind === 'crowd' && c.verdict === 'basic' ? 'MATCH' : TAGS[c.verdict] || '';
   function makeCard(c, fresh) {
     const el = gameElement('div', {className: 'card' + (fresh ? ' new' : '')});
     el.append(gameElement('div', {className: 'txt'}), gameElement('div', {className: 'chips'}), gameElement('div', {className: 'pts'}), gameElement('span', {className: 'count'}), gameElement('span', {className: 'tag'}));
@@ -292,7 +334,7 @@
       el.classList.toggle('focus', live);
       el.classList.toggle('pending', live && st.phase === 'vote');
       el.dataset.tier = done ? c.tier : '';
-      if (done) { el.dataset.verdict = c.verdict; updateGameText(el.children[4], TAGS[c.verdict] || ''); } else delete el.dataset.verdict;
+      if (done) { el.dataset.verdict = c.verdict; updateGameText(el.children[4], tagFor(c)); } else delete el.dataset.verdict;
     });
   }
 
@@ -300,7 +342,15 @@
   function renderRound() {
     const phase = st.phase;
     $('#snoozed').textContent = (phase === 'reveal' || phase === 'vote') && st.snoozed.length ? '😴 ' + st.snoozed.map(id => seatById(id).name).join(', ') + ' snoozed' : '';
-    $('#jhint').hidden = !(phase === 'reveal' && st.sub === 'hold');
+    {
+      const jh = $('#jhint'), hint = sim.mergeHint(st), label = hint ? 'merge with "' + hint.text + '"?' : 'split or merge this group';
+      jh.hidden = !(phase === 'reveal' && st.sub === 'hold');
+      if (jh.dataset.label !== label) {
+        jh.dataset.label = label; jh.classList.toggle('maybe', Boolean(hint));
+        const key = text => Object.assign(document.createElement('kbd'), {textContent: text});
+        jh.replaceChildren(key('J'), ' ' + label + ' ', key('Space'), ' skip');
+      }
+    }
     if (phase === 'answer' || phase === 'lock') {
       const left = st.left, total = st.timerTotal;
       $('#ring').style.strokeDashoffset = 100 * (1 - left / total);
@@ -310,6 +360,11 @@
       $('#clock').classList.toggle('late', left <= 5);
     }
     if (phase === 'reveal' || phase === 'vote') syncCards();
+    {   // nobody answered: a beat with a funny line instead of a silent jump to the scores
+      const empty = phase === 'reveal' && st.sub === 'empty', box = $('#empty');
+      box.hidden = !empty; $('#board').hidden = empty;   // the empty beat has the stage to itself
+      if (empty && box.dataset.line !== st.emptyLine) { box.dataset.line = st.emptyLine; $('#empty-line').textContent = st.emptyLine; }
+    }
     // votebox
     const c = st.queue[st.cur], voting = phase === 'vote', judged = phase === 'reveal' && st.sub === 'hold' && c && (c.verdict === 'krillion' || c.verdict === 'banned') && c.yes + c.no > 0;
     $('#votebox').hidden = !(voting || judged);
@@ -339,22 +394,23 @@
   }
 
   // ---------- scores ----------
-  const ROW = 3.9;
+  let ROW = 3.9;
   function buildScores() {
     const rows = sim.standings(st), top = Math.max(100, ...rows.map(r => r.score));
+    ROW = rows.length > 6 ? 3.05 : 3.9;   // eight rows must fit the panel (the 8th used to hang off the bottom)
     const list = $('#score-list');
-    list.style.minHeight = `${rows.length * ROW}rem`;
+    list.style.minHeight = `${rows.length * ROW}rem`; list.style.setProperty('--rh', `${ROW - .2}rem`);
     $('#scores-title').textContent = st.round.n >= st.total ? 'Final round scores' : `After round ${st.round.n}`;
     $('#scores-next').textContent = st.round.n >= st.total ? 'And the winner is…' : `Next: ${KIND_TEXT[st.kinds[st.round.n]] || 'Round ' + (st.round.n + 1)} · press Space to skip`;
     scoreAnim = {t0: performance.now() + 900, rows: []};
     list.replaceChildren(...rows.map(r => {
       const li = gameElement('li', {className: 'srow'}); li.style.setProperty('--d', r.color);
-      li.style.transform = `translateY(${(r.prevRank - 1) * ROW}rem)`;
+      li.style.transform = `translateY(${r.prevPos * ROW}rem)`;   // slots, not ranks: tied players get their own row
       const nm = gameElement('span', {className: 'nm'}); nm.append(gameElement('i'), r.name);
       const bar = gameElement('div', {className: 'bar'}), fill = gameElement('u'); bar.append(fill);
       const sc = gameElement('b', {className: 'sc', text: String(r.score - r.gain)}), gn = gameElement('span', {className: 'gn', text: r.gain ? '+' + r.gain : ''});
       const mv = gameElement('span', {className: 'mv', text: ''});
-      li.append(gameElement('span', {className: 'rk', text: String(r.prevRank)}), nm, bar, sc, gn, mv);
+      li.append(gameElement('span', {className: 'rk', text: r.prevLabel}), nm, bar, sc, gn, mv);
       fill.style.width = ((r.score - r.gain) / top * 100) + '%';
       scoreAnim.rows.push({li, fill, sc, gn, mv, r, top, done: false});
       return li;
@@ -366,10 +422,10 @@
     for (const row of scoreAnim.rows) {
       const {r} = row;
       if (!row.moved) {
-        row.moved = true; row.li.style.transform = `translateY(${(r.rank - 1) * ROW}rem)`; row.fill.style.width = (r.score / row.top * 100) + '%';
-        row.li.classList.toggle('up', r.rank < r.prevRank); row.li.classList.toggle('down', r.rank > r.prevRank); row.li.classList.toggle('lead', r.rank === 1);
+        row.moved = true; row.li.style.transform = `translateY(${r.pos * ROW}rem)`; row.fill.style.width = (r.score / row.top * 100) + '%';
+        row.li.classList.toggle('up', r.rank < r.prevRank); row.li.classList.toggle('down', r.rank > r.prevRank); row.li.classList.toggle('lead', r.rank === 1 && r.score > 0);
         row.mv.textContent = r.rank < r.prevRank ? '▲' + (r.prevRank - r.rank) : r.rank > r.prevRank ? '▼' + (r.rank - r.prevRank) : '';
-        row.li.children[0].textContent = r.rank;
+        row.li.children[0].textContent = r.label;
         if (r.rank !== r.prevRank) sounds.play('swap');
       }
       updateGameText(row.sc, Math.round(r.score - r.gain + r.gain * e));
@@ -385,7 +441,7 @@
     $('#final').style.setProperty('--glow', champs[0]?.color);
     $('#final-list').replaceChildren(...rows.map(r => {
       const li = gameElement('li', {className: st.champions.includes(r.id) ? 'win' : ''}); li.style.setProperty('--d', r.color);
-      li.append(gameElement('b', {text: r.rank}), gameElement('span', {text: r.name}), gameElement('em', {text: r.score}));
+      li.append(gameElement('b', {text: r.label}), gameElement('span', {text: r.name}), gameElement('em', {text: r.score}));
       return li;
     }));
     const nameOf = id => st.players.find(p => p.id === id).name;
@@ -411,7 +467,7 @@
       if (st.phase === 'answer' && st.t >= seat.due && !st.answers[seat.id] && st.left > 0.3) {
         const result = submit(seat, sim.botAnswer(st.round.prompt, brand));
         if (!result.ok) seat.due = st.t + 1.5;
-      } else if (st.phase === 'vote' && st.t >= seat.voteAt && !(seat.id in st.votes)) sim.command(st, {type: 'vote', id: seat.id, ok: brand() < .8});
+      } else if (st.phase === 'vote' && st.t >= seat.voteAt && !(seat.id in st.votes)) sim.command(st, {type: 'vote', id: seat.id, ok: brand() < botYes});
     }
   }
   function lobbyRender() {
@@ -450,10 +506,13 @@
     const real = Math.min(.1, (now - last) / 1000);
     last = now;
     syncPhones();
+    if (mode === 'play') watchPlayers(now);
     if (mode === 'lobby') lobbyRender();
     else if (mode === 'play' || mode === 'final') {
-      if (mode === 'play' && !paused) {
+      if (mode === 'play') {
         for (const seat of cast) if (seat.kind === 'phone') sim.command(st, {type: 'away', id: seat.id, away: seat.away});
+      }
+      if (mode === 'play' && !paused) {
         botsAct();
         let remain = real * fast;
         while (remain > 1e-6 && !st.over) {

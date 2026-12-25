@@ -164,6 +164,8 @@
       return pads;
     },
     reserved(index) { return Boolean(playerAt(index)); },
+    // The relay seat number (join order). Pad indexes follow the order phones reconnected after a game loaded, which is a race.
+    slot(index) { return playerAt(index)?.slot; },
     kick(index) {
       const player = playerAt(index);
       if (!player) return false;
@@ -220,6 +222,12 @@
           player.aim = data.aim.map(axis => Math.max(-1, Math.min(1, axis)));
         }
         break;
+      case 'control':
+        // The right stick: [turn rate, 0], or [facing / π, 1] from a phone looking around itself.
+        if (Array.isArray(data.aim) && data.aim.length === 2 && data.aim.every(Number.isFinite)) {
+          player.aim = data.aim.map(axis => Math.max(-1, Math.min(1, axis)));
+        }
+        break;
       case 'cafe':
         if (data.cafePulse === true) player.heartbeat = now;
         if (data.cafeCancel === true) player.heartbeat = -Infinity;
@@ -230,6 +238,9 @@
         break;
       case 'keepout':
         if (data.keepout && room.connected(slot)) studioMessage?.(player.index, data.keepout);
+        break;
+      case 'wobble':
+        if (data.wobble && room.connected(slot)) studioMessage?.(player.index, data.wobble);
         break;
       case 'synergize':
         if (data.synergize && room.connected(slot)) studioMessage?.(player.index, data.synergize);
@@ -309,7 +320,6 @@ function setupLauncher(hostedPhone) {
   const links = [...main.querySelectorAll('.game')];
   const gameKeys = links.map(link => link.dataset.game);
   const ready = new Set();
-  const lobbyUi = new Set(); // phones that understand the object form of couchLobby
   const players = new Map();
   const directLinks = new Map();
   const relayPings = new Map();
@@ -469,7 +479,7 @@ function setupLauncher(hostedPhone) {
             current.input(slot);
             updateRoster();
           }
-          if (game === 'ringout') listeners?.message?.({slot,data:{aim:[aimX,aimY]}});
+          if (game === 'ringout' || game === 'control') listeners?.message?.({slot,data:{aim:[aimX,aimY]}});
           if (game === 'bedrock') listeners?.message?.({slot,data:{bedrock:{aim:[aimX,aimY]}}});
         };
       };
@@ -504,7 +514,7 @@ function setupLauncher(hostedPhone) {
     room?.broadcast(gameMessage());
   }
 
-  // The plaza is the main menu on a TV or computer. On a phone it appears once that phone hosts a room.
+  // The lobby shelf is the main menu on a TV or computer. On a phone it appears once that phone hosts a room.
   function plazaWanted() {
     return Boolean(room) || !phoneFirst.matches;
   }
@@ -528,7 +538,7 @@ function setupLauncher(hostedPhone) {
       return [...ready].filter(slot => room.connected(slot)).map(slot => {
         const {x, y, buttons, pressed} = sampleInput(slot);
         return {slot, x, y, profile: players.get(slot) ?? null,
-          dash: Boolean(buttons.b0 || pressed.b0), honk: Boolean(buttons.b1 || pressed.b1), ui: lobbyUi.has(slot)};
+          dash: Boolean(buttons.b0 || pressed.b0), honk: Boolean(buttons.b1 || pressed.b1)};
       });
     },
     lobbySend(slot, data) {
@@ -692,7 +702,6 @@ function setupLauncher(hostedPhone) {
           }
           current.input(slot); // Clear presses queued before the new layout was ready.
           ready.add(slot);
-          if (data.couchLobbyV) lobbyUi.add(slot); else lobbyUi.delete(slot);
           if (!game) current.send(slot, {couchSelection: menuSelection});
         }
         if (!ready.has(slot)) return;
@@ -715,9 +724,6 @@ function setupLauncher(hostedPhone) {
             updateRoster();
           }
         }
-        if (!game && data && (Object.hasOwn(data, 'couchLobbyVote') || Object.hasOwn(data, 'couchLobbyReady'))) {
-          window.couchLobbyWorld?.phone?.(slot, data);
-        }
         if (game) listeners?.message?.(event);
       });
       current.on('status', value => {
@@ -739,7 +745,7 @@ function setupLauncher(hostedPhone) {
       manualJoin.hidden = start.hidden = true;
       updatePhoneFirst();
       window.couchLobbyWorld?.show(!game);
-      // Keep the keyboard on the plaza if the host is already running around in it.
+      // Keep the keyboard on the shelf if the host is already using it.
       if (!game && (document.activeElement === document.body || document.activeElement === start)) {
         if (window.couchLobbyWorld?.active) window.couchLobbyWorld.focus();
         else link.focus();
@@ -751,7 +757,7 @@ function setupLauncher(hostedPhone) {
     }
   };
 
-  // Open straight into the main lobby: a TV or computer starts its phone room right away, so the
+  // Open straight into the lobby: a TV or computer starts its phone room right away, so the
   // QR code is up as soon as the page loads. Phones see the join form instead.
   if (!phoneFirst.matches) start.onclick();
 }

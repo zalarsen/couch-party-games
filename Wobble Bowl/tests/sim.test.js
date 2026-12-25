@@ -1,0 +1,92 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const sim = require('../sim.js');
+
+const run = (state, seconds) => {
+  const events = [];
+  for (let t = 0; t < seconds; t += 1 / 60) events.push(...sim.step(state, 1 / 60));
+  return events;
+};
+const solo = (options = {}) => {
+  const state = sim.create([{id: 'me', name: 'Me', team: 0, ride: 'duck'}], {size: 1, ...options});
+  state.cars = state.cars.filter(c => c.id === 'me');
+  state.phase = 'play';
+  return state;
+};
+
+test('bots fill both teams', () => {
+  const state = sim.create([{id: 'a', team: 0}], {size: 3});
+  assert.equal(state.cars.length, 6);
+  assert.equal(state.cars.filter(c => c.team === 1 && c.bot).length, 3);
+});
+
+test('both steering styles drive the car, and jump then flip', () => {
+  const state = solo();
+  const car = state.cars[0];
+  Object.assign(state.ball, {z: 20});
+  sim.setInput(state, 'me', {throttle: 1, steer: 0});
+  run(state, 1);
+  assert.ok(car.x > -10, 'chase controls move forward');
+  sim.setInput(state, 'me', {x: 0, z: 1});
+  run(state, 1);
+  assert.ok(Math.abs(car.dir - Math.PI / 2) < .1, 'point-to-drive faces the stick');
+  sim.setInput(state, 'me', {jump: true});
+  run(state, .2);
+  assert.ok(car.y > 1);
+  sim.setInput(state, 'me', {});
+  run(state, .05);
+  sim.setInput(state, 'me', {jump: true});
+  assert.ok(run(state, .05).some(e => e.type === 'flip'));
+});
+
+test('a ball in the mouth scores, one beside it bounces', () => {
+  const state = solo();
+  Object.assign(state.ball, {x: 40, y: 3, z: 0, vx: 40});
+  assert.equal(run(state, .5).find(e => e.type === 'goal').team, 0);
+  assert.deepEqual(state.score, [1, 0]);
+  const wide = solo();
+  Object.assign(wide.ball, {x: 40, y: 3, z: 15, vx: 40});
+  run(wide, .5);
+  assert.deepEqual(wide.score, [0, 0]);
+  assert.ok(wide.ball.vx < 0);
+});
+
+test('a draw goes to golden-goal overtime', () => {
+  const state = solo();
+  state.clock = .1;
+  assert.ok(run(state, .5).some(e => e.type === 'overtime'));
+  run(state, 4);
+  Object.assign(state.ball, {x: -40, y: 3, z: 0, vx: -40});
+  run(state, 5);
+  assert.equal(state.phase, 'over');
+});
+
+test('full bot matches finish, stay inside the arena and score', () => {
+  let goals = 0;
+  for (const options of [{size: 1}, {size: 4, bots: 2}, {size: 2, ball: 'giant', gravity: 'moon'}]) {
+    const state = sim.create([], {minutes: 2, ...options});
+    for (let i = 0; i < 60 * 400 && state.phase !== 'over'; i++) {
+      sim.step(state, 1 / 60);
+      for (const o of [state.ball, ...state.cars]) {
+        assert.ok(Number.isFinite(o.x + o.y + o.z));
+        assert.ok(Math.abs(o.x) <= sim.ARENA.x + sim.ARENA.goalD && Math.abs(o.z) <= sim.ARENA.z && o.y <= sim.ARENA.h);
+      }
+    }
+    goals += state.score[0] + state.score[1];
+    assert.ok(state.phase === 'over' || state.overtime, 'match ends or is in overtime');
+    assert.equal(sim.awards(state).length, state.cars.length);
+  }
+  assert.ok(goals >= 3, 'bots can actually score: ' + goals);
+});
+
+test('an 8-player snapshot fits the relay and restores', () => {
+  const humans = Array.from({length: 8}, (_, i) => ({id: 'p' + (1000000 + i), name: 'WWWWWWWWWWWW', team: i % 2, ride: 'hotdog'}));
+  const state = sim.create(humans, {size: 4});
+  run(state, 8);
+  const wire = JSON.stringify({wobble: {snap: sim.snapshot(state), me: humans[0].id}});
+  assert.ok(wire.length < 4000, 'bytes: ' + wire.length);
+  const back = sim.restore(JSON.parse(wire).wobble.snap);
+  assert.equal(back.cars.length, 8);
+  assert.ok(Math.abs(back.ball.x - state.ball.x) < .01 && back.pads.length === state.pads.length);
+});

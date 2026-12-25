@@ -1,0 +1,865 @@
+# Hand-labeled matcher evaluation. S = same answer (should auto-merge), D = different answers (must never merge), M = debatable (may be distinct or "maybe", must never auto-merge).
+# Format: label | answer A | answer B
+# ---- same: case, accents, punctuation, spacing
+S | Pizza | pizza
+S | PIZZA!!! | pizza
+S | café | cafe
+S | Pokémon | pokemon
+S | jalapeño | jalapeno
+S | crème brûlée | creme brulee
+S | piñata | pinata
+S | naïve | naive
+S | ice cream | icecream
+S | ice cream | ice-cream
+S | Ice Cream | ice  cream
+S | hot dog | hotdog
+S | hot-dog | hot dog
+S | spider man | spiderman
+S | Spider-Man | spiderman
+S | mr. potato head | mr potato head
+S | t-shirt | tshirt
+S | t shirt | tee shirt
+S | e-mail | email
+S | wi-fi | wifi
+S | ice cream 🍦 | ice cream
+S | 🍕 pizza | pizza
+S | pizza... | pizza
+S | "pizza" | pizza
+S | (pizza) | pizza
+S | mcdonald's | mcdonalds
+S | McDonalds | mcdonald's
+S | rock 'n' roll | rock and roll
+S | rock n roll | rock & roll
+S | salt & pepper | salt and pepper
+S | mac and cheese | macaroni and cheese
+S | mac n cheese | mac & cheese
+S | pb&j | peanut butter and jelly
+S | PBJ | peanut butter jelly
+S | AT&T | att
+# ---- same: articles, fillers, hedges
+S | a banana | banana
+S | the beatles | beatles
+S | an apple | apple
+S | the pizza | pizza
+S | some pizza | pizza
+S | my dog | dog
+S | your mom | mom
+S | i'd say pizza | pizza
+S | id say pizza | pizza
+S | I think pizza | pizza
+S | i guess pizza | pizza
+S | maybe pizza | pizza
+S | probably pizza | pizza
+S | idk pizza | pizza
+S | um pizza | pizza
+S | hmm pizza | pizza
+S | pizza please | pizza
+S | pizza lol | pizza
+S | pizza i guess | pizza
+S | pizza haha | pizza
+S | it's pizza | pizza
+S | my favorite pizza | pizza
+S | a slice of pizza | pizza
+S | pizza slice | pizza
+S | a piece of pizza | pizza
+S | a bowl of cereal | cereal
+S | a cup of coffee | coffee
+S | a glass of milk | milk
+S | a kind of cheese | cheese
+S | the lord of the rings | lord of the rings
+S | lord of rings | the lord of the rings
+S | very big dog | big dog
+S | really tall tree | tall tree
+# ---- same: plural, singular, verb forms
+S | strawberries | strawberry
+S | tomatoes | tomato
+S | potatoes | potato
+S | mangoes | mango
+S | avocados | avocado
+S | cherries | cherry
+S | peaches | peach
+S | boxes | box
+S | glasses | glass
+S | buses | bus
+S | dresses | dress
+S | wolves | wolf
+S | mice | mouse
+S | people | person
+S | children | child
+S | geese | goose
+S | feet | foot
+S | teeth | tooth
+S | knives | knife
+S | leaves | leaf
+S | shelves | shelf
+S | lives | life
+S | octopi | octopus
+S | cacti | cactus
+S | cookies | cookie
+S | movies | movie
+S | zombies | zombie
+S | pies | pie
+S | shoes | shoe
+S | heroes | hero
+S | monkeys | monkey
+S | keys | key
+S | berries | berry
+S | pandas | panda
+S | koalas | koala
+S | pizzas | pizza
+S | tacos | taco
+S | photos | photo
+S | pancakes | pancake
+S | french fries | french fry
+S | running | run
+S | dancing | dance
+S | swimming | swim
+S | jumping | jump
+S | baked | bake
+S | danced | dance
+S | stopped | stop
+S | tried | try
+S | ate | eat
+S | ran | run
+S | swam | swim
+S | blueberries | blueberry
+S | sandwiches | sandwich
+S | wishes | wish
+S | brushes | brush
+S | foxes | fox
+S | quizzes | quiz
+S | lions | lion
+S | tigers | tiger
+S | the beatles | the beatle
+S | hamburgers | hamburger
+S | video games | video game
+S | board games | board game
+# ---- same: numbers
+S | two | 2
+S | twenty one | 21
+S | one hundred | 100
+S | seven | 7
+S | three cats | 3 cats
+S | ten | 10
+S | forty two | 42
+S | 2 cats | two cats
+S | five guys | 5 guys
+S | one direction | 1 direction
+S | twelve | 12
+S | two and a half men | 2 and a half men
+# ---- same: abbreviations and synonyms
+S | tv | television
+S | TV | tv
+S | telly | television
+S | pc | computer
+S | personal computer | pc
+S | couch | sofa
+S | fridge | refrigerator
+S | bike | bicycle
+S | car | automobile
+S | donut | doughnut
+S | colour | color
+S | grey | gray
+S | mom | mother
+S | mum | mom
+S | dad | father
+S | grandma | grandmother
+S | grandpa | grandfather
+S | veggie | vegetable
+S | usa | united states
+S | america | usa
+S | uk | united kingdom
+S | britain | uk
+S | nyc | new york
+S | new york city | nyc
+S | la | los angeles
+S | sf | san francisco
+S | movie | film
+S | cell phone | mobile phone
+S | smartphone | phone
+S | cellphone | cell phone
+S | t rex | tyrannosaurus rex
+S | trex | t rex
+S | rhino | rhinoceros
+S | hippo | hippopotamus
+S | croc | crocodile
+S | dino | dinosaur
+S | bday | birthday
+S | xmas | christmas
+S | pjs | pajamas
+S | fries | french fries
+S | soda | soft drink
+S | trash | garbage
+S | trash can | garbage can
+S | sneakers | sneaker
+S | pants | trousers
+S | cilantro | coriander
+S | eggplant | aubergine
+S | zucchini | courgette
+S | airplane | aeroplane
+S | taxi | cab
+S | gas | petrol
+S | math | maths
+S | gym | gymnasium
+S | mcdonalds | mc donalds
+S | kfc | kentucky fried chicken
+S | i phone | iphone
+S | tik tok | tiktok
+S | you tube | youtube
+S | play station | playstation
+S | x box | xbox
+# ---- same: word order and compounds
+S | peanut butter | butter peanut
+S | cream ice | ice cream
+S | chip chocolate cookie | chocolate chip cookie
+S | man spider | spider man
+S | blue berry | blueberry
+S | blue berry | blueberries
+S | water melon | watermelon
+S | butter fly | butterfly
+S | pan cake | pancake
+S | cup cake | cupcake
+S | fire fly | firefly
+S | ice berg | iceberg
+S | basket ball | basketball
+S | foot ball | football
+S | base ball | baseball
+S | hair brush | hairbrush
+S | tooth brush | toothbrush
+S | sun flower | sunflower
+S | rain bow | rainbow
+S | cheese burger | cheeseburger
+S | french toast | toast french
+S | big red apple | red apple
+S | small dog | dog
+S | giant panda | panda
+S | regular pizza | pizza
+S | plain bagel | bagel
+S | best friend | friend
+# ---- same: typos (missing, extra, doubled, swapped, neighbouring key), phonetic misspellings
+S | strawbery | strawberry
+S | strawbrry | strawberry
+S | elephnat | elephant
+S | elefant | elephant
+S | pizzza | pizza
+S | piza | pizza
+S | pizzs | pizza
+S | banan | banana
+S | bananna | banana
+S | bananaa | banana
+S | bannana | banana
+S | apel | apple
+S | aple | apple
+S | appel | apple
+S | pinapple | pineapple
+S | pineaple | pineapple
+S | wattermelon | watermelon
+S | watermellon | watermelon
+S | blueberrry | blueberry
+S | raspbery | raspberry
+S | rasberry | raspberry
+S | cantaloup | cantaloupe
+S | cantelope | cantaloupe
+S | avacado | avocado
+S | avocato | avocado
+S | brocoli | broccoli
+S | brocolli | broccoli
+S | cauliflour | cauliflower
+S | cucumbr | cucumber
+S | zuchini | zucchini
+S | zucchinni | zucchini
+S | spagetti | spaghetti
+S | spagheti | spaghetti
+S | lasanga | lasagna
+S | lasagne | lasagna
+S | pepperoni | peperoni
+S | pepporoni | pepperoni
+S | cinamon | cinnamon
+S | choclate | chocolate
+S | chocalate | chocolate
+S | chocolat | chocolate
+S | sandwhich | sandwich
+S | sanwich | sandwich
+S | hamberger | hamburger
+S | cheeseberger | cheeseburger
+S | mayonaise | mayonnaise
+S | quesadila | quesadilla
+S | guacamoli | guacamole
+S | cockroche | cockroach
+S | catepillar | caterpillar
+S | caterpiller | caterpillar
+S | buterfly | butterfly
+S | grasshoper | grasshopper
+S | mosquitoe | mosquito
+S | squirel | squirrel
+S | squirrell | squirrel
+S | kangeroo | kangaroo
+S | kangarooo | kangaroo
+S | girafe | giraffe
+S | jiraffe | giraffe
+S | rhinocerous | rhinoceros
+S | hipopotamus | hippopotamus
+S | crocadile | crocodile
+S | aligator | alligator
+S | dinasaur | dinosaur
+S | dinosuar | dinosaur
+S | velocoraptor | velociraptor
+S | pengiun | penguin
+S | dolfin | dolphin
+S | octapus | octopus
+S | jelyfish | jellyfish
+S | porcipine | porcupine
+S | flamingoe | flamingo
+S | chiwawa | chihuahua
+S | gorrila | gorilla
+S | tigr | tiger
+S | tiegr | tiger
+S | liom | lion
+S | monky | monkey
+S | zebr | zebra
+S | giraff | giraffe
+S | pheonix | phoenix
+S | wensday | wednesday
+S | wendsday | wednesday
+S | wedensday | wednesday
+S | febuary | february
+S | libary | library
+S | definately | definitely
+S | seperate | separate
+S | recieve | receive
+S | tommorow | tomorrow
+S | restaraunt | restaurant
+S | calender | calendar
+S | carribean | caribbean
+S | mississipi | mississippi
+S | tenessee | tennessee
+S | massachussetts | massachusetts
+S | conneticut | connecticut
+S | colerado | colorado
+S | austrailia | australia
+S | phillipines | philippines
+S | argentinia | argentina
+S | switzerlan | switzerland
+S | germeny | germany
+S | newzeland | new zealand
+S | halloween | haloween
+S | thanksgivin | thanksgiving
+S | christmass | christmas
+S | volleybal | volleyball
+S | basketbal | basketball
+S | badmitton | badminton
+S | gymnastic | gymnastics
+S | saxaphone | saxophone
+S | xylaphone | xylophone
+S | gitar | guitar
+S | trumpit | trumpet
+S | harmonika | harmonica
+S | fonetic | phonetic
+S | nite | night
+S | kwality | quality
+S | spidermen | spiderman
+S | pickachu | pikachu
+S | minecrat | minecraft
+S | sponge bob | spongebob
+S | spongebob squarepants | sponge bob square pants
+S | choclate chip cookie | chocolate chip cookie
+S | chocolate chip cokie | chocolate chip cookie
+S | peanut buter | peanut butter
+S | pean ut butter | peanut butter
+S | ice crem | ice cream
+S | ice creem | ice cream
+S | icecrem | ice cream
+S | hot dgo | hot dog
+S | grilled chese | grilled cheese
+S | grilled chesse | grilled cheese
+S | apple piee | apple pie
+S | mac and chese | mac and cheese
+S | frnech fries | french fries
+S | friench fries | french fries
+S | cheezburger | cheeseburger
+S | cheeseburgr | cheeseburger
+S | washignton | washington
+S | wahsington | washington
+S | califronia | california
+S | califorina | california
+S | new yrok | new york
+S | los angelos | los angeles
+S | san fransisco | san francisco
+S | pittsburg | pittsburgh
+S | cincinatti | cincinnati
+S | minneapolis | minnepolis
+S | albuquerque | albuquerke
+S | phoneix | phoenix
+S | tomatoe | tomato
+S | potatoe | potato
+S | oragne | orange
+S | oranege | orange
+S | bluberry | blueberry
+S | grap | grape
+S | grapefuit | grapefruit
+S | coconutt | coconut
+S | pomegranite | pomegranate
+S | pomegrante | pomegranate
+S | artichokes | artichoke
+S | asparagas | asparagus
+S | lettice | lettuce
+S | letuce | lettuce
+S | umbrela | umbrella
+S | bycicle | bicycle
+S | refridgerator | refrigerator
+S | televison | television
+S | neighbour | neighbor
+S | freind | friend
+S | beutiful | beautiful
+S | becuase | because
+# ---- different: one letter apart, real words
+D | cat | car
+D | cat | cut
+D | cat | cap
+D | cat | can
+D | bat | bad
+D | bat | bag
+D | ham | jam
+D | ham | hat
+D | pig | fig
+D | pig | big
+D | pig | peg
+D | dog | dig
+D | dog | log
+D | dog | fog
+D | rat | rot
+D | red | bed
+D | sun | son
+D | sun | sin
+D | pen | pan
+D | pen | pin
+D | cup | cap
+D | pie | pig
+D | pie | pea
+D | ice | ace
+D | egg | eel
+D | ant | and
+D | owl | own
+D | ox | oz
+D | pear | peas
+D | pear | peach
+D | pear | bear
+D | pear | beer
+D | bear | beer
+D | bear | boar
+D | tuna | tune
+D | tuna | tuba
+D | goat | boat
+D | goat | coat
+D | goat | moat
+D | rice | ride
+D | rice | nice
+D | rice | mice
+D | lime | line
+D | lime | time
+D | lime | lame
+D | corn | horn
+D | corn | cork
+D | fish | dish
+D | fish | wish
+D | duck | deck
+D | duck | dock
+D | wolf | wool
+D | calf | half
+D | lion | loin
+D | frog | from
+D | crab | drab
+D | ship | shop
+D | ship | chip
+D | sock | rock
+D | sock | lock
+D | hand | band
+D | hand | land
+D | wine | wind
+D | wine | wide
+D | date | data
+D | date | gate
+D | kiwi | kilo
+D | mint | milk
+D | mint | mind
+D | plum | plug
+D | plum | plus
+D | milk | silk
+D | milk | mile
+D | beef | beer
+D | beef | reef
+D | bean | beam
+D | bean | bear
+D | cake | coke
+D | cake | cape
+D | cake | lake
+D | cake | bake
+D | coke | joke
+D | pasta | paste
+D | pasta | pasty
+D | salad | salsa
+D | salad | salami
+D | tiger | timer
+D | tiger | niger
+D | shark | share
+D | shark | sharp
+D | snake | snack
+D | snake | snare
+D | plate | plane
+D | plate | plant
+D | spoon | spool
+D | glass | class
+D | brush | crush
+D | honey | money
+D | movie | mouse
+D | mouse | house
+D | mouse | moose
+D | horse | house
+D | horse | hose
+D | horse | worse
+D | sheep | sleep
+D | sheep | sheet
+D | cheese | chess
+D | cheese | cheddar
+D | bacon | baton
+D | bacon | bacon bits
+D | grape | graph
+D | grape | grapefruit
+D | grape | gripe
+D | grape | drape
+D | mango | tango
+D | mango | manga
+D | mango | mongo
+D | peach | beach
+D | peach | teach
+D | peach | reach
+D | apple | ample
+D | apple | maple
+D | apple | ripple
+D | candy | handy
+D | candy | dandy
+D | onion | union
+D | ginger | finger
+D | parrot | carrot
+D | cabbage | cottage
+D | banana | bandana
+D | table | cable
+D | table | tablet
+D | stove | store
+D | stove | stone
+D | lamb | limb
+D | lamb | lamp
+D | boat | bolt
+D | sail | tail
+D | sail | nail
+D | tool | pool
+D | tool | cool
+D | hair | hail
+D | hair | pair
+D | bird | bind
+D | bird | bard
+D | train | brain
+D | train | drain
+D | king | kind
+D | king | ring
+D | rock | rack
+D | rock | rick
+D | punk | puck
+D | punk | pink
+D | metal | medal
+D | metal | mental
+D | butter | better
+D | butter | batter
+D | butter | bitter
+D | coffee | toffee
+D | coffee | copy
+D | monkey | donkey
+D | monkey | money
+D | winter | wonder
+D | summer | simmer
+D | spring | string
+D | spring | sprint
+D | paint | pint
+D | paint | point
+D | story | store
+D | thumb | thump
+D | heart | heard
+D | heart | hearth
+D | chest | cheat
+D | chest | chess
+D | knee | need
+D | knee | knew
+D | ears | eats
+D | uncle | ankle
+D | aunt | ant
+D | niece | nice
+D | sister | sitter
+D | brother | bother
+D | father | farther
+D | father | feather
+D | mother | other
+D | tuesday | thursday
+D | monday | sunday
+D | friday | frenzy
+D | june | juno
+D | july | jelly
+D | march | marsh
+D | march | mark
+D | may | man
+D | august | adjust
+D | october | octopus
+D | winter | winner
+D | mercury | mars
+D | venus | genus
+D | earth | heart
+D | saturn | saturday
+D | pluto | plato
+D | mars | maps
+D | mars | mass
+D | uranus | uranium
+D | iceland | ireland
+D | austria | australia
+D | slovakia | slovenia
+D | guinea | guyana
+D | sweden | swaziland
+D | niger | nigeria
+D | mali | male
+D | chile | chili
+D | chile | chill
+D | peru | pure
+D | cuba | cube
+D | iran | iron
+D | oman | omen
+D | india | indie
+D | china | chin
+D | wales | whales
+D | spain | spin
+D | georgia | virginia
+D | virginia | west virginia
+D | dakota | north dakota
+D | carolina | north carolina
+D | korea | north korea
+D | paris | pairs
+D | london | lemon
+D | lemon | melon
+D | lemon | lemur
+D | lemon | lime
+D | melon | mellow
+D | melon | watermelon
+D | melon | cantaloupe
+D | berry | cherry
+D | berry | barry
+D | bell pepper | black pepper
+D | green pepper | red pepper
+D | hot dog | hot sauce
+D | hot dog | hot pot
+D | ice cream | ice tea
+D | ice cream | ice cube
+D | ice | ice cream
+D | apple | apple pie
+D | apple | pineapple
+D | pine | pineapple
+D | peanut | peanut butter
+D | pie | pizza
+D | pie | pi
+D | rat | rat poison
+D | star | star wars
+D | star | star trek
+D | star wars | star trek
+D | harry potter | harry styles
+D | harry potter | potter
+D | spider man | spider woman
+D | super man | super woman
+D | bat man | bat woman
+D | iron man | iron maiden
+D | one direction | two directions
+D | 2 cats | 3 cats
+D | 4 | 5
+D | five | six
+D | seven | eleven
+D | seven | seventeen
+D | thirteen | thirty
+D | ten | tent
+D | one | on
+D | iphone 12 | iphone 13
+D | ps4 | ps5
+D | xbox 360 | xbox one
+D | 007 | 008
+D | blue cheese | blue
+D | blue cheese | cheese
+D | red apple | green apple
+D | red wine | white wine
+D | black cat | white cat
+D | fire truck | fire fly
+D | fire fly | fire man
+D | sea horse | sea lion
+D | sea lion | sea shell
+D | sea horse | horse
+D | butter fly | butter milk
+D | pan cake | pan flute
+D | cup cake | cup board
+D | back pack | back bone
+D | foot ball | foot print
+D | basket ball | basket case
+D | hair brush | hair dryer
+D | tooth brush | tooth paste
+D | sun flower | sun glasses
+D | dog house | dog food
+D | hot tub | hot dog
+D | gold fish | gold ring
+D | cow boy | cow bell
+D | sand wich | sand castle
+D | apple juice | orange juice
+D | orange | orange juice
+D | orange | orangutan
+D | coffee | coffee cup
+D | water | watermelon
+D | water | waterfall
+D | tea | team
+D | tea | ten
+D | tea | tee
+D | ear | earth
+D | ear | era
+D | car | cart
+D | car | carrot
+D | man | mango
+D | man | woman
+D | boy | girl
+D | cow | cat
+D | cow | crow
+D | bee | beer
+D | bee | bean
+D | eagle | eagle ray
+D | wolf | werewolf
+D | dragon | dragonfly
+D | dragon | dragon fruit
+D | fruit | fruit loops
+D | fruit | fruit cake
+D | cake | cake pop
+D | pop | pop tart
+D | pop | pop corn
+D | corn | popcorn
+D | corn | corn dog
+D | cheese | cheese cake
+D | cheese cake | cheese burger
+D | cheeseburger | hamburger
+D | cheeseburger | burger king
+D | burger | burger king
+D | king | burger king
+D | tacos | taco bell
+D | tuna | tuna melt
+D | grilled cheese | grilled chicken
+D | chicken | chicken nuggets
+D | chicken soup | chicken salad
+D | chicken wings | chicken legs
+D | mac and cheese | mac and fries
+D | mac | big mac
+D | mac | mac book
+D | apple | apple watch
+D | google | google maps
+D | san diego | san antonio
+D | san jose | san juan
+D | new york | new jersey
+D | new york | new mexico
+D | new york | york
+D | new hampshire | new jersey
+D | north korea | south korea
+D | north dakota | south dakota
+D | north carolina | south carolina
+D | east coast | west coast
+D | left | right
+D | up | down
+D | summer | winter
+D | spring | fall
+D | morning | evening
+D | morning | mourning
+D | night | knight
+D | write | right
+D | flour | flower
+D | pair | pear
+D | sea | see
+D | meet | meat
+D | bear | bare
+D | dear | deer
+D | hare | hair
+D | wood | would
+D | sun | sunday
+D | pizza | pita
+D | pizza | piazza
+D | pizza | pazza
+D | sushi | sashimi
+D | sushi | sushi roll
+D | ramen | roman
+D | pho | photo
+D | taco | tacos al pastor
+D | burrito | burro
+D | nachos | macho
+D | salsa | salsa verde
+D | beer | bear
+D | wine | wine glass
+D | rum | rug
+D | gin | gym
+D | tea | tee shirt
+# ---- debatable: may stay distinct or surface as "maybe", but must never auto-merge
+M | green apple | apple
+M | pepperoni pizza | pizza
+M | cheese pizza | pizza
+M | chocolate ice cream | ice cream
+M | vanilla ice cream | ice cream
+M | orange juice | juice
+M | white cat | cat
+M | black dog | dog
+M | big mac | mac
+M | little women | women
+M | the big bang theory | bang theory
+M | lord of the rings | rings
+M | harry potter | harry
+M | dr pepper | pepper
+M | mountain dew | dew
+M | coca cola | cola
+M | diet coke | coke
+M | pizza hut | pizza
+M | ice | ice cube
+M | water | water bottle
+M | soccer | football
+M | tennis | table tennis
+M | golf | mini golf
+M | hockey | ice hockey
+M | rugby | rugby league
+M | cricket | cricket bat
+M | football | american football
+M | pie | apple pie
+M | pie | pumpkin pie
+M | bread | garlic bread
+M | toast | french toast
+M | roll | egg roll
+M | rice | fried rice
+M | noodles | ramen noodles
+M | fries | curly fries
+M | juice | apple juice
+M | milk | chocolate milk
+M | tea | green tea
+M | coffee | iced coffee
+M | chip | chocolate chip
+M | cookie | cookie monster
+M | cat | catwoman
+M | spider | spiderman
+M | bat | batman
+M | super | superman
+# ---- with the prompt as context: a typo must be clearly nearer one list word than any other (compare against ALL candidates)
+M | ixeland | iceland | An island
+M | ixeland | ireland | An island
+S | icleand | iceland | An island
+S | irland | ireland | An island
+S | icelnad | iceland | An island
+S | irelnad | ireland | An island
+D | ireland | iceland | An island
+S | grenland | greenland | An island
+S | jmaica | jamaica | An island
+S | madagscar | madagascar | An island
+S | tigr | tiger | An animal that can fly
+S | pizzs | pizza | A pizza topping
+S | brocoli | broccoli | A vegetable
+S X
+S | th elion king | the lion king | A Broadway musical
+S | to mand jerry | tom and jerry | A famous duo

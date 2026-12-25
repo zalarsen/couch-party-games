@@ -9,6 +9,7 @@
 <script src="../game-runtime.js" defer></script>
 <script src="/joinstick-host.js" data-game="krillion" defer></script>
 <script src="./cards.js" defer></script>
+<script src="./match.js" defer></script>
 <script src="./sim.js" defer></script>
 <script src="./audio.js" defer></script>
 <script src="./art.js" defer></script>
@@ -38,6 +39,7 @@
     <li><i>👀</i>Matches stack up</li>
     <li><i>✨</i>Rarest wins</li>
   </ol>
+  <p id="credit">Prompts: hand-written plus Wikidata (CC0) · <a href="./DATA-SOURCES.md" target="_blank" rel="noopener">Data sources</a></p>
 </main>
 
 <main id="game" class="screen" data-phase="intro" hidden>
@@ -52,6 +54,7 @@
       <ol id="rungs"></ol>
     </aside>
   </div>
+  <div id="empty" hidden aria-live="polite"><b>Nobody answered!</b><span id="empty-line"></span></div>
   <div id="votebox" hidden>
     <p id="vote-q">Does it count?</p>
     <div id="vote-row"><span id="vote-yes">👍 <b>0</b></span><div id="vote-bar"><i id="vote-fill"></i></div><span id="vote-no">👎 <b>0</b></span></div>

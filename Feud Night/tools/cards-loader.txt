@@ -1,0 +1,48 @@
+  const match = typeof module !== 'undefined' ? require('./match.js') : window.feudMatch;
+  const norm = match.norm, ident = match.ident;
+  const clean = text => String(text ?? '').toLowerCase().normalize('NFKD').replace(/\p{M}+/gu, '').replace(/[^\p{L}\p{N}\s&'-]/gu, ' ').replace(/\s+/g, ' ').trim();
+  // Rows are written with rough weights; this turns them into strictly descending integer points that sum to 100 with a 25-45 top answer.
+  function points(weights) {
+    const n = weights.length, w = weights.map((x, i) => i ? Math.min(x, weights[i - 1]) : x);
+    const total = w.reduce((a, b) => a + b, 0), rest = total - w[0];
+    const top = Math.max(25, Math.min(45, Math.round(w[0] / total * 100)));
+    const p = w.map((x, i) => i ? Math.max(1, Math.round(x / rest * (100 - top))) : top);
+    for (let i = n - 2; i >= 1; i--) if (p[i] <= p[i + 1]) p[i] = p[i + 1] + 1;
+    p[0] = Math.max(p[0], p[1] + 1);
+    for (let guard = 0; guard < 400; guard++) {
+      const diff = 100 - p.reduce((a, b) => a + b, 0);
+      if (!diff) break;
+      let moved = false;
+      for (let i = diff > 0 ? 0 : n - 1; diff > 0 ? i < n : i >= 0; i += diff > 0 ? 1 : -1) {
+        if (diff > 0 ? (i === 0 ? p[0] < 45 : p[i] + 1 < p[i - 1]) : (i === 0 ? p[0] > 25 : p[i] - 1 > (p[i + 1] ?? 0))) { p[i] += Math.sign(diff); moved = true; break; }
+      }
+      if (!moved) break;
+    }
+    return p;
+  }
+  function build(rows) {
+    return rows.map(([level, text, body, fm], i) => {
+      const parts = body.split(';').slice(0, 8);
+      const seen = new Set(parts.map(part => ident(part.split('|')[0].replace(/:\d+$/, ''))));
+      const weights = parts.map(part => Number(part.split('|')[0].match(/:(\d+)$/)[1]));
+      const pts = points(weights);
+      const answers = parts.map((part, k) => {
+        const [head, aliasList = ''] = part.split('|');
+        const label = head.slice(0, head.lastIndexOf(':'));
+        // aliases stay unique within the question and distinct from every answer label
+        const aliases = [...new Set(aliasList.split(',').map(clean).filter(Boolean))].filter(a => {
+          const n = ident(a);
+          if (!n || seen.has(n)) return false;
+          seen.add(n); return true;
+        });
+        return {id: `a${k + 1}`, text: label, points: pts[k], aliases};
+      });
+      return {id: 'q' + (i + 1), text, level, fm: Boolean(fm) && level !== 'hard', answers};
+    });
+  }
+  const QUESTIONS = build(ROWS);
+  match.setVocab(QUESTIONS.flatMap(q => q.answers.flatMap(a => [a.text, ...a.aliases])));
+  const api = {QUESTIONS, FAST_MONEY: QUESTIONS.filter(q => q.fm), clean, norm, ident, build};
+  if (typeof module !== 'undefined') module.exports = api;
+  else window.feudCards = api;
+})();
