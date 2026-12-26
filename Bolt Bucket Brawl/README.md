@@ -4,6 +4,7 @@ Two teams bolt junk onto robots, then the robots crash into each other. First to
 
 - **Draft (15 s a turn):** take turns picking parts from a shared table, in snake order. The side that is behind picks first and gets one extra.
 - **Rarity:** Common, Rare, Epic and Legendary. Rarer parts are tougher and hit harder, and turn up more often as the match goes on.
+- **Know your junk:** the highlighted part plays a short cartoon of what it does, with Tough, Punch and Weight bars. On a phone, tap a card to see it and tap again to take it.
 - **Build (45 s):** bolt your picks next to another part on a 7×5 bench. Y (or a tap on the phone) chooses which of A, B, X or Y fires each gadget.
 - **Modes:** Team Versus, Double Trouble (two bots a side), 4-Bot Free-for-All, or co-op Boss Rush (three bosses, three tries). First to 1, 3 or 5.
 - **Phones:** tap a card to draft it; in the brawl each button shows the picture and name of what it fires.

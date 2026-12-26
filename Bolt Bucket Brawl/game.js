@@ -12,7 +12,7 @@
   const S = 50, GROUND = FLOOR * S;   // arena pixels to a cell
   const colors = ['#ff6b81', '#4fe0d0', '#ff9f43', '#5fb3ff', '#8ef06b', '#ff9ff3', '#ffe066', '#e8ecf5'];
   const NAMES = [['Sir', 'Lil', 'Captain', 'Old', 'Doctor', 'Big', 'Princess', 'Uncle'], ['Clanks', 'Rusty', 'Toaster', 'Wobbles', 'Crunch', 'Sprocket', 'Meatball', 'Kevin'], ['-a-Lot', ' Jr', ' 3000', ' the Dented', ' McBolt', ' of Doom', '', ' Supreme']];
-  const TURN_TIME = 15, BUILD_TIME = 45, PER_ROW = 8, CARD = {w: 138, h: 152, gap: 12, y: 118};
+  const TURN_TIME = 15, BUILD_TIME = 45, PER_ROW = 10, CARD = {w: 138, h: 152, gap: 12, y: 118};
   const MODES = {versus: [0, 1], squads: [0, 0, 1, 1], ffa: [0, 1, 2, 3], boss: [0, 1]};   // the side of each machine
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -247,9 +247,9 @@
     const score = s => {
       const front = facesLeft(s.bench) ? -1 : 1;
       return Math.random() * 3 + (['wheel', 'monster'].includes(type) ? s.y * 3
-        : ['balloon', 'hammer', 'flail', 'zapper'].includes(type) ? -s.y * 2 + (type === 'hammer' ? s.x * front : 0)
+        : ['balloon', 'hammer', 'flail', 'zapper', 'propeller'].includes(type) ? -s.y * 2 + (type === 'hammer' ? s.x * front : 0)
           : type === 'spring' ? s.y * 2 : ['toolkit', 'shield'].includes(type) ? -Math.abs(s.x - 3)
-            : type === 'bumper' || spec.turns && type !== 'rocket' ? s.x * front * 2 : type === 'wrench' ? 0 : s.y);
+            : ['bumper', 'cactus'].includes(type) || spec.turns && type !== 'rocket' ? s.x * front * 2 : type === 'wrench' ? 0 : s.y);
     };
     const best = list.map(s => [score(s), s]).sort((a, b) => b[0] - a[0])[0]?.[1];
     if (!best) return takeNext(p);
@@ -399,6 +399,7 @@
     const p = pilotOf(index);
     if (!p || paused) return;
     if (mode === 'draft' && queue[0] === p && Number.isInteger(message.pick) && deck[message.pick]) draft(message.pick);
+    else if (mode === 'draft' && queue[0] === p && Number.isInteger(message.look) && deck[message.look]) p.slot = message.look;
     else if (mode === 'build' && p.hand && [0, 1, 2, 3].includes(message.key) && isGadget(p.hand.type)) { p.key = message.key; sounds.play('turn'); }
   });
 
@@ -442,6 +443,8 @@
         say(e.type);
         if (!quiet && e.part.owner !== null) totals.fired[e.part.owner] = (totals.fired[e.part.owner] ?? 0) + 1;
         if (e.type === 'zapper') { fx.bolt(x, y, e.tx * S, e.ty * S); fx.sparks(e.tx * S, e.ty * S, 14, '#9ff0ff'); fx.word('ZZAP!', e.tx * S, e.ty * S - 30, '#9ff0ff', 34); }
+        if (e.type === 'laser') { fx.beam(x, y, e.tx * S, e.ty * S); fx.sparks(x, y, 12, '#ff3d7f'); }
+        if (e.type === 'boombox') { fx.ring(x, y, 5 * S, '#ffe066'); fx.ring(x, y, 3 * S, '#ff9ff3'); fx.word('BOOM BOOM!', x, y - 50, '#ffe066', 36); if (!quiet) shake = Math.max(shake, 14); }
         if (e.type === 'cannon') { fx.smoke(x, y, 8, 16); fx.sparks(x, y, 8, '#ffcf7a'); }
         if (e.type === 'spring') fx.smoke(x, GROUND - 6, 8);
         if (e.type === 'hammer' || e.type === 'glove') fx.smoke(x, y, 4);
@@ -508,7 +511,7 @@
 
   function drawFightPart(state, p, dt) {
     const x = p.x * S, y = p.y * S, thrust = p.thrust > state.time, main = p.body.main;
-    art.part(p.type, x, y, S, state.sides[p.team], p.body.a, p.dir, {turns: PIECES[p.type].turns, spin: p.spin, thrust, since: state.time - p.swung,
+    art.part(p.type, x, y, S, state.sides[p.team], p.body.a, p.dir, {turns: PIECES[p.type].turns, spin: p.spin, thrust, burn: p.burn > state.time, hover: p.hover > state.time, since: state.time - p.swung,
       wear: p.type === 'ball' ? 0 : 1 - p.hp / p.max, hurt: p.hurt > state.time || p.hp < p.max * .35, dead: !main,
       look: Math.sign(sim.foe(state, p.team).x - p.x)});
     if (p.tier && main && p.type !== 'ball' && p.type !== 'shot') art.gem(x, y, S, p.tier);
@@ -608,6 +611,20 @@
     text(TIERS[card.tier].name.toUpperCase(), x + CARD.w / 2, y + CARD.h - 14, 11, tier);
   }
 
+  // What the highlighted part does: a looping cartoon beside its numbers.
+  function preview(card, seat) {
+    const spec = PIECES[card.type], {bars, use} = sim.stats(card.type, card.tier), tier = TIER_COLORS[card.tier];
+    box(250, 456, 1100, 220, 22, '#1a1220dd');
+    ctx.lineWidth = 4; ctx.strokeStyle = seat.color; ctx.stroke();
+    art.demo(card.type, 490, 566, 440, 196, calm.matches ? 1.1 : seconds, spec.turns);
+    text(`${seat.name} is looking at`, 740, 482, 18, seat.color, 'left');
+    text(spec.name, 740, 516, 36, '#fff6e0', 'left');
+    text(TIERS[card.tier].name.toUpperCase(), 1320, 516, 22, tier, 'right');
+    text(spec.text, 740, 552, 20, '#c9bdf0', 'left');
+    bars.forEach(([label, value], i) => art.pipbar(label, value, 740, 588 + i * 26, 18));
+    text(use, 1320, 650, 18, '#7ef0ff', 'right');
+  }
+
   function miniBench(m, x, y, cell) {
     const machine = machines[m], {color, dark} = TEAMS[machine.side];
     box(x - 8, y - 26, COLS * cell + 16, ROWS * cell + 34, 14, '#1a1220cc', 3);
@@ -627,12 +644,12 @@
       if (!card) return box(x, y, CARD.w, CARD.h, 16, '#00000040');
       drawCard(card, x, y - (current?.slot === i ? 8 : 0), i);
     });
+    const shown = current && deck[current.slot];
+    if (shown) preview(shown, current.seat);
     if (current) {
-      const {x, y} = cardAt(current.slot), card = deck[current.slot];
+      const {x, y} = cardAt(current.slot);
       ctx.lineWidth = 7; ctx.strokeStyle = current.seat.color;
       ctx.beginPath(); ctx.roundRect(x - 7, y - 15, CARD.w + 14, CARD.h + 14, 22); ctx.stroke();
-      text(`${current.seat.name} is picking`, 800, 632, 34, current.seat.color);
-      if (card) text(`${TIERS[card.tier].name} ${PIECES[card.type].name}: ${PIECES[card.type].text}`, 800, 666, 18, '#c9bdf0');
     }
     // Each drafter's haul so far.
     const gap = Math.min(230, 1540 / pilots.length), from = 800 - gap * pilots.length / 2;

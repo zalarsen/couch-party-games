@@ -52,13 +52,17 @@ export async function installBotsPhone({actions, setActionLabel, send, buzz}) {
     #bots h2 { margin: 0; font-size: 1.05rem; line-height: 1.2; }
     #bots p { margin: 0; font-size: .76rem; line-height: 1.2; color: var(--muted); }
     #bots .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; width: 100%; }
-    #bots .card { display: grid; justify-items: center; gap: 0; width: 76px; min-height: 76px; padding: 2px; border: 3px solid var(--tier); border-radius: 12px; background: #241a3a; color: #fff6e0; font: 800 .6rem/1.1 system-ui; touch-action: manipulation; }
-    #bots .card img { width: 48px; height: 48px; }
-    #bots .card:disabled { opacity: 1; }
+    #bots .card { display: grid; justify-items: center; gap: 0; width: 62px; min-height: 62px; padding: 1px; border: 3px solid var(--tier); border-radius: 12px; background: #241a3a; color: #fff6e0; font: 800 .6rem/1.1 system-ui; touch-action: manipulation; }
+    #bots .card img { width: 38px; height: 38px; }
+    #bots .demo { width: min(100%, calc(var(--play-height) * .9)); height: auto; aspect-ratio: 440 / 196; border-radius: 10px; flex: none; }
+    #bots .stats { gap: 2px 10px; }
+    #bots .stat { display: flex; gap: 4px; font: 800 .68rem system-ui; color: var(--muted); }
+    #bots .stat b { color: #ffc933; letter-spacing: 1px; }
+    #bots .take { min-height: 40px; padding: 6px 16px; border-radius: 99px; border: 0; background: #ffc933; color: #1a1220; font: 900 .95rem system-ui; flex: none; }
+    ${G}[data-bots="draft"] #bots { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    #bots .side { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
     #bots .card.gone { visibility: hidden; }
     #bots .card.aim { box-shadow: 0 0 0 3px #fff; }
-    #bots .big img { width: min(64px, calc(var(--play-height) * .24)); height: auto; }
-    #bots .big { display: grid; justify-items: center; border: 3px solid var(--tier); border-radius: 16px; padding: 2px 12px 4px; background: #241a3a; }
     #bots .keys button { width: 44px; height: 44px; border-radius: 50%; border: 3px solid #1a1220; color: #fff; font: 900 1.1rem system-ui; opacity: .45; text-shadow: 0 1px 2px #000; }
     #bots .keys button[aria-pressed="true"] { opacity: 1; box-shadow: 0 0 0 3px #fff; }
     #bots .mini { width: 34px; height: 34px; border: 2px solid var(--tier); border-radius: 8px; background: #241a3a; }
@@ -86,6 +90,26 @@ export async function installBotsPhone({actions, setActionLabel, send, buzz}) {
   const title = text => el('h2', {textContent: text});
   const note = text => el('p', {textContent: text});
 
+  // The looping "what it does" cartoon, painted on one canvas that moves between screens.
+  const stage = el('canvas', {width: 440, height: 196, className: 'demo'});
+  stage.setAttribute('role', 'img');
+  const painter = window.brawlArt(stage.getContext('2d')), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let playing = null;
+  function loop(now) {
+    if (playing && stage.isConnected) painter.demo(playing, 220, 98, 440, 196, calm.matches ? 1.1 : now / 1000, PIECES[playing].turns);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // Animation, stat pips and how it is used.
+  function facts(type, tier) {
+    const {bars, use} = window.brawl.stats(type, tier);
+    playing = type;
+    stage.setAttribute('aria-label', PIECES[type].text);
+    const pips = bars.map(([label, value]) => el('span', {className: 'stat', ariaLabel: `${label} ${value} of 5`}, el('span', {textContent: label}), el('b', {textContent: '●'.repeat(value) + '○'.repeat(5 - value)})));
+    return [stage, el('div', {className: 'row stats'}, ...pips), note(`${PIECES[type].text} · ${use}`)];
+  }
+
   // A button shows its letter, the part's picture and its name. An empty name hides the button.
   function face(number, label, type) {
     const action = actions.get(number);
@@ -105,24 +129,44 @@ export async function installBotsPhone({actions, setActionLabel, send, buzz}) {
     }
   }
 
+  // Tap a card to see what it does; tap it again (or the button) to take it.
+  let looking = null;
   function draft(info) {
+    if (looking !== null && !info.cards[looking]) looking = null;
+    const aim = looking ?? (info.turn ? info.cursor : null);
+    const look = slot => {
+      looking = slot;
+      if (info.turn) send({bots: {look: slot}});
+      root.replaceChildren(...draft(info));
+    };
+    const take = slot => { buzz(12); looking = null; send({bots: {pick: slot}}); };
     const cards = info.cards.map((card, slot) => {
       if (!card) return el('span', {className: 'card gone'});
       const [type, tier] = card;
-      const node = el('button', {type: 'button', className: 'card' + (info.turn && slot === info.cursor ? ' aim' : ''), disabled: !info.turn},
+      const node = el('button', {type: 'button', className: 'card' + (slot === aim ? ' aim' : '')},
         image(type), el('span', {textContent: PIECES[type].name}));
       node.setAttribute('aria-label', `${TIERS[tier].name} ${PIECES[type].name}: ${PIECES[type].text}`);
-      node.addEventListener('click', () => { buzz(12); send({bots: {pick: slot}}); });
+      node.addEventListener('click', () => info.turn && slot === looking ? take(slot) : look(slot));
       return tiered(node, tier);
     });
-    return [title(info.turn ? 'YOUR PICK! Tap a part' : `${info.who} is picking…`), el('div', {className: 'row'}, ...cards),
-      el('div', {className: 'row'}, ...info.tray.map(mini))];
+    const panel = [];
+    if (aim !== null && info.cards[aim]) {
+      const [type, tier] = info.cards[aim];
+      const head = el('h2', {textContent: `${PIECES[type].name} · ${TIERS[tier].name}`});
+      head.style.color = art.TIER_COLORS[tier];
+      panel.push(head, ...facts(type, tier));
+      if (info.turn) panel.push(el('button', {type: 'button', className: 'take', textContent: `Take ${PIECES[type].name}`, onclick: () => take(aim)}));
+    }
+    return [el('div', {className: 'side'}, title(info.turn ? 'YOUR PICK!' : `${info.who} is picking…`), el('div', {className: 'row'}, ...cards),
+      el('div', {className: 'row'}, ...info.tray.map(mini))), el('div', {className: 'side'}, ...panel)];
   }
 
   function place(info) {
     if (!info.held) return [title('All bolted on!'), note('Look at the TV.')];
     const [type, tier] = info.held, spec = PIECES[type];
-    const nodes = [tiered(el('div', {className: 'big'}, image(type), el('h2', {textContent: spec.name}), note(TIERS[tier].name)), tier), note(spec.text)];
+    const head = el('h2', {textContent: `${spec.name} · ${TIERS[tier].name}`});
+    head.style.color = art.TIER_COLORS[tier];
+    const nodes = [head, ...facts(type, tier)];
     if (spec.fire) {
       const keys = art.BUTTONS.map(([letter, color], key) => {
         const node = el('button', {type: 'button', textContent: letter});

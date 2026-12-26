@@ -36,6 +36,15 @@
     bumper:  {name: 'Pinball Bumper', kind: 'body', hp: 140, mass: 1.2, r: .5, weight: 4, text: 'Boing! Flings whatever hits it'},
     shield:  {name: 'Pot Lid', kind: 'body', hp: 90, mass: 1.1, fire: 7, weight: 3, text: 'FIRE: bot is invincible briefly'},
     toolkit: {name: 'Toolbox', kind: 'body', hp: 70, mass: 1.3, weight: 3, text: 'Mends the parts around it'},
+    drill:   {name: 'Power Drill', kind: 'weapon', hp: 65, mass: 1.4, turns: true, weight: 3, text: 'Bores through armour'},
+    cactus:  {name: 'Cactus', kind: 'body', hp: 110, mass: 1.3, weight: 3, text: 'Hurts to touch, from any side'},
+    flamer:  {name: 'Flamethrower', kind: 'weapon', hp: 60, mass: 1.3, turns: true, fire: 4, weight: 3, text: 'FIRE: toast whatever is in front'},
+    laser:   {name: 'Death Ray', kind: 'weapon', hp: 55, mass: 1.2, turns: true, fire: 5, weight: 2, text: 'FIRE: burns everything in a straight line'},
+    boombox: {name: 'Boom Box', kind: 'weapon', hp: 80, mass: 1.4, fire: 6, weight: 3, text: 'FIRE: blast everyone nearby away'},
+    propeller: {name: 'Propeller Hat', kind: 'move', hp: 45, mass: .5, fire: 4.5, weight: 3, text: 'FIRE: hover over the trouble'},
+    mine:    {name: 'Mine Layer', kind: 'weapon', hp: 75, mass: 1.3, turns: true, fire: 5, weight: 3, text: 'FIRE: drop a bomb that waits'},
+    battery: {name: 'Battery Pack', kind: 'body', hp: 70, mass: 1.2, weight: 3, text: 'All your bot\'s gadgets recharge faster'},
+    trap:    {name: 'Mine', hp: 9999, mass: 1.5, r: .34, weight: 0},
     shot:    {name: 'Spud', hp: 9999, mass: 1.4, r: .34, weight: 0},
     beach:   {name: 'Beach Ball', hp: 9999, mass: 2.5, r: 1.4, weight: 0},
     ball:    {name: 'Ball', hp: 9999, mass: 2, r: .55, weight: 0},
@@ -75,6 +84,17 @@
     {name: 'Epic', boost: 1.65, odds: 11},
     {name: 'Legendary', boost: 2.2, odds: 4},
   ];
+
+  // How hard each part hits, out of five; parts not listed don't.
+  const PUNCH = {monster: 1, rocket: 1, spike: 4, saw: 4, glove: 2, flipper: 1, hammer: 5, flail: 4, bomb: 5, anvil: 1, cannon: 3, harpoon: 2, zapper: 3, bumper: 1, drill: 4, cactus: 2, flamer: 3, laser: 4, boombox: 1, mine: 3};
+  // Quick facts for the draft: bars out of five, plus how it is used.
+  function stats(type, tier = 0) {
+    const spec = PIECES[type], boost = TIERS[tier].boost, bar = n => Math.max(0, Math.min(5, Math.round(n)));
+    const bars = type === 'wrench' ? [] : [['Tough', Math.max(1, bar(spec.hp * boost / 40))], ['Punch', bar((PUNCH[type] ?? 0) * boost)], ['Weight', Math.max(1, bar(spec.mass / 1.2))]];
+    const use = type === 'wrench' ? 'Used once while building'
+      : spec.fire ? `Your button, every ${(spec.fire / Math.sqrt(boost)).toFixed(1)}s` : 'Works by itself';
+    return {bars, use};
+  }
 
   const at = (x, y) => y * COLS + x;
   const inside = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS;
@@ -126,9 +146,10 @@
     };
     const box = Array.from({length: count}, () => {
       const type = bag[Math.floor(random() * bag.length)];
-      return {type, tier: type === 'wrench' ? 0 : roll()};
+      return {type, tier: roll()};
     });
     if (count > 1) { box[0].type = 'wheel'; box[1].type = 'frame'; }   // always something sensible to take
+    for (const card of box) if (card.type === 'wrench' || card.type === 'frame') card.tier = 0;   // no legendary scrap
     return box;
   }
 
@@ -244,7 +265,7 @@
   // How squarely p's business end points at (x, y): 1 dead on, 0 sideways or behind.
   const aimed = (p, x, y) => Math.max(0, (Math.cos(facing(p)) * (x - p.x) + Math.sin(facing(p)) * (y - p.y)) / (Math.hypot(x - p.x, y - p.y) || 1));
 
-  const unhurt = {ball: true, shot: true, beach: true};
+  const unhurt = {ball: true, shot: true, beach: true, trap: true};
   function damage(state, part, amount, x = part.x, y = part.y, by = null) {
     if (part.hp <= 0 || amount <= 0 || state.over || unhurt[part.type] || part.body.shield > state.time) return;
     if (state.chaos === 'glass') amount *= 2;
@@ -311,7 +332,8 @@
   function fire(state, p) {
     const spec = PIECES[p.type];
     if (!spec.fire || p.ready > state.time || !attached(state, p) || stunned(state, p.body)) return;
-    p.ready = state.time + spec.fire / Math.sqrt(p.boost);
+    const cells = p.body.parts.reduce((sum, q) => sum + (q.type === 'battery' ? q.boost : 0), 0);
+    p.ready = state.time + spec.fire / Math.sqrt(p.boost) / (1 + .35 * cells);
     p.swung = state.time;
     const angle = facing(p), ux = Math.cos(angle), uy = Math.sin(angle), body = p.body;
     const event = {type: p.type, part: p, x: p.x, y: p.y};
@@ -319,6 +341,32 @@
     if (p.type === 'rocket') { p.thrust = state.time + .9 * p.boost; return; }
     if (p.type === 'shield') { body.shield = state.time + 1.6 * p.boost; return; }
     if (p.type === 'spring') { body.vy -= 13 * (1 + p.tier * .12); body.vx += Math.sign(foe(state, p.team).x - p.x) * 3; return; }
+    if (p.type === 'flamer') { p.burn = state.time + 1.2 * p.boost; return; }
+    if (p.type === 'propeller') { p.hover = state.time + 1.3 * p.boost; return; }
+    if (p.type === 'mine') {
+      const trap = loose(state, 'trap', p.team, p.x + ux * .9, p.y + uy * .9 - .1, {from: body, until: state.time + 8});
+      Object.assign(trap.parts[0], {owner: p.owner, tier: p.tier, boost: p.boost});
+      trap.vx = ux * 9; trap.vy = uy * 9 - 3;
+      return;
+    }
+    if (p.type === 'laser') {
+      event.tx = p.x + ux * 16; event.ty = p.y + uy * 16;
+      for (const q of state.parts) {
+        const along = (q.x - p.x) * ux + (q.y - p.y) * uy, off = Math.abs((q.y - p.y) * ux - (q.x - p.x) * uy);
+        if (!allied(state, p.team, q.team) && q.body.main && along > 0 && along < 16 && off < .65) damage(state, q, 24 * p.boost, q.x, q.y, p.owner);
+      }
+      return;
+    }
+    if (p.type === 'boombox') {
+      for (const other of state.bodies) {
+        const dx = other.x - p.x, d = Math.hypot(dx, other.y - p.y) || 1;
+        if (other === body || allied(state, p.team, other.team) && other.main || d > 6) continue;
+        const heft = Math.min(other.mass, 14) * (1 + p.tier * .12);
+        impulse(other, other.x, other.y, dx / d * 12 * heft, -7 * heft);
+      }
+      for (const q of state.parts) if (!allied(state, p.team, q.team) && q.body.main && Math.hypot(q.x - p.x, q.y - p.y) < 4) damage(state, q, 7 * p.boost, q.x, q.y, p.owner);
+      return;
+    }
     if (p.type === 'cannon') {
       const spud = loose(state, 'shot', p.team, p.x + ux * .9, p.y + uy * .9 - .1, {from: body, until: state.time + 3});
       Object.assign(spud.parts[0], {owner: p.owner, tier: p.tier, boost: p.boost});
@@ -468,6 +516,10 @@
           impulse(body, p.x, p.y, -ux * 9 * SUB, -uy * 9 * SUB);
         }
       }
+      if (p.burn > state.time) {
+        for (const q of state.parts) if (!allied(state, p.team, q.team) && q.body.main && Math.hypot(q.x - p.x, q.y - p.y) < 3.8 && aimed(p, q.x, q.y) > .8) damage(state, q, 26 * p.boost * SUB, q.x, q.y, p.owner);
+      }
+      if (p.hover > state.time) body.hovering = true;
       if (p.type === 'toolkit') {
         for (const q of body.parts) if (q.hp < q.max && Math.abs(q.gx - p.gx) <= 1 && Math.abs(q.gy - p.gy) <= 1) q.hp = Math.min(q.max, q.hp + 5 * p.boost * SUB);
       }
@@ -482,6 +534,11 @@
       p.spin += p.drive * SUB * 2;
       // Spinning wheels in the air tip the bot, which is how a flipped one rolls back.
       if (p.ground < state.time) body.w -= want * 1.4 * SUB * (state.gravity / GRAVITY);
+    }
+    // A hover is one gentle lift per bot however many hats it wears, and it stops well short of the ceiling.
+    for (const body of state.bodies) {
+      if (body.hovering && body.y > FLOOR - 5.5 && body.vy > -5) body.vy -= state.gravity * 1.5 * SUB;
+      body.hovering = false;
     }
     // An upturned bot gets a kick after a moment, so nobody lies on their back all round.
     for (const body of state.bodies) {
@@ -595,12 +652,12 @@
     if (both[1]) strike(state, b, a, closing, k);
   }
 
-  function blast(state, rock) {
+  function blast(state, rock, power = 45) {
     if (rock.hp <= 0) return;
     rock.hp = 0;
     state.dirty = true;
     state.events.push({type: 'boom', part: rock, x: rock.x, y: rock.y, small: true});
-    explode(state, rock.x, rock.y, 45, rock);
+    explode(state, rock.x, rock.y, power, rock);
   }
 
   // What a does to b on contact.
@@ -608,6 +665,9 @@
     const foes = !allied(state, a.team, b.team) || !b.body.main;
     if (!foes) return;
     const live = attached(state, a);
+    if (a.type === 'trap') { if (b.body.main) blast(state, a, 50 * a.boost); return; }
+    if (live && a.type === 'drill') damage(state, b, (PIECES[b.type].kind === 'body' ? 120 : 45) * a.boost * aimed(a, k.x, k.y) * SUB, k.x, k.y, a.owner);
+    if (live && a.type === 'cactus') damage(state, b, 24 * a.boost * SUB, k.x, k.y, a.owner);
     if (live && a.type === 'saw') damage(state, b, 70 * a.boost * aimed(a, k.x, k.y) * SUB, k.x, k.y, a.owner);
     damage(state, b, (state.time > SUDDEN ? 26 : 3) * SUB, k.x, k.y);   // grinding
     if (closing < 3.5 || b.hurt > state.time) return;
@@ -712,7 +772,7 @@
     state.events.push({type: 'over', winner});
   }
 
-  const api = {TIERS, ARENAS, CHAOS, BOSSES, bossGrid, COLS, ROWS, W, FLOOR, LIMIT, SUDDEN, PIECES, DIRS, newGrid, canPlace, place, prune, deal, createFight, step, health, attached, allied, foe};
+  const api = {stats, TIERS, ARENAS, CHAOS, BOSSES, bossGrid, COLS, ROWS, W, FLOOR, LIMIT, SUDDEN, PIECES, DIRS, newGrid, canPlace, place, prune, deal, createFight, step, health, attached, allied, foe};
   if (typeof module !== 'undefined') module.exports = api;
   else window.brawl = api;
 })();

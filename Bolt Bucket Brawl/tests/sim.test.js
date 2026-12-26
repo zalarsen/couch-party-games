@@ -197,6 +197,43 @@ test('a gadget only fires from the button it was assigned', () => {
   assert.ok(spring.ready > 0);
 });
 
+test('the new parts do what their cards say', () => {
+  const run = (type, setup, seconds) => {
+    const g = grids();
+    assert.ok(sim.place(g[0], 5, 3, type, 0, 'p'), type);
+    const state = sim.createFight(g, {random: seeded(1)});
+    const part = state.parts.find(p => p.type === type), target = state.cores[1];
+    state.cores[1].hp = state.cores[1].max = 1e9;
+    setup?.(state, part, target);
+    for (let i = 0; i < seconds * 60; i++) sim.step(state, {p: {x: 0, keys: {0: true}}}, 1 / 60);
+    return {state, part, target};
+  };
+  const close = gap => (state, part) => {
+    const other = state.bodies[1], near = Math.min(...other.parts.map(p => p.x));
+    other.x += part.x + gap - near;
+    sim.step(state, {}, 1 / 180);
+  };
+  const hurt = state => state.parts.filter(p => p.team === 1).some(p => p.hp < p.max) || state.parts.filter(p => p.team === 1).length < state.total[1];   // or gone altogether
+  assert.ok(hurt(run('flamer', close(2), .5).state), 'flamer');
+  assert.ok(hurt(run('laser', close(6), .1).state), 'laser');
+  assert.ok(hurt(run('boombox', close(2), .05).state), 'boombox');
+  assert.ok(hurt(run('drill', close(1), .5).state), 'drill');
+  assert.ok(run('mine', null, .1).state.parts.some(p => p.type === 'trap'), 'mine dropped');
+  const lifted = run('propeller', null, 1).state;
+  assert.ok(lifted.cores[0].y < sim.FLOOR - 3, 'propeller lifts');
+  assert.equal(lifted.parts.filter(p => p.team === 0).length, lifted.total[0], 'and does not smash itself');
+  const state = run('mine', null, 1.5).state;
+  for (let i = 0; i < 6 * 60 && state.parts.some(p => p.type === 'trap'); i++) sim.step(state, {}, 1 / 60);
+  for (const p of state.parts) assert.ok(Number.isFinite(p.x + p.y + p.hp), p.type);
+  const g = grids();
+  sim.place(g[0], 3, 2, 'spring', 0, 'p');
+  sim.place(g[0], 4, 2, 'battery', 0, 'p');
+  const charged = sim.createFight(g);
+  sim.step(charged, {p: {x: 0, fire: true}}, 1 / 60);
+  assert.ok(charged.parts.find(p => p.type === 'spring').ready < sim.PIECES.spring.fire * .8, 'battery');
+  for (const [type, spec] of Object.entries(sim.PIECES)) if (spec.weight) assert.ok(sim.stats(type, 3).use && sim.stats(type).bars.every(([, n]) => n >= 0 && n <= 5), type);
+});
+
 test('rarer parts are tougher and recharge faster', () => {
   const g = grids();
   sim.place(g[0], 3, 2, 'spring', 0, 'p', 0, 3);
@@ -205,7 +242,9 @@ test('rarer parts are tougher and recharge faster', () => {
   assert.ok(spring.max > sim.PIECES.spring.hp * 2);
   sim.step(state, {p: {x: 0, fire: true}}, 1 / 60);
   assert.ok(spring.ready < sim.PIECES.spring.fire);
-  const tiers = sim.deal(4000, seeded(9)).map(card => card.tier);
+  const dealt = sim.deal(4000, seeded(9));
+  assert.ok(dealt.every(card => card.type !== 'frame' || card.tier === 0));
+  const tiers = dealt.map(card => card.tier);
   const count = tier => tiers.filter(t => t === tier).length;
   assert.ok(count(0) > count(1) && count(1) > count(2) && count(2) > count(3) && count(3) > 0);
 });
