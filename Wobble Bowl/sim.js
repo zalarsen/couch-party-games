@@ -9,7 +9,7 @@
   const STEP = 1 / 120;
   const CAR_R = 1.5, BALL_R = 2.4;
   const BOTS = ['Sir Honks', 'Butterbean', 'Captain Crumb', 'Noodle', 'Grandma Turbo', 'Pickles', 'Wiggles', 'Dr. Toot'];
-  const RIDES = ['toaster', 'tub', 'duck', 'hotdog', 'shoe', 'cheese'];
+  const RIDES = ['toaster', 'cat', 'tub', 'dog', 'duck', 'frog', 'hotdog', 'pig', 'shoe', 'cheese'];
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -112,7 +112,13 @@
     state.wait = 3.5;
   }
 
-  // input: {steer, throttle} (chase) or {x, z} (shared camera: the direction to drive), plus jump, boost, drift, honk.
+  // A stick is read from the camera: up is away from it. heading is the camera's direction in the x/z plane.
+  function fromCamera(x, y, heading = -Math.PI / 2) {
+    const c = Math.cos(heading), s = Math.sin(heading);
+    return {x: -s * x - c * y, z: c * x - s * y};
+  }
+
+  // input: {steer, throttle} (bots) or {x, z} (shared camera: the direction to drive), plus jump, boost, drift, honk.
   function setInput(state, id, input) {
     const car = state.cars.find(c => c.id === id);
     if (car) car.input = input;
@@ -551,7 +557,7 @@
       pads: PADS.map((p, i) => ({...p, wait: snap.pads[i] === '1' ? 0 : 1}))};
   }
 
-  const api = {ARENA, RIDES, MAPS, MODS, heightAt, dentAt, create, step, setInput, awards, kickoff, snapshot, restore};
+  const api = {fromCamera, ARENA, RIDES, MAPS, MODS, heightAt, dentAt, create, step, setInput, awards, kickoff, snapshot, restore};
   if (typeof module !== 'undefined') module.exports = api;
   else root.WobbleSim = api;
 })(this);

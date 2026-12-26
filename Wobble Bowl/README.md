@@ -1,6 +1,6 @@
 # Wobble Bowl
 
-Silly car soccer for 1–8: toasters, tubs, ducks, hot dogs, shoes and cheese wedges shove a jelly ball into two hungry goals.
+Silly car soccer for 1–8: toasters, tubs, ducks, hot dogs, shoes, cheese wedges, cats, dogs, frogs and pigs shove a jelly ball into two hungry goals.
 
 | File | What it holds |
 | --- | --- |
@@ -11,7 +11,7 @@ Silly car soccer for 1–8: toasters, tubs, ducks, hot dogs, shoes and cheese we
 
 ## Phones and the TV
 
-Up to 8 drive (4 a side); extra phones watch. With **Camera: Phone screens**, the TV shows the whole pitch and each phone shows a chase view behind its own ride. A player can switch their phone to "Watch the TV instead". The phone code is `phone-controllers/public/phone/wobble-controller.js`; the TV side is `publishPhones()` in `game.js`. A local relay must be restarted after changing `sim.js` or `art.js`, because it reads them once at start.
+Up to 8 drive (4 a side); extra phones watch. Phones are controllers only for now: a stick and the standard button diamond, with no 3D view of their own. The TV shows the whole pitch, or one chase view per driver with **Camera: Split screen**. The stick is always read from the camera the driver is looking at (`fromCamera` in `sim.js`). The phone code is `phone-controllers/public/phone/wobble-controller.js`; the TV side is `publishPhones()` in `game.js`.
 
 Test: `node --test "Wobble Bowl/tests/sim.test.js"`
 

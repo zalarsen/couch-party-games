@@ -184,7 +184,33 @@
         orb(.15, '#1c1230', g, x + .27, y, t);
       }
     }
+    // Animal rides face +x like the rest; the team colour is the collar, scarf or saddle.
     const RIDE = {
+      cat(g, c) {
+        box(2.6, 1, 1.5, '#f2a24b', g, -.2, 1.45, 0); orb(.9, '#f2a24b', g, 1.1, 2.35, 0, 1);
+        for (const z of [-.5, .5]) mesh(new THREE.ConeGeometry(.3, .65, 4), '#f2a24b', g, 1, 3.25, z);
+        box(.3, 2, .3, '#d9822b', g, -1.65, 2.5, 0).rotation.z = .4;
+        box(.35, .9, 1.55, c, g, .65, 1.65, 0); orb(.14, '#ff6f9f', g, 1.98, 2.2, 0); googly(g, 1.75, 2.6, .36);
+      },
+      dog(g, c) {
+        box(2.8, 1.15, 1.6, '#b98255', g, -.2, 1.5, 0); box(1.3, 1.2, 1.3, '#b98255', g, 1.1, 2.55, 0);
+        box(.8, .55, .8, '#f3dcc0', g, 1.95, 2.3, 0); orb(.2, '#1c1230', g, 2.4, 2.5, 0);
+        for (const z of [-.8, .8]) box(.5, 1.1, .2, '#6e4630', g, .9, 2.5, z);
+        box(.25, 1.2, .25, '#6e4630', g, -1.7, 2.4, 0).rotation.z = .6;
+        box(.3, .12, .4, '#ff6f9f', g, 2.25, 1.95, 0); box(.35, 1, 1.65, c, g, .55, 1.75, 0); googly(g, 1.75, 2.9, .34);
+      },
+      frog(g, c) {
+        orb(1.45, '#62c554', g, 0, 1.45, 0, 1).scale.set(1.15, .72, 1);
+        box(.9, .14, 1.5, '#2f6f2a', g, 1.45, 1.3, 0);
+        for (const z of [-.62, .62]) { orb(.6, '#62c554', g, .85, 2.4, z, 1); orb(.36, '#e9ffd8', g, -.6, 1.05, z * 1.9, 1); }
+        box(1.1, .2, 1.6, c, g, -.45, 2.4, 0); googly(g, 1.25, 2.55, .62);
+      },
+      pig(g, c) {
+        orb(1.4, '#ff9fc0', g, -.25, 1.6, 0, 1).scale.set(1.2, .85, .95); orb(.85, '#ff9fc0', g, 1.15, 2.2, 0, 1);
+        tube(.45, .45, .35, '#ff7ba7', g, 2, 2.05, 0, 8).rotation.z = Math.PI / 2;
+        for (const z of [-.55, .55]) mesh(new THREE.ConeGeometry(.32, .6, 4), '#ff7ba7', g, 1.05, 3.05, z);
+        orb(.25, '#ff7ba7', g, -2, 2, 0); box(.9, .22, 1.9, c, g, -.3, 2.8, 0); googly(g, 1.8, 2.55, .34);
+      },
       toaster(g, c) {
         box(2.7, 1.5, 1.8, '#dfe6f0', g, 0, 1.5, 0); box(2.8, .35, 1.9, c, g, 0, .95, 0);
         for (const z of [-.42, .42]) box(1.5, 1, .35, '#e0a45c', g, -.15, 2.4, z);
@@ -513,7 +539,9 @@
       return rects;
     }
 
-    return {reset, events, render};
+    // Which way a split-screen view's camera is looking, so its driver's stick can follow it.
+    const heading = i => Math.atan2(follow[i].look.z - follow[i].pos.z, follow[i].look.x - follow[i].pos.x);
+    return {reset, events, render, heading};
   }
   root.WobbleArt = {create, TEAMS};
 })(this);

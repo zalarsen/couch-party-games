@@ -137,3 +137,11 @@ test('every pitch and chaos card plays through without anything escaping', () =>
   }
   assert.ok(goals >= 2, 'bots still score through the chaos: ' + goals);
 });
+
+test('the stick is read from the camera, not the car', () => {
+  const near = (got, x, z) => assert.ok(Math.abs(got.x - x) < 1e-9 && Math.abs(got.z - z) < 1e-9, JSON.stringify(got));
+  near(sim.fromCamera(1, 0), 1, 0);             // shared camera: right is +x
+  near(sim.fromCamera(0, -1), 0, -1);           // and up is away from the viewer
+  near(sim.fromCamera(0, -1, 0), 1, 0);         // a camera facing +x: up drives +x
+  near(sim.fromCamera(1, 0, Math.PI), 0, -1);   // a camera facing -x: right is -z
+});

@@ -7,13 +7,13 @@
     size: {label: 'Teams', values: [1, 2, 3, 4], names: ['1 v 1', '2 v 2', '3 v 3', '4 v 4']},
     minutes: {label: 'Time', values: [2, 3, 5], names: ['2 min', '3 min', '5 min']},
     bots: {label: 'CPUs', values: [0, 1, 2], names: ['Sleepy', 'Keen', 'Ferocious']},
-    view: {label: 'Camera', values: ['phones', 'party', 'split'], names: ['Phone screens', 'Shared TV', 'Split screen']},
+    view: {label: 'Camera', values: ['party', 'split'], names: ['Shared TV', 'Split screen']},
     gravity: {label: 'Gravity', values: ['normal', 'moon'], names: ['Earth', 'Moon']},
     ball: {label: 'Ball', values: ['normal', 'giant'], names: ['Jelly', 'CHONK']},
     map: {label: 'Pitch', values: ['random', ...Object.keys(Sim.MAPS)], names: ['Surprise', ...Object.values(Sim.MAPS).map(m => m.name)]},
     chaos: {label: 'Chaos', values: ['some', 'lots', 'off'], names: ['Some', 'MAYHEM', 'Off']},
   };
-  const settings = {size: 2, minutes: 3, bots: 1, view: 'phones', gravity: 'normal', ball: 'normal', map: 'random', chaos: 'some', sound: true, music: true};
+  const settings = {size: 2, minutes: 3, bots: 1, view: 'party', gravity: 'normal', ball: 'normal', map: 'random', chaos: 'some', sound: true, music: true};
   try {
     const saved = JSON.parse(localStorage.getItem('wobble-bowl')) ?? {};
     for (const [key, choice] of Object.entries(CHOICES)) if (choice.values.includes(saved[key])) settings[key] = saved[key];
@@ -61,8 +61,6 @@
   const isPhone = index => typeof index === 'number' && window.couchJoinstick?.label(index) !== undefined;
   const present = () => [...seats.values()].filter(s => !s.gone);
   const teamSize = team => present().filter(s => s.team === team).length;
-  // Steer relative to the car when you watch it from behind; point where to go on the shared view.
-  const chasing = seat => views.some(v => v.id === seat.id) || (settings.view === 'phones' && seat.phone && seat.screen);
   const haptic = (id, ms) => {
     const seat = [...seats.values()].find(s => s.id === id);
     if (seat && typeof seat.index === 'number') window.couchJoinstick?.haptic(seat.index, ms);
@@ -74,7 +72,7 @@
     const team = teamSize(0) <= teamSize(1) ? 0 : 1;
     const seat = {index: pad.index, id: 'p' + pad.index, name: nameOf(pad), team,
       ride: Sim.RIDES[seats.size % Sim.RIDES.length], ballCam: true, held: {}, gone: false,
-      phone: isPhone(pad.index), screen: true};
+      phone: isPhone(pad.index)};
     // Count the joining press as already held, so it does not also click a menu button.
     pad.buttons.forEach((b, n) => { seat.held[n] = b?.pressed; });
     seats.set(pad.index, seat);
@@ -289,11 +287,10 @@
       seat.ballCam = !seat.ballCam;
       for (const view of views) if (view.id === seat.id) view.ballCam = seat.ballCam;
     }
-    const trigger = (pad.buttons[7]?.value ?? 0) - (pad.buttons[6]?.value ?? 0);
-    const buttons = {jump: down(0), drift: down(1), boost: down(2), honk: down(3)};
-    Sim.setInput(state, seat.id, chasing(seat)
-      ? {steer: Math.abs(x) > .12 ? x : 0, throttle: trigger || (Math.abs(y) > .12 ? -y : buttons.boost ? 1 : 0), ...buttons}
-      : {x, z: y, ...buttons});
+    // The stick points where to go as seen on your screen: your split view, or the shared camera.
+    const at = views.findIndex(v => v.id === seat.id);
+    Sim.setInput(state, seat.id, {...Sim.fromCamera(x, y, at < 0 ? undefined : art.heading(at)),
+      jump: down(0), drift: down(1), boost: down(2), honk: down(3)});
   }
 
   function pickTeam(seat, team) {
@@ -310,20 +307,17 @@
   let lenses = {}, lensAt = 0;
   function publishPhones(now) {
     if (now < lensAt) return;
-    // shortcut: whole pictures through the relay; send changes only if phones lag on the hosted relay.
     lensAt = now + 80;
     const phase = screen === 'menu' ? 'menu' : screen === 'results' ? 'over' : screen === 'paused' ? 'paused' : 'play';
-    const view = settings.view === 'phones';
-    const snap = phase === 'play' && view ? Sim.snapshot(state) : null;
     const awards = phase === 'over' ? Sim.awards(state) : null;
     lenses = {_default: {phase: 'full'}};
     for (const seat of present()) {
       if (!seat.phone) continue;
       const car = state.cars.find(c => c.id === seat.id);
-      const lens = lenses[seat.index] = {phase, me: seat.id, team: seat.team, ride: seat.ride, view};
+      const lens = lenses[seat.index] = {phase, me: seat.id, team: seat.team, ride: seat.ride, split: settings.view === 'split'};
       if (phase === 'menu') continue;
       Object.assign(lens, {boost: Math.round(car?.boost ?? 0), score: state.score, clock: Math.ceil(state.clock), overtime: state.overtime});
-      if (snap && seat.screen) lens.snap = snap;
+      if (phase === 'play') lens.warn = car?.folded ? 'FOLDED! Hang on…' : car?.strain > .6 ? 'EASE OFF the boost!' : Sim.MODS[state.mod?.key] ?? '';
       if (awards) lens.award = awards.find(a => a.id === seat.id);
     }
   }
@@ -331,7 +325,6 @@
   window.couchJoinstick?.onStudioMessage((index, message) => {
     const seat = seats.get(index);
     if (!seat) return;
-    if (typeof message.screen === 'boolean') seat.screen = message.screen;
     if (screen !== 'menu') return;
     if (message.team === 0 || message.team === 1) pickTeam(seat, message.team);
     if (message.ride === true) nextRide(seat);
