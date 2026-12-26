@@ -11,13 +11,24 @@
   const S = 1600 / W, GROUND = FLOOR * S;
   const colors = ['#ff6b81', '#4fe0d0', '#ff9f43', '#5fb3ff', '#8ef06b', '#ff9ff3', '#ffe066', '#e8ecf5'];
   const NAMES = [['Sir', 'Lil', 'Captain', 'Old', 'Doctor', 'Big', 'Princess', 'Uncle'], ['Clanks', 'Rusty', 'Toaster', 'Wobbles', 'Crunch', 'Sprocket', 'Meatball', 'Kevin'], ['-a-Lot', ' Jr', ' 3000', ' the Dented', ' McBolt', ' of Doom', '', ' Supreme']];
-  const TARGET = 3, BUILD_TIME = 40, CELL = 60, BENCH = [{x: 90, y: 535}, {x: 1090, y: 535}], PER_ROW = 8, CARD = {w: 138, h: 152, gap: 12, y: 132};
+  const BUILD_TIME = 40, CELL = 60, BENCH = [{x: 90, y: 535}, {x: 1090, y: 535}], PER_ROW = 8, CARD = {w: 138, h: 152, gap: 12, y: 132};
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   const keys = new Set(), held = new Map(), players = new Map();   // players: controller index -> seat
   let mode = 'menu', paused = false, keyboardJoined = false, last = performance.now();
   let grids, wins, round, names, deck, builders, clock, fight, demo, delay, banner = '', bannerAt = 0;
   let shake = 0, wordAt = 0, flash = 0, freeze = 0, slow = 0, cam = {x: 800, zoom: 1}, seconds = 0, lastTick = 0;
+
+  // Match settings. Each is a button in the menu, so Player 1's phone lists them too.
+  const SETTINGS = [
+    {key: 'mode', label: 'Mode', options: [['versus', 'Team Versus'], ['boss', 'Boss Rush (co-op)']]},
+    {key: 'arena', label: 'Arena', options: [['tour', 'World tour'], ...Object.entries(sim.ARENAS).map(([id, a]) => [id, a.name])]},
+    {key: 'chaos', label: 'Chaos', options: [['some', 'Sometimes'], ['always', 'Every round'], ['off', 'Off']]},
+    {key: 'target', label: 'First to', options: [[3, '3 wins'], [5, '5 wins'], [1, '1 win']]},
+  ];
+  for (const setting of SETTINGS) setting.at = 0;
+  const chosen = key => { const setting = SETTINGS.find(x => x.key === key); return setting.options[setting.at][0]; };
+  let row = 0, boss = null, stage, lives, arena, chaos, TARGET = 3, totals, tour = [];
 
   const pick = list => list[Math.floor(Math.random() * list.length)];
   const announce = value => { if (value !== banner) { banner = value; bannerAt = seconds; } };
@@ -66,8 +77,15 @@
   function start() {
     if (!players.size) { keyboardJoined = true; seatFor({index: 'keyboard'}); }
     sounds.wake();
-    grids = [sim.newGrid(0), sim.newGrid(1)];
+    boss = chosen('mode') === 'boss';
+    TARGET = chosen('target');
+    stage = 0;
+    lives = 3;
+    totals = {dealt: {}, sabotage: {}, fired: {}};
+    tour = ['yard'];
+    grids = [sim.newGrid(0), boss ? sim.bossGrid(0) : sim.newGrid(1)];
     names = [0, 1].map(() => NAMES.map(pick).join(''));
+    if (boss) names[1] = sim.BOSSES[0].name;
     wins = [0, 0];
     round = 0;
     demo = null;
@@ -82,15 +100,25 @@
     fx.clear();
     show();
     builders = [];
-    for (const team of [0, 1]) {
-      let crew = [...players.values()].filter(p => p.team === team);
+    // The next arena is announced now, so you can build for it.
+    if (chosen('arena') !== 'tour') arena = chosen('arena');
+    else {
+      if (!tour.length) tour = Object.keys(sim.ARENAS).sort(() => Math.random() - .5);
+      arena = tour.shift();
+    }
+    const odds = {some: round > 1 ? .5 : 0, always: 1, off: 0}[chosen('chaos')];
+    chaos = Math.random() < odds ? pick(Object.keys(sim.CHAOS)) : null;
+    for (const team of boss ? [0] : [0, 1]) {
+      let crew = [...players.values()].filter(p => boss || p.team === team);
       if (!crew.length) crew = [{id: 'cpu' + team, team, color: '#b9b3cc', name: 'CPU', cpu: true}];
-      // Every team gets at least three parts a round; whoever is behind gets one more.
-      const each = Math.max(1, Math.ceil(3 / crew.length));
-      crew.forEach((seat, i) => builders.push(makeBuilder(seat, each + (i === 0 && wins[team] < wins[1 - team] ? 1 : 0))));
+      if (boss) crew = crew.map(seat => Object.assign(seat, {team: 0}));
+      // Every team gets at least three parts a round (five against a boss); whoever is behind gets one more.
+      const each = Math.max(1, Math.ceil((boss ? 5 : 3) / crew.length));
+      const behind = boss ? lives < 3 : wins[team] < wins[1 - team];
+      crew.forEach((seat, i) => builders.push(makeBuilder(seat, each + (i === 0 && behind ? 1 : 0))));
     }
     deck = sim.deal(Math.min(PER_ROW * 2, builders.reduce((n, b) => n + b.left, 0) + 3));
-    announce(`ROUND ${round}`);
+    announce(boss ? `BOSS ${stage + 1}: ${names[1]}` : `ROUND ${round}`);
     sounds.music('build');
   }
 
@@ -131,6 +159,7 @@
     fx.ring(x, y, 60, b.seat.color);
     if (type === 'wrench') { fx.debris(x, y, TEAMS[b.side].color, 10); fx.word('YOINK!', x, y - 30, '#ffa63d', 34); }
     else if (b.side !== b.seat.team) fx.word('SABOTAGE!', x, y - 30, '#ffa63d', 32);
+    if (b.side !== b.seat.team) totals.sabotage[b.seat.id] = (totals.sabotage[b.seat.id] ?? 0) + 1;
     sounds.play(type === 'chicken' ? 'squawk' : 'bolt');
     buzz(b.seat.id, 30);
     done(b);
@@ -145,8 +174,9 @@
     if (wanted.length) list = wanted;
     else if (junk || wrench) list = [];   // never sabotage ourselves
     const score = s => Math.random() * 3 + (['wheel', 'monster'].includes(b.hand) ? s.y * 3
-      : ['balloon', 'hammer', 'flail'].includes(b.hand) ? -s.y * 2 + (b.hand === 'hammer' ? s.x * front : 0)
-        : spec.turns && b.hand !== 'rocket' ? s.x * front * 2 : wrench ? 0 : s.y);
+      : ['balloon', 'hammer', 'flail', 'zapper'].includes(b.hand) ? -s.y * 2 + (b.hand === 'hammer' ? s.x * front : 0)
+        : b.hand === 'spring' ? s.y * 2 : ['toolkit', 'shield'].includes(b.hand) ? -Math.abs(s.x - 3)
+          : b.hand === 'bumper' || spec.turns && b.hand !== 'rocket' ? s.x * front * 2 : wrench ? 0 : s.y);
     const best = list.map(s => [score(s), s]).sort((p, q) => q[0] - p[0])[0]?.[1];
     if (!best) return done(b);
     Object.assign(b, best);
@@ -190,36 +220,57 @@
       while (b.left > 0 && (b.hand || free() >= 0)) { if (!b.hand) grab(b, free()); autoBolt(b); }
     }
     mode = 'fight';
-    fight = sim.createFight(grids);
+    fight = sim.createFight(grids, {arena, chaos, ...(boss && {hp: [1, sim.BOSSES[stage].hp], core: [1, sim.BOSSES[stage].core]})});
     delay = 2.4;
     shake = freeze = slow = 0;
     cam = {x: 800, zoom: 1};
     fx.clear();
-    announce('READY…');
+    announce(chaos ? sim.CHAOS[chaos].name.toUpperCase() + '!' : sim.ARENAS[arena].name.toUpperCase());
     sounds.music('off');
     sounds.play('ready');
   }
 
   function endFight() {
     const w = fight.winner;
-    if (w >= 0) wins[w]++;
+    for (const [id, amount] of Object.entries(fight.dealt)) totals.dealt[id] = (totals.dealt[id] ?? 0) + amount;
+    if (boss) { if (w === 0) wins[0]++; else lives--; }
+    else if (w >= 0) wins[w]++;
     mode = 'over';
     delay = 3.6;
-    announce(w < 0 ? 'MUTUAL SCRAPPING!' : `${names[w]} WINS!`);
+    announce(boss ? (w === 0 ? `${names[1]} IS SCRAP!` : lives ? `${lives} ${lives > 1 ? 'TRIES' : 'TRY'} LEFT` : 'SCRAPPED!')
+      : w < 0 ? 'MUTUAL SCRAPPING!' : `${names[w]} WINS!`);
     sounds.music('off');
-    sounds.play(w < 0 ? 'lose' : 'win');
-    if (w >= 0) fx.confetti(90);
+    const good = boss ? w === 0 : w >= 0;
+    sounds.play(good ? 'win' : 'lose');
+    if (good) fx.confetti(90);
+  }
+
+  // Bragging rights for the end of the match.
+  function awards() {
+    const best = (table, title, unit) => {
+      const top = [...players.values()].map(p => [p, table[p.id] ?? 0]).filter(([, n]) => n > 0).sort((x, y) => y[1] - x[1])[0];
+      return top && gameElement('li', {text: `${title}: ${top[0].name} (${Math.round(top[1])} ${unit})`});
+    };
+    $('#awards').replaceChildren(...[best(totals.dealt, 'Demolition Expert', 'damage'), best(totals.fired, 'Trigger Happy', 'gadgets fired'), best(totals.sabotage, 'Dirtiest Player', 'sabotages')].filter(Boolean));
   }
 
   function next() {
-    const champion = wins.findIndex(n => n >= TARGET);
+    const champion = boss ? (wins[0] >= sim.BOSSES.length ? 0 : lives ? -1 : 1) : wins.findIndex(n => n >= TARGET);
+    if (boss && champion < 0 && wins[0] > stage) {   // on to the next boss, with a fresh set of sabotage targets
+      stage = wins[0];
+      grids[1] = sim.bossGrid(stage);
+      names[1] = sim.BOSSES[stage].name;
+    }
     if (champion < 0) return build();
     mode = 'results';
     delay = 1.5;
+    announce('');
     show('results');
-    fx.confetti(220);
-    $('#winner').textContent = `${TEAMS[champion].name} takes the trophy!`;
-    $('#series').textContent = `${names[champion]} beat ${names[1 - champion]}, ${wins[champion]}–${wins[1 - champion]}.`;
+    awards();
+    if (!boss || champion === 0) fx.confetti(220);
+    $('#winner').textContent = boss ? (champion === 0 ? 'You scrapped every boss!' : `${names[1]} wins…`) : `${TEAMS[champion].name} takes the trophy!`;
+    $('#series').textContent = boss ? `${wins[0]} of ${sim.BOSSES.length} bosses beaten, with ${lives} tries to spare.`
+      : `${names[champion]} beat ${names[1 - champion]}, ${wins[champion]}–${wins[1 - champion]}.`;
     $('#lobby').hidden = !window.couchJoinstick;
   }
 
@@ -246,13 +297,23 @@
           if (!quiet) { slow = 1.5; flash = .6; shake = 30; sounds.play('boom'); fx.word('K.O.!', x, y - 60, '#ff5d5d', 90); }
         }
       } else if (e.type === 'boom') {
-        fx.ring(x, y, 3.2 * S, '#ffb347'); fx.sparks(x, y, 70, '#ff8c42'); fx.smoke(x, y, 34, 34, '#6b5a72'); fx.debris(x, y, '#ff8c42', 16);
-        fx.word('KABOOM!', x, y - 40, '#ff8c42', 70);
-        if (!quiet) { shake = 34; flash = .7; freeze = .09; sounds.play('boom'); }
-      } else if (e.type === 'thud') { fx.smoke(x, GROUND - 6, 3, 10, '#b9a9c4'); if (e.amount > 9) say('thud'); }
+        const big = e.small ? .55 : 1;
+        fx.ring(x, y, 3.2 * S * big, '#ffb347'); fx.sparks(x, y, 70 * big, '#ff8c42'); fx.smoke(x, y, 34 * big, 34 * big, '#6b5a72'); fx.debris(x, y, '#ff8c42', 16 * big);
+        fx.word(e.small ? 'BOOM!' : 'KABOOM!', x, y - 40, '#ff8c42', 70 * big);
+        if (!quiet) { shake = 34 * big; flash = .7 * big; freeze = .09 * big; sounds.play('boom'); }
+      } else if (e.type === 'melt') {
+        fx.sparks(x, y, 30, '#ffb02e'); fx.smoke(x, y - 10, 12, 22, '#5a3a44');
+        say('melt');
+        if (e.core) { fx.word('SIZZLE!', x, y - 70, '#ff8c42', 80); if (!quiet) { slow = 1.5; flash = .4; shake = 20; } }
+      } else if (e.type === 'boing') { fx.ring(x, y, 46, '#ff9ff3'); say('boing'); }
+      else if (e.type === 'miss') say('nope'); else if (e.type === 'thud') { fx.smoke(x, GROUND - 6, 3, 10, '#b9a9c4'); if (e.amount > 9) say('thud'); }
       else if (e.type === 'hop') { fx.smoke(x, GROUND - 6, 8); say('hop'); }
       else {
         say(e.type);
+        if (!quiet && e.part.owner !== null) totals.fired[e.part.owner] = (totals.fired[e.part.owner] ?? 0) + 1;
+        if (e.type === 'zapper') { fx.bolt(x, y, e.tx * S, e.ty * S); fx.sparks(e.tx * S, e.ty * S, 14, '#9ff0ff'); fx.word('ZZAP!', e.tx * S, e.ty * S - 30, '#9ff0ff', 34); }
+        if (e.type === 'cannon') { fx.smoke(x, y, 8, 16); fx.sparks(x, y, 8, '#ffcf7a'); }
+        if (e.type === 'spring') fx.smoke(x, GROUND - 6, 8);
         if (e.type === 'hammer' || e.type === 'glove') fx.smoke(x, y, 4);
       }
     }
@@ -262,43 +323,53 @@
   function drawArena(state, dt, follow) {
     let xs = [800], top = GROUND - 200;
     if (state) {
-      xs = state.parts.filter(p => p.body.main).map(p => p.x * S);
-      top = Math.min(...state.parts.map(p => p.y * S));
+      xs = state.parts.filter(p => p.body.main && p.y < FLOOR + 1).map(p => p.x * S);
+      if (!xs.length) xs = [800];
+      top = Math.min(...state.parts.filter(p => p.body.main || p.body.anchor).map(p => p.y * S), GROUND - 100);
     }
     const lo = Math.min(...xs), hi = Math.max(...xs);
     // The camera closes in on whatever is left, keeping the floor where it is.
-    const zoom = follow ? Math.max(1, Math.min(1.9, 1600 / (hi - lo + 380), (GROUND - 170) / (GROUND - top + 80))) : 1;
+    let zoom = follow ? Math.max(1, Math.min(1.9, 1600 / (hi - lo + 380), (GROUND - 170) / (GROUND - top + 80))) : 1;
+    // In sumo both edges of the platform stay in shot.
+    if (state?.arena === 'sumo') zoom = Math.min(zoom, 1600 / ((state.floor[1] - state.floor[0]) * S + 240));
     const ease = 1 - Math.pow(.03, dt);
     cam.zoom += (zoom - cam.zoom) * ease;
     const half = 800 / cam.zoom;
     cam.x += (Math.max(half, Math.min(1600 - half, follow ? (lo + hi) / 2 : 800)) - cam.x) * ease * 1.6;
 
-    art.background(seconds, cam.zoom, cam.x, state?.over ? 1 : Math.min(1, shake / 20));
+    const place = state?.arena ?? 'yard';
+    art.background(seconds, cam.zoom, cam.x, state?.over ? 1 : Math.min(1, shake / 20), place);
     ctx.save();
     ctx.translate(800, GROUND); ctx.scale(cam.zoom, cam.zoom); ctx.translate(-cam.x, -GROUND);
-    art.floor(GROUND, (state?.walls ?? [0, W]).map(w => w * S), 1600);
+    art.floor(GROUND, (state?.walls ?? [0, W]).map(w => w * S), 1600, place, (state?.floor ?? [0, W]).map(w => w * S),
+      (state?.statics ?? []).map(k => ({x: k.x * S, y: k.y * S, r: k.r * S})), seconds);
     if (state) {
       // Shadows first, so the bots sit on the floor.
       ctx.fillStyle = '#0000004a';
       for (const p of state.parts) {
+        if (p.x < state.floor[0] || p.x > state.floor[1]) continue;
         const height = Math.max(0, FLOOR - p.y);
         ctx.beginPath(); ctx.ellipse(p.x * S, GROUND + 4, Math.max(8, 32 - height * 3), Math.max(2, 9 - height), 0, 0, Math.PI * 2); ctx.fill();
       }
-      for (const rope of state.ropes) art.chain(rope.from.x * S, rope.from.y * S, rope.ball.x * S, rope.ball.y * S, S);
+      for (const rope of state.ropes) (rope.to.type === 'ball' ? art.chain : art.cord)(rope.from.x * S, rope.from.y * S, rope.to.x * S, rope.to.y * S, S);
       for (const body of state.bodies) {
         ctx.globalAlpha = body.main || body.anchor ? 1 : .8;
         for (const p of body.parts) drawFightPart(state, p, dt);
         ctx.globalAlpha = 1;
+        if (body.shield > state.time) for (const p of body.parts) circle(p.x * S, p.y * S, S * .72, '#7ef0ff2e');
+        if (body.stun > state.time && Math.random() < .25) { const p = pick(body.parts); fx.sparks(p.x * S, p.y * S, 2, '#9ff0ff'); }
       }
     }
     fx.draw();
     if (state && follow) {
       // Name tags over the gadgets so you know which ones are yours.
+      const named = new Set();
       for (const p of state.parts) {
         const seat = players.get(p.owner);
         if (!seat || !sim.attached(state, p) || !PIECES[p.type].fire) continue;
         const ready = p.ready <= state.time;
-        text(seat.name, p.x * S, p.y * S - 48, 15, seat.color);
+        if (!named.has(seat.id)) text(seat.name, p.x * S, p.y * S - 50, 16, seat.color);   // once each, or it gets crowded
+        named.add(seat.id);
         if (ready && !state.over) { circle(p.x * S, p.y * S - 30, 9, seat.color, 3); text('A', p.x * S, p.y * S - 30, 11); }
       }
     }
@@ -328,8 +399,15 @@
     if (h.body > 0) box(136, 98, 484 * h.body, 12, 6, '#7ef0ff');
     ctx.restore();
     text(names[team], team ? 1462 : 138, 42, 26, color, team ? 'right' : 'left');
-    for (let i = 0; i < TARGET; i++) text(i < wins[team] ? '★' : '☆', team ? 996 + i * 30 : 604 - i * 30, 42, 28, i < wins[team] ? '#ffe066' : '#8d82a3');
+    pips(team, team ? 996 : 604, 42, team ? 30 : -30, 28);
     text(`CORE ${Math.ceil(h.core * 100)}%`, team ? 1220 : 378, 76, 17);
+  }
+
+  // Wins as stars; against bosses, your tries left and the bosses you have beaten.
+  function pips(team, x, y, step, size) {
+    const count = boss ? sim.BOSSES.length : TARGET, filled = boss ? (team ? wins[0] : lives) : wins[team];
+    const [on, off] = boss && !team ? ['♥', '♡'] : ['★', '☆'];
+    for (let i = 0; i < count; i++) text(i < filled ? on : off, x + i * step, y, size, i < filled ? (boss && !team ? '#ff6b81' : '#ffe066') : '#8d82a3');
   }
 
   function drawBanner(y = 300) {
@@ -363,8 +441,9 @@
     for (let y = 30; y < 900; y += 60) { ctx.moveTo(0, y); ctx.lineTo(1600, y); }
     ctx.stroke();
 
-    text(`ROUND ${round}`, 250, 56, 46, '#ffe066', 'center', -.03);
-    text('THE PARTY BOX', 1350, 56, 30, '#c9bdf0');
+    text(boss ? `BOSS ${stage + 1} OF ${sim.BOSSES.length}` : `ROUND ${round}`, 250, 56, 46, '#ffe066', 'center', -.03);
+    text(`NEXT: ${sim.ARENAS[arena].name}`, 1330, 40, 30, '#fff6e0');
+    text(chaos ? `⚠ ${sim.CHAOS[chaos].name}: ${sim.CHAOS[chaos].text}` : sim.ARENAS[arena].text, 1330, 80, 18, chaos ? '#ff8b8b' : '#c9bdf0');
     circle(800, 64, 50, '#1a1220', 4);
     ctx.strokeStyle = clock < 10 ? '#ff5d5d' : '#4fe0a0'; ctx.lineWidth = 9;
     ctx.beginPath(); ctx.arc(800, 64, 40, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, clock / BUILD_TIME)); ctx.stroke();
@@ -389,14 +468,14 @@
       box(x - 16, y - 58, width + 32, ROWS * CELL + 100, 22, '#1a1220cc', 4);
       box(x - 16, y - 58, width + 32, 46, 22, dark);
       text(names[team], x, y - 35, 22, '#fff6e0', 'left');
-      for (let i = 0; i < TARGET; i++) text(i < wins[team] ? '★' : '☆', x + width - i * 28 - 8, y - 35, 26, i < wins[team] ? '#ffe066' : '#c9bdf0');
+      pips(team, x + width - 8, y - 35, -28, 26);
       for (let i = 0; i < COLS * ROWS; i++) box(x + (i % COLS) * CELL + 2, y + Math.floor(i / COLS) * CELL + 2, CELL - 4, CELL - 4, 9, (i + Math.floor(i / COLS)) % 2 ? '#2e2550' : '#332958');
       grids[team].forEach((cell, i) => {
         if (!cell) return;
         const at = cellAt(team, i % COLS, Math.floor(i / COLS));
         art.part(cell.type, at.x, at.y, CELL * .96, team, 0, cell.dir, {turns: PIECES[cell.type].turns, look: team ? -1 : 1});
       });
-      text(stats(grids[team]), x + width / 2, y + ROWS * CELL + 22, 15, color);
+      text(boss && team ? 'THE BOSS. Scout it. Sabotage it.' : stats(grids[team]), x + width / 2, y + ROWS * CELL + 22, 15, color);
       const side = team ? x - 38 : x + width + 38, middle = y + ROWS * CELL / 2;
       text(team ? '◀' : '▶', side, middle, 30, color);
       text('FRONT', side, middle + 30, 13, '#c9bdf0');
@@ -443,7 +522,7 @@
       for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (type !== 'wrench' && sim.canPlace(bots[team], x, y, type)) options.push([x, y]);
       if (options.length) sim.place(bots[team], ...pick(options), type, team * 2, 'demo');
     }
-    return Object.assign(sim.createFight(bots), {linger: 3});
+    return Object.assign(sim.createFight(bots, {arena: pick(Object.keys(sim.ARENAS))}), {linger: 3});
   }
 
   // ---------- menu ----------
@@ -463,6 +542,26 @@
       if (invite.qrImage && $('#qr').getAttribute('src') !== invite.qrImage) $('#qr').src = invite.qrImage;
     }
   }
+
+  function change(setting) {
+    setting.at = (setting.at + 1) % setting.options.length;
+    sounds.play('turn');
+    renderSettings();
+  }
+  function renderSettings() {
+    SETTINGS.forEach((setting, i) => {
+      const button = $('#settings').children[i];
+      button.textContent = `${setting.label}: ${setting.options[setting.at][1]}`;
+      button.classList.toggle('focus', i === row);
+    });
+    $('#teams').classList.toggle('coop', chosen('mode') === 'boss');
+  }
+  for (const [i, setting] of SETTINGS.entries()) {
+    const button = gameElement('button');
+    button.addEventListener('click', () => { row = i; sounds.wake(); change(setting); });
+    $('#settings').append(button);
+  }
+  renderSettings();
 
   $('#start').addEventListener('click', start);
   $('#again').addEventListener('click', start);
@@ -490,6 +589,8 @@
       const pressed = k => is[k] && !was[k];
       if (pad.index === 'keyboard' && document.activeElement?.closest?.('button, summary') && is.a) continue;
       if (mode === 'menu') {
+        if (pressed('up') || pressed('down')) { row = (row + (is.down ? 1 : SETTINGS.length - 1)) % SETTINGS.length; sounds.play('move'); renderSettings(); }
+        if (pressed('x')) change(SETTINGS[row]);
         if (pressed('left')) seat.team = 0;
         if (pressed('right')) seat.team = 1;
         if (pressed('a')) start();
@@ -541,6 +642,7 @@
         if (delay <= 0) { announce('BRAWL!'); sounds.play('go'); sounds.music('fight'); }
       } else {
         for (const team of [0, 1]) if (![...players.values()].some(p => p.team === team) && Math.random() < dt * .8) controls['cpu' + team] = {x: 0, fire: true};
+        if (boss && Math.random() < dt * .9) controls.boss = {x: 0, fire: true};
         react(sim.step(fight, controls, world));
         if (mode === 'fight' && fight.time > 1.2) announce(fight.time > sim.SUDDEN && fight.time < sim.SUDDEN + 1.6 ? 'THE WALLS ARE CLOSING!' : '');
       }
@@ -581,7 +683,7 @@
     if (flash > 0 && !calm.matches) box(0, 0, 1600, 900, 0, `rgba(255,246,224,${flash * .7})`);
     requestAnimationFrame(frame);
   }
-  window.couchBrawl = {debug: () => ({mode, round, wins, clock, grids, builders, fight, deck})};
+  window.couchBrawl = {debug: () => ({mode, round, wins, clock, grids, builders, fight, deck, arena, chaos, boss, stage, lives})};
   show('menu');
   requestAnimationFrame(frame);
 })();

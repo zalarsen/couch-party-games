@@ -24,3 +24,12 @@ nav button { padding: .25rem .7rem; font-size: .8rem; }
 a { color: #c6edff; }
 button:active { translate: 0 .2rem; box-shadow: 0 .05rem 0 #a5720c; }
 #start { font-size: 1.5rem; padding: .7rem 3.5rem; }
+#settings { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; margin-bottom: .75rem; }
+#settings button { margin: 0; padding: .45rem .5rem; font-size: .9rem; background: #3a2d5c; color: #fff6e0; box-shadow: 0 .2rem 0 #1a1220; }
+#settings button.focus { outline: 3px solid #7ef0ff; outline-offset: 0; }
+.teams.coop ul + ul { display: none; }
+.teams.coop { grid-template-columns: 1fr; }
+#awards { list-style: none; padding: 0; font-weight: 800; color: #7ef0ff; }
+h1 { font-size: clamp(2.2rem, 6vh, 4.2rem); }
+.teams ul { min-height: 3.6rem; }
+#invite img { width: 6.5rem; }

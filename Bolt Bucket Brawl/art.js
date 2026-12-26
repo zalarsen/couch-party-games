@@ -228,6 +228,85 @@ window.brawlArt = ctx => {
       circle(0, -h * .1, h * .36, '#cfd5e6', h * .1);
       circle(0, -h * .1, h * .15, INK);
     },
+    cannon(h, team) {
+      plate(h, [team.color, team.dark]);
+      box(-h * .5, -h * .5, h * 1.95, h, h * .2, fade(0, -h * .5, 0, h * .5, '#aab4cc', '#4b546c'), h * .11);
+      box(h * 1.2, -h * .62, h * .38, h * 1.24, h * .1, '#596279', h * .1);
+      circle(h * 1.5, 0, h * .24, INK);
+      circle(-h * .5, 0, h * .34, '#d9a066', h * .08);
+      for (const [x, y] of [[-.6, -.08], [-.42, .12]]) circle(x * h, y * h, h * .05, '#8a5a2b');
+    },
+    harpoon(h, team, info) {
+      plate(h, [team.color, team.dark]);
+      box(-h * .35, -h * .3, h * 1.2, h * .6, h * .15, '#677089', h * .09);
+      circle(-h * .3, 0, h * .3, '#cfd5e6', h * .09);
+      circle(-h * .3, 0, h * .09, INK);
+      if ((info.since ?? 9) > 2.2) {
+        box(h * .8, -h * .1, h * .6, h * .2, h * .05, '#b07a4a', h * .07);
+        polygon([[h * 1.35, -h * .16], [h * 1.75, -h * .55], [h * 1.75, h * .55], [h * 1.35, h * .16]], '#e8384f', h * .09);
+      }
+    },
+    zapper(h, team, info) {
+      plate(h, [team.color, team.dark]);
+      const hot = (info.since ?? 9) < .25;
+      glow(0, 0, h * (hot ? 1.8 : 1), hot ? '#b9f6ffee' : '#7ef0ff66');
+      box(-h * .46, -h * .7, h * .92, h * 1.4, h * .3, '#3b2b6b', h * .09);
+      ctx.strokeStyle = hot ? '#ffffff' : '#7ef0ff'; ctx.lineWidth = h * .13; ctx.beginPath();
+      ctx.moveTo(h * .15, -h * .5); ctx.lineTo(-h * .18, h * .04); ctx.lineTo(h * .12, h * .04); ctx.lineTo(-h * .12, h * .52); ctx.stroke();
+    },
+    fan(h, team) {
+      plate(h, ['#e8ecf5', '#9aa4bd']);
+      circle(0, 0, h * .78, '#2d2736', h * .09);
+      ctx.save(); ctx.rotate(performance.now() / 45);
+      for (let i = 0; i < 3; i++) { ctx.rotate(TAU / 3); ctx.beginPath(); ctx.ellipse(h * .34, 0, h * .4, h * .2, .5, 0, TAU); ctx.fillStyle = team.color; ctx.fill(); }
+      ctx.restore();
+      circle(0, 0, h * .15, '#fff6e0', h * .06);
+      ctx.strokeStyle = '#ffffff77'; ctx.lineWidth = h * .07;
+      const drift = performance.now() / 260 % 1;
+      for (const y of [-.5, 0, .5]) { ctx.beginPath(); ctx.moveTo(h * (1 + drift), y * h); ctx.lineTo(h * (1.5 + drift), y * h); ctx.stroke(); }
+    },
+    spring(h, team, info) {
+      const squash = (info.since ?? 9) < .3 ? 1.5 : 1;
+      box(-h * .9, -h * .96, h * 1.8, h * .46, h * .15, fade(0, -h, 0, -h * .5, team.light, team.dark), h * .1);
+      ctx.strokeStyle = INK; ctx.lineWidth = h * .3; ctx.lineJoin = 'round';
+      const coil = () => { ctx.beginPath(); ctx.moveTo(0, -h * .5); for (let i = 1; i <= 4; i++) ctx.lineTo((i % 2 ? .55 : -.55) * h, -h * .5 + i * h * .31 * squash); ctx.lineTo(0, h * .82 * squash); ctx.stroke(); };
+      coil(); ctx.strokeStyle = '#dfe4f2'; ctx.lineWidth = h * .14; coil();
+      box(-h * .66, h * .76 * squash, h * 1.32, h * .24, h * .1, '#e8545f', h * .09);
+    },
+    bumper(h, team, info) {
+      glow(0, 0, h * 1.35, '#ff9ff366');
+      circle(0, 0, h * .98, fade(-h, -h, h, h, '#ff9ff3', '#b02a8f'), h * .1);
+      circle(0, 0, h * .66, '#fff6e0', h * .08);
+      circle(0, 0, h * .4, team.color, h * .08);
+      for (let i = 0; i < 8; i++) { const a = i * TAU / 8; circle(Math.cos(a) * h * .82, Math.sin(a) * h * .82, h * .08, (performance.now() / 200 | 0) % 2 === i % 2 ? '#ffe066' : '#ffffff'); }
+    },
+    shield(h, team) {
+      plate(h, [team.color, team.dark]);
+      circle(0, 0, h * .76, fade(-h, -h, h, h, '#ffffff', '#8d97ab'), h * .1);
+      circle(0, 0, h * .5, null, h * .06);
+      circle(0, 0, h * .2, '#2d2736', h * .07);
+      circle(-h * .3, -h * .32, h * .12, '#ffffffaa');
+    },
+    toolkit(h, team) {
+      box(-h * .42, -h * .95, h * .84, h * .55, h * .2, null, h * .2);
+      box(-h * .96, -h * .58, h * 1.92, h * 1.52, h * .18, fade(0, -h * .6, 0, h, '#ff6b6b', '#a8243a'), h * .11);
+      box(-h * .96, -h * .12, h * 1.92, h * .12, 0, INK);
+      circle(0, h * .36, h * .36, '#fff6e0', h * .08);
+      box(-h * .08, h * .14, h * .16, h * .44, 0, team.dark);
+      box(-h * .22, h * .28, h * .44, h * .16, 0, team.dark);
+    },
+    shot(h) {
+      ctx.beginPath(); ctx.ellipse(0, 0, h * 1.15, h * .9, 0, 0, TAU); ctx.fillStyle = fade(-h, -h, h, h, '#f0c27b', '#8a5a2b'); ctx.fill(); ctx.lineWidth = h * .18; ctx.strokeStyle = INK; ctx.stroke();
+      for (const [x, y] of [[-.4, -.2], [.3, .2], [.45, -.35]]) circle(x * h, y * h, h * .1, '#6b4320');
+    },
+    beach(h) {
+      const r = h * 2.75;
+      circle(0, 0, r, '#fff6e0', h * .14);
+      for (const [i, color] of ['#ff5d73', '#5fb3ff', '#ffc933'].entries()) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r * .95, i * TAU / 3, i * TAU / 3 + TAU / 6); ctx.fillStyle = color; ctx.fill(); }
+      circle(0, 0, r, null, h * .14);
+      circle(0, 0, r * .16, '#fff6e0', h * .1);
+      circle(-r * .42, -r * .42, r * .14, '#ffffffbb');
+    },
     ball(h, team) {
       const r = h * 1.1;
       for (let i = 0; i < 8; i++) { const a = i * TAU / 8; polygon([[Math.cos(a - .22) * r * .9, Math.sin(a - .22) * r * .9], [Math.cos(a) * r * 1.42, Math.sin(a) * r * 1.42], [Math.cos(a + .22) * r * .9, Math.sin(a + .22) * r * .9]], '#cfd5e6', h * .09); }
@@ -274,7 +353,16 @@ window.brawlArt = ctx => {
     }
   }
 
-  // ---------- the junkyard ----------
+  // The plunger line: a taut cord with a suction cup stuck on the far end.
+  function cord(x0, y0, x1, y1, s) {
+    ctx.strokeStyle = INK; ctx.lineWidth = s * .14; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.strokeStyle = '#ffd9a0'; ctx.lineWidth = s * .06; ctx.stroke();
+    ctx.save(); ctx.translate(x1, y1); ctx.rotate(Math.atan2(y1 - y0, x1 - x0));
+    polygon([[-s * .2, -s * .08], [s * .08, -s * .34], [s * .08, s * .34], [-s * .2, s * .08]], '#e8384f', 3);
+    ctx.restore();
+  }
+
+  // ---------- the arenas ----------
   // The still parts of the scenery are painted once onto their own layers.
   function layer(paint) {
     const canvas = document.createElement('canvas');
@@ -286,44 +374,67 @@ window.brawlArt = ctx => {
     ctx = main;
     return canvas;
   }
+  const LOOKS = {
+    yard:    {sky: ['#1d1440', '#56296b', '#c2506a', '#ff9e57'], far: '#6b2f62', near: '#3d1d47', stands: '#2a1838', sun: ['#fff2b0', '#ff8a5c'], floor: ['#6d6484', '#2a2338'], stripe: '#ffc933'},
+    moon:    {sky: ['#03040d', '#0b0f26', '#1b2148', '#343a66'], far: '#585d7a', near: '#3b3f59', stands: '#20233a', sun: ['#9fe0ff', '#2b6fd6'], floor: ['#b9bdd0', '#565a74'], stripe: '#7ef0ff'},
+    ice:     {sky: ['#0d2547', '#1d5c86', '#62b3c9', '#d6f4f2'], far: '#8fc6d8', near: '#4f8aa8', stands: '#23506e', sun: ['#ffffff', '#bfeaf5'], floor: ['#e6fbff', '#6fb7d1'], stripe: '#ffffff'},
+    hill:    {sky: ['#14263f', '#2f5d6b', '#d98a5f', '#ffd28a'], far: '#4d6b52', near: '#2c4438', stands: '#1c2e2a', sun: ['#fff2b0', '#ffb057'], floor: ['#8a6f55', '#3d2f28'], stripe: '#8ef06b'},
+    pinball: {sky: ['#0a0524', '#2a0a55', '#6b127a', '#c2247f'], far: '#3b1170', near: '#240a4a', stands: '#180636', sun: ['#ff9ff3', '#7b2ff7'], floor: ['#4b2a86', '#1a0d38'], stripe: '#ff4fd8'},
+    sumo:    {sky: ['#1a0710', '#4a0f1c', '#a3281f', '#ff7a2f'], far: '#5a1a22', near: '#330d16', stands: '#240912', sun: ['#ffe27a', '#ff5a1f'], floor: ['#7a5560', '#33202a'], stripe: '#ffb02e'},
+  };
   let seed = 7;
   const still = (a, b) => a + (seed = seed * 16807 % 2147483647) / 2147483647 * (b - a);
-  const sky = layer(() => {
-    ctx.fillStyle = fade(0, 0, 0, 800, '#1d1440', '#56296b', '#c2506a', '#ff9e57'); ctx.fillRect(-100, -50, 1800, 1000);
-    for (let i = 0; i < 90; i++) circle(still(-100, 1700), still(-50, 330), still(.6, 2), `rgba(255,246,224,${still(.2, .8).toFixed(2)})`);
-    glow(1120, 560, 420, '#ffcf7a66');
-    circle(1120, 560, 120, fade(0, 440, 0, 680, '#fff2b0', '#ff8a5c'));
-    for (let y = 556; y < 690; y += 26) box(980, y, 280, (y - 540) / 11, 0, '#c2506a55');
-  });
-  const scrap = layer(() => {
-    const heap = (baseY, height, color, step) => {
-      ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(-100, 900);
-      for (let x = -100; x <= 1700; x += step) ctx.lineTo(x, baseY - still(0, height));
-      ctx.lineTo(1700, 900); ctx.fill();
-      for (let i = 0; i < 60; i++) {
-        const x = still(-60, 1660), y = baseY - still(-20, height * .7), r = still(10, 30);
-        if (i % 3) box(x, y, r * 2, r, 4, color); else { circle(x, y, r, color); circle(x, y, r * .4, '#ffffff10'); }
+  const painted = new Map();
+  function scenery(name) {
+    if (painted.has(name)) return painted.get(name);
+    const look = LOOKS[name];
+    seed = 7;
+    const sky = layer(() => {
+      ctx.fillStyle = fade(0, 0, 0, 800, ...look.sky); ctx.fillRect(-100, -50, 1800, 1000);
+      for (let i = 0; i < (name === 'moon' ? 320 : 90); i++) circle(still(-100, 1700), still(-50, name === 'moon' ? 700 : 330), still(.6, 2), `rgba(255,246,224,${still(.2, .8).toFixed(2)})`);
+      const [sx, sy, r] = name === 'moon' ? [400, 230, 110] : [1120, 560, 120];
+      glow(sx, sy, r * 3.4, look.sun[1] + '66');
+      circle(sx, sy, r, fade(0, sy - r, 0, sy + r, ...look.sun));
+      if (name === 'moon') for (const [x, y, w] of [[-40, -30, 50], [30, 20, 36], [-10, 60, 26]]) circle(sx + x, sy + y, w, '#4fbf7a99');
+      else for (let y = sy - 4; y < sy + 130; y += 26) box(sx - 140, y, 280, (y - sy + 20) / 11, 0, look.sky[2] + '55');
+      if (name === 'pinball') {
+        ctx.strokeStyle = '#ff4fd844'; ctx.lineWidth = 2;
+        for (let x = -100; x < 1800; x += 80) { ctx.beginPath(); ctx.moveTo(800 + (x - 800) * .3, 420); ctx.lineTo(x, 800); ctx.stroke(); }
+        for (let y = 430; y < 800; y += (y - 400) / 4) { ctx.beginPath(); ctx.moveTo(-100, y); ctx.lineTo(1700, y); ctx.stroke(); }
       }
-    };
-    heap(640, 140, '#6b2f62', 90);
-    for (const [x, tall] of [[230, 430], [1420, 370]]) {
-      ctx.strokeStyle = '#4a2352'; ctx.lineWidth = 12;
-      ctx.beginPath(); ctx.moveTo(x, 640); ctx.lineTo(x, 640 - tall); ctx.lineTo(x + (x < 800 ? 260 : -260), 640 - tall + 20); ctx.stroke();
-      ctx.lineWidth = 4;
-      for (let y = 640; y > 660 - tall; y -= 50) { ctx.beginPath(); ctx.moveTo(x - 6, y); ctx.lineTo(x + 6, y - 50); ctx.stroke(); }
-      const hook = x + (x < 800 ? 220 : -220);
-      ctx.beginPath(); ctx.moveTo(hook, 655 - tall); ctx.lineTo(hook, 760 - tall); ctx.stroke();
-      circle(hook, 780 - tall, 30, '#4a2352');
-    }
-    heap(720, 110, '#3d1d47', 60);
-  });
-  const stands = layer(() => {
-    box(-100, 660, 1800, 260, 0, '#2a1838');
-    for (let x = -80; x < 1700; x += 190) box(x, 655, 10, 150, 3, '#150d22');
-    box(-100, 772, 1800, 14, 0, '#150d22');
-  });
+    });
+    const scrap = layer(() => {
+      const heap = (baseY, height, color, step) => {
+        ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(-100, 900);
+        for (let x = -100; x <= 1700; x += step) ctx.lineTo(x, baseY - still(0, height));
+        ctx.lineTo(1700, 900); ctx.fill();
+        if (name === 'ice' || name === 'moon') return;
+        for (let i = 0; i < 60; i++) {
+          const x = still(-60, 1660), y = baseY - still(-20, height * .7), r = still(10, 30);
+          if (i % 3) box(x, y, r * 2, r, 4, color); else { circle(x, y, r, color); circle(x, y, r * .4, '#ffffff10'); }
+        }
+      };
+      heap(640, name === 'sumo' ? 260 : 140, look.far, name === 'ice' ? 60 : 90);
+      if (name === 'yard') for (const [x, tall] of [[230, 430], [1420, 370]]) {
+        ctx.strokeStyle = '#4a2352'; ctx.lineWidth = 12;
+        ctx.beginPath(); ctx.moveTo(x, 640); ctx.lineTo(x, 640 - tall); ctx.lineTo(x + (x < 800 ? 260 : -260), 640 - tall + 20); ctx.stroke();
+        const hook = x + (x < 800 ? 220 : -220);
+        ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(hook, 655 - tall); ctx.lineTo(hook, 760 - tall); ctx.stroke();
+        circle(hook, 780 - tall, 30, '#4a2352');
+      }
+      heap(720, 110, look.near, 60);
+    });
+    const stands = layer(() => {
+      box(-100, 660, 1800, 260, 0, look.stands);
+      for (let x = -80; x < 1700; x += 190) box(x, 655, 10, 150, 3, '#150d22');
+      box(-100, 772, 1800, 14, 0, '#150d22');
+    });
+    painted.set(name, [sky, scrap, stands]);
+    return painted.get(name);
+  }
 
-  function background(time, zoom = 1, camX = 800, excitement = 0) {
+  function background(time, zoom = 1, camX = 800, excitement = 0, name = 'yard') {
+    const [sky, scrap, stands] = scenery(name);
     const drift = (depth, image) => {
       const k = 1 + (zoom - 1) * depth;
       ctx.drawImage(image, 800 - 900 * k - (camX - 800) * depth, 800 - 850 * k, 1800 * k, 1000 * k);
@@ -347,14 +458,46 @@ window.brawlArt = ctx => {
     }
   }
 
-  // The floor and the closing walls, in arena pixels.
-  function floor(y, walls, width) {
-    box(-200, y, 2000, 300, 0, fade(0, y, 0, y + 110, '#6d6484', '#2a2338'));
-    box(-200, y, 2000, 12, 0, '#1a1220');
-    for (let x = -200; x < 1800; x += 64) polygon([[x, y + 12], [x + 32, y + 12], [x + 14, y + 30], [x - 18, y + 30]], '#ffc933');
-    box(-200, y + 30, 2000, 5, 0, '#1a1220');
-    for (let x = -190; x < 1800; x += 100) { circle(x, y + 55, 5, '#1a1220'); box(x + 40, y + 36, 3, 90, 1, '#1a122066'); }
+  // The floor, its fixed bumpers and the closing walls, in arena pixels. solid is the stretch you can stand on.
+  function floor(y, walls, width, name, solid, statics, time) {
+    const look = LOOKS[name], lava = name === 'sumo';
+    const [from, to] = lava ? solid : [-200, 1800];
+    if (lava) {
+      for (let i = 0; i < 3; i++) {
+        ctx.fillStyle = ['#c2281a', '#ff6a1f', '#ffc233'][i];
+        ctx.beginPath(); ctx.moveTo(-200, y + 300);
+        for (let x = -200; x <= 1800; x += 40) ctx.lineTo(x, y + 66 + i * 26 + Math.sin(x / 90 + time * (2 + i) + i * 2) * (12 - i * 2));
+        ctx.lineTo(1800, y + 300); ctx.fill();
+      }
+      for (let i = 0; i < 16; i++) { const t = (time * .5 + i * .37) % 1; circle((i * 263 + Math.floor(time * .5 + i * .37) * 97) % 1600, y + 90 - t * 60, (1 - t) * 9, '#ffd54a'); }
+    }
+    const depth = lava ? 56 : 300;
+    box(from, y, to - from, depth, lava ? 10 : 0, fade(0, y, 0, y + 110, ...look.floor), lava ? 5 : 0);
+    box(from, y, to - from, 12, 0, INK);
+    for (let x = from; x < to - 40; x += 64) polygon([[x + 14, y + 12], [x + 46, y + 12], [x + 28, y + 30], [x - 4, y + 30]], look.stripe);
+    box(from, y + 30, to - from, 5, 0, INK);
+    for (let x = from + 10; x < to - 20; x += 100) {
+      if (name === 'ice') polygon([[x, y + 40], [x + 14, y + 40], [x - 18, y + 100], [x - 28, y + 100]], '#ffffff66');
+      else if (name === 'moon') { ctx.beginPath(); ctx.ellipse(x + 30, y + 62, 22, 8, 0, 0, TAU); ctx.fillStyle = '#00000033'; ctx.fill(); }
+      else circle(x, y + 46, 5, INK);
+    }
+    for (const rock of statics) {
+      const x = rock.x, ry = rock.y, r = rock.r;
+      ctx.save();
+      if (name === 'pinball') {
+        glow(x, ry, r * 1.7, '#ff4fd866');
+        circle(x, ry, r, fade(x - r, ry - r, x + r, ry + r, '#ff9ff3', '#7b2ff7'), 6);
+        circle(x, ry, r * .6, '#fff6e0', 5);
+        circle(x, ry, r * .3, (time * 4 | 0) % 2 ? '#ffe066' : '#ff5d73', 4);
+      } else {
+        ctx.beginPath(); ctx.rect(-200, -200, 2000, y + 200); ctx.clip();
+        circle(x, ry, r, fade(0, ry - r, 0, y, '#8a7a62', '#4a3b30'), 6);
+        for (let i = 0; i < 14; i++) { const a = -Math.PI / 2 + (i - 7) * .11, d = r - 16 - (i % 3) * 20; circle(x + Math.cos(a) * d, ry + Math.sin(a) * d, 6 + (i % 4) * 3, i % 2 ? '#b9a98a' : '#5a6b7a', 2.5); }
+      }
+      ctx.restore();
+    }
     for (const side of [0, 1]) {
+      if (lava) break;
       const inset = side ? width - walls[1] : walls[0];
       const edge = side ? walls[1] : walls[0], out = side ? 1 : -1;
       const deep = Math.max(inset, 0) + 120, left = side ? edge : edge - deep;
@@ -372,7 +515,11 @@ window.brawlArt = ctx => {
     smoke(x, y, count, size = 14, color = '#d8cfe0') { for (let i = 0; i < count; i++) add({kind: 'smoke', x: x + random(-12, 12), y: y + random(-8, 8), vx: random(-60, 60), vy: random(-90, -10), life: random(.5, 1), size: random(size * .6, size * 1.4), color}); },
     debris(x, y, color, count) { for (let i = 0; i < count; i++) add({kind: 'debris', x, y, vx: random(-420, 420), vy: random(-700, -100), life: random(1, 2), size: random(5, 13), a: random(0, TAU), w: random(-12, 12), color: i % 3 ? color : '#cfd5e6', gear: i % 4 === 0}); },
     ring(x, y, size, color = '#fff6e0') { add({kind: 'ring', x, y, vx: 0, vy: 0, life: .45, size, color}); },
-    word(value, x, y, color, size = 46) { add({kind: 'word', x, y, vx: random(-30, 30), vy: -90, life: .9, value, color, size, a: random(-.25, .25)}); },
+    word(value, x, y, color, size = 46) { add({kind: 'word', x: Math.max(size * 3, Math.min(1600 - size * 3, x)), y, vx: random(-30, 30), vy: -90, life: .9, value, color, size, a: random(-.25, .25)}); },
+    bolt(x, y, x1, y1) {
+      const points = Array.from({length: 9}, (_, i) => [x + (x1 - x) * i / 8 + (i && i < 8 ? random(-22, 22) : 0), y + (y1 - y) * i / 8 + (i && i < 8 ? random(-22, 22) : 0)]);
+      add({kind: 'bolt', x, y, vx: 0, vy: 0, life: .28, points});
+    },
     feathers(x, y) { for (let i = 0; i < 18; i++) add({kind: 'feather', x, y, vx: random(-260, 260), vy: random(-340, 40), life: random(1, 2.2), a: random(0, TAU)}); },
     confetti(count) { for (let i = 0; i < count; i++) add({kind: 'confetti', x: random(0, 1600), y: random(-500, -20), vx: random(-60, 60), vy: random(120, 260), life: 6, a: random(0, TAU), w: random(-9, 9), color: ['#ff6b81', '#4fe0a0', '#5fb3ff', '#ffc933', '#a874ff'][i % 5]}); },
     clear() { bits = []; },
@@ -397,6 +544,10 @@ window.brawlArt = ctx => {
           ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * .03, b.y - b.vy * .03); ctx.stroke();
         } else if (b.kind === 'smoke') { ctx.globalAlpha = left * .45; circle(b.x, b.y, b.size * (1.6 - left), b.color); }
         else if (b.kind === 'ring') { ctx.globalAlpha = left; ctx.strokeStyle = b.color; ctx.lineWidth = 3 + left * 16; ctx.beginPath(); ctx.arc(b.x, b.y, b.size * (1 - left * left), 0, TAU); ctx.stroke(); }
+        else if (b.kind === 'bolt') {
+          ctx.lineJoin = 'round';
+          for (const [w, color] of [[14, '#3fd9ff66'], [5, '#e8fdff']]) { ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath(); b.points.forEach(([px, py], i) => ctx[i ? 'lineTo' : 'moveTo'](px, py)); ctx.stroke(); }
+        }
         else if (b.kind === 'word') text(b.value, b.x, b.y, b.size * Math.min(1, .4 + b.age * 7), b.color, 'center', b.a);
         else {
           ctx.translate(b.x, b.y); ctx.rotate(b.a);
@@ -410,5 +561,5 @@ window.brawlArt = ctx => {
     },
   };
 
-  return {TEAMS, KINDS, INK, circle, box, polygon, fade, glow, text, part, chain, background, floor, fx};
+  return {TEAMS, KINDS, INK, circle, box, polygon, fade, glow, text, part, chain, cord, background, floor, fx};
 };

@@ -59,7 +59,7 @@ test('a bot left on its side or back gets back on its wheels', () => {
     body.a = tilt;
     body.y -= 1.5;
     let upright = false;
-    for (let i = 0; i < 360 && !upright; i++) { sim.step(state, {}, 1 / 60); upright = i > 30 && body.parts.length === 5 && Math.cos(body.a) > .9; }
+    for (let i = 0; i < 480 && !upright; i++) { sim.step(state, {}, 1 / 60); upright = i > 30 && body.parts.length === 5 && Math.cos(body.a) > .9; }
     assert.ok(upright || body.parts.length < 5, `stuck at ${body.a} from ${tilt}`);
   }
 });
@@ -87,6 +87,76 @@ test('random bots with every gadget firing always finish cleanly', () => {
     assert.ok(state.over, `seed ${seed}`);
     for (const p of state.parts) {
       assert.ok(Number.isFinite(p.x + p.y) && p.x > -2 && p.x < sim.W + 2 && p.y < sim.FLOOR + 1.5, `seed ${seed}: ${p.type} at ${p.x}, ${p.y}`);
+    }
+  }
+});
+
+test('every new gadget does its job', () => {
+  const rig = (type, dir = 0) => {
+    const g = grids();
+    sim.place(g[0], 3, 2, type, dir, 'p');
+    const state = sim.createFight(g);
+    for (const p of state.parts) if (p.team === 1 && p.type === 'wheel') p.type = 'frame';   // hold still
+    return state;
+  };
+  const press = state => sim.step(state, {p: {x: 0, fire: true}}, 1 / 60);
+  let state = rig('cannon');
+  press(state);
+  assert.ok(state.parts.some(p => p.type === 'shot'), 'spud launched');
+  for (let i = 0; i < 90; i++) sim.step(state, {}, 1 / 60);
+  assert.ok(state.parts.some(p => p.team === 1 && p.hp < p.max), 'spud hit');
+  state = rig('spring');
+  const y = state.bodies[0].y;
+  press(state);
+  for (let i = 0; i < 20; i++) sim.step(state, {}, 1 / 60);
+  assert.ok(state.bodies[0].y < y - 1.5, 'jumped');
+  state = rig('shield');
+  press(state);
+  const guard = state.parts.find(p => p.team === 0 && p.type === 'core');
+  assert.ok(guard.body.shield > state.time);
+  for (const [type, check] of [['zapper', s => s.bodies[1].stun > s.time], ['harpoon', s => s.ropes.length === 1]]) {
+    state = rig(type);
+    state.bodies[1].x = state.bodies[0].x + 6;
+    sim.step(state, {}, 1 / 60);   // let the parts catch up
+    press(state);
+    assert.ok(check(state), type);
+  }
+});
+
+test('every arena and chaos event plays to a finish', () => {
+  for (const arena of Object.keys(sim.ARENAS)) {
+    for (const chaos of [null, ...Object.keys(sim.CHAOS)]) {
+      const state = sim.createFight(grids(), {arena, chaos, random: seeded(5)});
+      for (let t = 0; t < sim.LIMIT + 1 && !state.over; t += 1 / 60) sim.step(state, {}, 1 / 60);
+      assert.ok(state.over, `${arena} ${chaos}`);
+      for (const p of state.parts) assert.ok(Number.isFinite(p.x + p.y), `${arena} ${chaos}: ${p.type}`);
+    }
+  }
+});
+
+test('a bot that drives off the sumo platform melts', () => {
+  const state = sim.createFight(grids(), {arena: 'sumo'});
+  for (const p of state.parts) if (p.team === 1 && p.type === 'wheel') p.type = 'frame';
+  for (let i = 0; i < 300 && !state.over; i++) { state.bodies[0].vx = -12; sim.step(state, {}, 1 / 60); }
+  assert.equal(state.winner, 1);
+});
+
+test('every boss is one solid piece with a core', () => {
+  for (const [n, boss] of sim.BOSSES.entries()) {
+    const grid = sim.bossGrid(n), copy = [...grid];
+    assert.equal(grid.length, sim.COLS * sim.ROWS, boss.name);
+    assert.equal(grid.filter(c => c?.type === 'core').length, 1, boss.name);
+    sim.prune(copy);
+    assert.deepEqual(copy, grid, boss.name);
+  }
+});
+
+test('pulling away from the start does not flip a plain bot, even on the moon', () => {
+  for (const arena of Object.keys(sim.ARENAS)) {
+    const state = sim.createFight(grids(), {arena});
+    for (let i = 0; i < 60; i++) {
+      sim.step(state, {}, 1 / 60);
+      for (const body of state.bodies) assert.ok(Math.cos(body.a) > .7, `${arena} at ${(i / 60).toFixed(1)}s: ${body.a.toFixed(2)}`);
     }
   }
 });

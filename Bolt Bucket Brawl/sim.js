@@ -28,8 +28,45 @@
     anvil:   {name: 'Anvil', kind: 'junk', hp: 90, mass: 7, any: true, weight: 2, text: 'So heavy. Either bot'},
     chicken: {name: 'Chicken', kind: 'junk', hp: 30, mass: .6, r: .45, any: true, weight: 3, text: 'Bwak. Does nothing. Either bot'},
     wrench:  {name: 'Wrench', kind: 'junk', hp: 0, mass: 0, any: true, weight: 4, text: 'Yank a part off either bot'},
+    cannon:  {name: 'Potato Cannon', kind: 'weapon', hp: 80, mass: 1.8, turns: true, fire: 3, weight: 4, text: 'FIRE: launch a spud'},
+    harpoon: {name: 'Grappling Plunger', kind: 'weapon', hp: 70, mass: 1.1, turns: true, fire: 4, weight: 3, text: 'FIRE: stick them and reel them in'},
+    zapper:  {name: 'Bug Zapper', kind: 'weapon', hp: 60, mass: 1, fire: 4.5, weight: 3, text: 'FIRE: zap and stall the nearest foe'},
+    fan:     {name: 'Box Fan', kind: 'weapon', hp: 60, mass: 1, turns: true, weight: 3, text: 'Always blowing them away'},
+    spring:  {name: 'Pogo Spring', kind: 'move', hp: 70, mass: .9, fire: 2.5, weight: 4, text: 'FIRE: your whole bot jumps'},
+    bumper:  {name: 'Pinball Bumper', kind: 'body', hp: 140, mass: 1.2, r: .5, weight: 4, text: 'Boing! Flings whatever hits it'},
+    shield:  {name: 'Pot Lid', kind: 'body', hp: 90, mass: 1.1, fire: 7, weight: 3, text: 'FIRE: bot is invincible briefly'},
+    toolkit: {name: 'Toolbox', kind: 'body', hp: 70, mass: 1.3, weight: 3, text: 'Mends the parts around it'},
+    shot:    {name: 'Spud', hp: 9999, mass: 1.4, r: .34, weight: 0},
+    beach:   {name: 'Beach Ball', hp: 9999, mass: 2.5, r: 1.4, weight: 0},
     ball:    {name: 'Ball', hp: 9999, mass: 2, r: .55, weight: 0},
   };
+
+  // gravity and grip scale the world; statics are fixed circles [x, y, r]; floor is the solid stretch.
+  const ARENAS = {
+    yard:    {name: 'Junkyard', text: 'Flat and fair'},
+    moon:    {name: 'The Moon', text: 'Low gravity. Big air.', gravity: .42},
+    ice:     {name: 'Ice Rink', text: 'No grip. No brakes.', grip: .22},
+    hill:    {name: 'Mount Scrap', text: 'A hill in the middle', statics: [[16, 20.6, 7]]},
+    pinball: {name: 'Pinball Alley', text: 'Bouncy bumpers', statics: [[10, 12.6, .9], [16, 9, 1.1], [22, 12.6, .9]], bouncy: true},
+    sumo:    {name: 'Lava Sumo', text: 'Fall off and melt', floor: [6, 26]},
+  };
+  const CHAOS = {
+    meteors:  {name: 'Meteor Shower', text: 'Watch the sky'},
+    chickens: {name: 'Chicken Rain', text: 'Bwak bwak bwak'},
+    beach:    {name: 'Beach Ball', text: 'Big. Round. Rude.'},
+    turbo:    {name: 'Turbo Fuel', text: 'Everything drives way faster'},
+    glass:    {name: 'Glass Bots', text: 'Double damage'},
+  };
+  // Boss blueprints, front (left) first. hp multiplies every part; core multiplies the core again.
+  const CODES = {C: 'core', W: 'wheel', M: 'monster', S: 'saw', P: 'spike', A: 'armor', F: 'frame', G: 'glove', H: 'hammer', L: 'flail', N: 'cannon', B: 'bumper', Z: 'zapper', T: 'toolkit', D: 'shield'};
+  const BOSSES = [
+    {name: 'THE LAWNMOWER', hp: 1, core: 1.2, rows: ['.......', '.......', '.......', 'SFFCFF.', 'SW.W.W.']},
+    {name: 'SIR CHONKALOT', hp: .95, core: 1.3, rows: ['.......', '...H...', '.GFCFF.', 'BAFFFAF', '.M.W.W.']},
+    {name: 'THE OVERCOMPENSATOR', hp: 1.15, core: 1.6, rows: ['.......', '.N.L.D.', 'PFACAF.', 'SAFTAF.', '.M.W.M.']},
+  ];
+  function bossGrid(n) {
+    return BOSSES[n].rows.flatMap(row => [...row].map(code => CODES[code] ? {type: CODES[code], dir: 2, owner: 'boss'} : null));
+  }
 
   const at = (x, y) => y * COLS + x;
   const inside = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS;
@@ -111,18 +148,25 @@
   }
 
   // ---------- the fight ----------
-  function createFight(grids) {
-    const state = {time: 0, owed: 0, parts: [], bodies: [], ropes: [], walls: [0, W], wallSpeed: 0, winner: null, over: false, events: []};
+  // options: arena, chaos, and per-team hp / core multipliers for bosses.
+  function createFight(grids, options = {}) {
+    const arena = ARENAS[options.arena ?? 'yard'];
+    const state = {time: 0, owed: 0, parts: [], bodies: [], ropes: [], walls: options.arena === 'sumo' ? [-4, W + 4] : [0, W], wallSpeed: 0, winner: null, over: false, events: [], dealt: {},
+      arena: options.arena ?? 'yard', chaos: options.chaos ?? null, gravity: GRAVITY * (arena.gravity ?? 1), grip: arena.grip ?? 1,
+      floor: [...(arena.floor ?? [-9, W + 9])], random: options.random ?? Math.random, drop: 2,
+      statics: (arena.statics ?? []).map(([x, y, r]) => ({x, y, r, round: true, bouncy: arena.bouncy}))};
     state.cores = [];
     grids.forEach((grid, team) => {
       const used = grid.map((c, i) => c ? i : null).filter(i => i !== null);
       const columns = used.map(i => i % COLS);
-      const left = team ? W - 2 - Math.max(...columns) : 2 - Math.min(...columns);
+      const margin = options.arena === 'sumo' ? 7 : 2;
+      const left = team ? W - margin - Math.max(...columns) : margin - Math.min(...columns);
       const top = FLOOR - Math.max(...used.map(i => Math.floor(i / COLS) + (PIECES[grid[i].type].r ?? HALF)));
       const parts = used.map(i => {
         const cell = grid[i], gx = i % COLS, gy = Math.floor(i / COLS);
         return makePart(cell.type, team, {dir: cell.dir, owner: cell.owner, gx, gy, lx: left + gx, ly: top + gy});
       });
+      for (const p of parts) p.hp = p.max = p.max * (options.hp?.[team] ?? 1) * (p.type === 'core' ? options.core?.[team] ?? 1 : 1);
       const body = makeBody(parts, {main: true});
       weigh(body);
       state.bodies.push(body);
@@ -133,12 +177,23 @@
         const swinging = makeBody([ball], {anchor: p});
         weigh(swinging);
         state.bodies.push(swinging);
-        state.ropes.push({from: p, ball: swinging, length: ROPE});
+        state.ropes.push({from: p, to: ball, length: ROPE});
       }
     });
     state.parts = state.bodies.flatMap(b => b.parts);
     state.total = [0, 1].map(t => state.parts.filter(p => p.team === t && p.type !== 'ball').length);
+    if (state.chaos === 'beach') loose(state, 'beach', 0, W / 2, 6);
     return state;
+  }
+
+  // A one-part body that belongs to nobody's bot: spuds, falling chickens, the beach ball.
+  function loose(state, type, team, x, y, more) {
+    const part = makePart(type, team, {lx: x, ly: y});
+    const body = makeBody([part], more);
+    weigh(body);
+    state.bodies.push(body);
+    state.parts.push(part);
+    return body;
   }
 
   // Still bolted to a living bot.
@@ -147,28 +202,34 @@
   // How squarely p's business end points at (x, y): 1 dead on, 0 sideways or behind.
   const aimed = (p, x, y) => Math.max(0, (Math.cos(facing(p)) * (x - p.x) + Math.sin(facing(p)) * (y - p.y)) / (Math.hypot(x - p.x, y - p.y) || 1));
 
-  function damage(state, part, amount, x = part.x, y = part.y) {
-    if (part.hp <= 0 || amount <= 0 || state.over || part.type === 'ball') return;
+  const unhurt = {ball: true, shot: true, beach: true};
+  function damage(state, part, amount, x = part.x, y = part.y, by = null) {
+    if (part.hp <= 0 || amount <= 0 || state.over || unhurt[part.type] || part.body.shield > state.time) return;
+    if (state.chaos === 'glass') amount *= 2;
+    if (by !== null && by !== part.owner) state.dealt[by] = (state.dealt[by] ?? 0) + Math.min(amount, part.hp);
     part.hp -= amount;
     if (amount > 4) state.events.push({type: 'hit', part, amount, x, y});
     if (part.hp > 0) return;
     state.dirty = true;
     state.events.push({type: part.type === 'bomb' ? 'boom' : 'break', part, x: part.x, y: part.y});
-    if (part.type !== 'bomb') return;
+    if (part.type === 'bomb') explode(state, part.x, part.y, 85, part);
+  }
+
+  function explode(state, x, y, power, source) {
     for (const body of state.bodies) {
-      const dx = body.x - part.x, dy = body.y - part.y, d = Math.hypot(dx, dy) || 1;
-      if (d < 5) impulse(body, body.x - dx * .3, body.y, dx / d * 11 * Math.min(body.mass, 10), (dy / d * 8 - 7) * Math.min(body.mass, 10));
+      const dx = body.x - x, dy = body.y - y, d = Math.hypot(dx, dy) || 1, heft = Math.min(body.mass, 10) * power / 85;
+      if (d < 5) impulse(body, body.x - dx * .3, body.y, dx / d * 11 * heft, (dy / d * 8 - 7) * heft);
     }
     for (const q of state.parts) {
-      const d = Math.hypot(q.x - part.x, q.y - part.y);
-      if (q !== part && d < 3) damage(state, q, 85 * (1 - d / 3.5));
+      const d = Math.hypot(q.x - x, q.y - y);
+      if (q !== source && d < 3) damage(state, q, power * (1 - d / 3.5));
     }
   }
 
   // Remove dead parts, then split every body that is no longer in one piece.
   function shatter(state) {
     state.dirty = false;
-    state.ropes = state.ropes.filter(rope => rope.from.hp > 0);
+    state.ropes = state.ropes.filter(rope => rope.from.hp > 0 && rope.to.hp > 0);
     const bodies = [];
     for (const body of state.bodies) {
       if (body.parts.every(p => p.hp > 0)) { bodies.push(body); continue; }
@@ -190,20 +251,53 @@
     state.bodies = bodies;
     state.parts = bodies.flatMap(b => b.parts);
     const whole = new Set(state.parts);
-    state.ropes = state.ropes.filter(rope => whole.has(rope.from));
+    state.ropes = state.ropes.filter(rope => whole.has(rope.from) && whole.has(rope.to));
+  }
+
+  const stunned = (state, body) => body.stun > state.time;
+
+  // The closest enemy part that p can see: within reach and, if `cone` is set, in front of it.
+  function nearest(state, p, reach, cone = 0) {
+    let best = null, range = reach;
+    for (const q of state.parts) {
+      const d = Math.hypot(q.x - p.x, q.y - p.y);
+      if (q.team !== p.team && q.body.main && d < range && (!cone || aimed(p, q.x, q.y) > cone)) { best = q; range = d; }
+    }
+    return best;
   }
 
   function fire(state, p) {
     const spec = PIECES[p.type];
-    if (!spec.fire || p.ready > state.time || !attached(state, p)) return;
+    if (!spec.fire || p.ready > state.time || !attached(state, p) || stunned(state, p.body)) return;
     p.ready = state.time + spec.fire;
     p.swung = state.time;
     const angle = facing(p), ux = Math.cos(angle), uy = Math.sin(angle), body = p.body;
-    state.events.push({type: p.type, part: p, x: p.x, y: p.y});
+    const event = {type: p.type, part: p, x: p.x, y: p.y};
+    state.events.push(event);
     if (p.type === 'rocket') { p.thrust = state.time + .9; return; }
+    if (p.type === 'shield') { body.shield = state.time + 1.6; return; }
+    if (p.type === 'spring') { body.vy -= 13; body.vx += Math.sign(state.cores[1 - p.team].x - p.x) * 3; return; }
+    if (p.type === 'cannon') {
+      const spud = loose(state, 'shot', p.team, p.x + ux * .9, p.y + uy * .9 - .1, {from: body, until: state.time + 3});
+      spud.parts[0].owner = p.owner;
+      spud.vx = ux * 26; spud.vy = uy * 26 - 4;
+      impulse(body, p.x, p.y, -ux * 14, -uy * 14);
+      return;
+    }
+    if (p.type === 'harpoon' || p.type === 'zapper') {
+      const q = p.type === 'zapper' ? nearest(state, p, 8) : nearest(state, p, 12, .6);
+      if (!q) { p.ready = state.time + .6; event.type = 'miss'; return; }
+      event.tx = q.x; event.ty = q.y;
+      if (p.type === 'zapper') { q.body.stun = state.time + 1.2; damage(state, q, 22, q.x, q.y, p.owner); }
+      else {
+        state.ropes.push({from: p, to: q, length: Math.hypot(q.x - p.x, q.y - p.y), until: state.time + 2.2, reel: 5});
+        damage(state, q, 10, q.x, q.y, p.owner);
+      }
+      return;
+    }
     if (p.type === 'flail') {
       const toward = Math.sign(state.cores[1 - p.team].x - p.x) || 1;
-      for (const rope of state.ropes) if (rope.from === p) { rope.ball.vx += toward * 15; rope.ball.vy -= 15; }
+      for (const rope of state.ropes) if (rope.from === p) { rope.to.body.vx += toward * 15; rope.to.body.vy -= 15; }
       return;
     }
     const reach = {glove: 3.8, flipper: 2.6, hammer: 3}[p.type], seen = new Set();
@@ -213,7 +307,7 @@
       // The mallet comes over the top, so it also catches things above and ahead.
       const lined = p.type === 'hammer' ? aimed(p, q.x, p.y) > .5 && q.y < p.y + 1.5 : aimed(p, q.x, q.y) > .6;
       if (!lined) continue;
-      damage(state, q, {glove: 16, flipper: 8, hammer: 34}[p.type]);
+      damage(state, q, {glove: 16, flipper: 8, hammer: 34}[p.type], q.x, q.y, p.owner);
       if (seen.has(q.body)) continue;
       seen.add(q.body);
       const heft = Math.min(q.body.mass, 16);
@@ -305,8 +399,9 @@
 
   function forces(state, controls) {
     for (const body of state.bodies) {
-      body.vy += GRAVITY * SUB;
+      body.vy += state.gravity * SUB;
       body.vx *= .9995; body.w *= .998;
+      if (state.over && state.arena === 'sumo' && body.main) body.vx *= .97;   // the winner doesn't skate into the lava
     }
     for (const p of state.parts) {
       p.drive = 0;
@@ -320,15 +415,28 @@
           if (other.team !== p.team && other.main && d < 8 && d > 1) { other.vx += dx / d * 8 * SUB; body.vx -= dx / d * 3 * SUB; }
         }
       }
-      if (!wheelish(p) || state.over) continue;
+      if (p.type === 'fan') {
+        const ux = Math.cos(facing(p)), uy = Math.sin(facing(p));
+        for (const other of state.bodies) {
+          if (other === body || other.team === p.team && other.main || Math.hypot(other.x - p.x, other.y - p.y) > 7 || aimed(p, other.x, other.y) < .7) continue;
+          other.vx += ux * 26 * SUB; other.vy += uy * 26 * SUB - 4 * SUB;
+          impulse(body, p.x, p.y, -ux * 9 * SUB, -uy * 9 * SUB);
+        }
+      }
+      if (p.type === 'toolkit') {
+        for (const q of body.parts) if (q.hp < q.max && Math.abs(q.gx - p.gx) <= 1 && Math.abs(q.gy - p.gy) <= 1) q.hp = Math.min(q.max, q.hp + 5 * SUB);
+      }
+      if (!wheelish(p) || state.over || stunned(state, body)) continue;
       const stick = controls[p.owner]?.x ?? 0;
       // Charge, then back off for another run-up.
       const auto = (Math.sign(foe.x - state.cores[p.team].x) || 1) * (state.time % 3.6 < 2.7 ? 1 : -.8);
-      const want = Math.abs(stick) > .4 ? Math.sign(stick) : auto;
-      p.drive = want * (p.type === 'monster' ? 9 : 10);
+      // Left to itself a bot brakes at the edge of the platform; a player's stick can still drive it off.
+      const ledge = auto < 0 ? body.x - state.floor[0] : state.floor[1] - body.x;
+      const want = Math.abs(stick) > .4 ? Math.sign(stick) : ledge < 3.5 ? -auto * .5 : auto;
+      p.drive = want * (p.type === 'monster' ? 9 : 10) * (state.chaos === 'turbo' ? 1.7 : 1);
       p.spin += p.drive * SUB * 2;
       // Spinning wheels in the air tip the bot, which is how a flipped one rolls back.
-      if (p.ground < state.time) body.w -= want * 1.4 * SUB;
+      if (p.ground < state.time) body.w -= want * 1.4 * SUB * (state.gravity / GRAVITY);
     }
     // An upturned bot gets a kick after a moment, so nobody lies on their back all round.
     for (const body of state.bodies) {
@@ -336,28 +444,61 @@
       body.stuck = Math.cos(body.a) < .35 && Math.abs(body.w) < 2.5 ? (body.stuck ?? 0) + SUB : 0;
       if (body.stuck > 1.4) {
         body.stuck = 0;
-        body.vy -= 11; body.w = -Math.atan2(body.s, body.c) / .85;   // just enough spin to land level
+        body.vy = -14; body.vx = (W / 2 - body.x) * .3; body.w = -Math.atan2(body.s, body.c) / (25 / state.gravity);   // just enough spin to land level
         state.events.push({type: 'hop', x: body.x, y: body.y});
       }
     }
   }
 
+  // Things that fall out of the sky, spuds that expire and whatever drops in the lava.
+  function weather(state) {
+    if ((state.chaos === 'meteors' || state.chaos === 'chickens') && !state.over && state.time > state.drop) {
+      const x = 3 + state.random() * (W - 6);
+      if (state.chaos === 'chickens') { state.drop = state.time + .9; loose(state, 'chicken', 0, x, 1); }
+      else { state.drop = state.time + 2.4; const rock = loose(state, 'shot', 0, x, 1, {meteor: true, until: state.time + 6}); rock.vx = (state.random() - .5) * 6; rock.vy = 8; }
+    }
+    for (const body of state.bodies) {
+      if (body.until < state.time) for (const p of body.parts) p.hp = 0, state.dirty = true;
+      for (const p of body.parts) {
+        if (p.hp > 0 && p.y > FLOOR + 3.5) {
+          const bot = body.main && p === state.cores[p.team];
+          p.hp = 0; state.dirty = true;
+          state.events.push({type: 'melt', part: p, x: p.x, y: FLOOR + 2, core: bot});
+        }
+      }
+    }
+    state.ropes = state.ropes.filter(rope => !(rope.until < state.time));
+  }
+
   function contacts(state) {
     const list = [];
-    const add = (a, b, found) => {
-      for (const [x, y, nx, ny, depth] of found) list.push({a, b, x, y, nx, ny, depth, jn: 0, jt: 0});
+    const add = (a, b, found, more) => {
+      for (const [x, y, nx, ny, depth] of found) list.push({a, b, x, y, nx, ny, depth, jn: 0, jt: 0, ...more});
     };
-    const {parts, walls} = state;
+    const {parts, walls, floor} = state;
     for (let i = 0; i < parts.length; i++) {
       const a = parts[i];
-      for (const [nx, ny, limit] of [[0, 1, FLOOR], [-1, 0, -walls[0]], [1, 0, walls[1]], [0, -1, 0]]) {
-        const found = edge(a, nx, ny, limit);
+      if (a.hp <= 0) continue;
+      // Past the edge of the platform there is no floor, and below its top nothing snaps back up.
+      if (a.x > floor[0] && a.x < floor[1] && a.y < FLOOR + .5) {
+        const found = edge(a, 0, 1, FLOOR);
         if (found) add(a, null, found);
+      }
+      for (const [nx, ny, limit] of [[-1, 0, -walls[0]], [1, 0, walls[1]], [0, -1, 0]]) {
+        const found = edge(a, nx, ny, limit);
+        if (found) add(a, null, found, {wall: true});
+      }
+      for (const rock of state.statics) {
+        if (Math.abs(a.x - rock.x) > rock.r + 1.5) continue;
+        const found = a.round ? circles(a, rock) : circleBox(rock, a)?.map(([x, y, nx, ny, depth]) => [x, y, -nx, -ny, depth]);
+        if (found) add(a, null, found, {rock});
       }
       for (let j = i + 1; j < parts.length; j++) {
         const b = parts[j];
-        if (a.body === b.body || a.body.anchor?.body === b.body || b.body.anchor?.body === a.body) continue;
-        if (Math.abs(a.x - b.x) > 1.45 || Math.abs(a.y - b.y) > 1.45) continue;
+        if (b.hp <= 0 || a.body === b.body || a.body.anchor?.body === b.body || b.body.anchor?.body === a.body) continue;
+        if (a.body.from?.main && b.body === a.body.from || b.body.from?.main && a.body === b.body.from) continue;
+        const reach = a.r + b.r + .45;
+        if (Math.abs(a.x - b.x) > reach || Math.abs(a.y - b.y) > reach) continue;
         const found = touching(a, b);
         if (found) add(a, b, found);
       }
@@ -378,25 +519,43 @@
     k.mn = mass(nx, ny); k.mt = mass(-ny, nx);
     let vx = -(A.vx - A.w * k.ray), vy = -(A.vy + A.w * k.rax);
     if (B) { vx += B.vx - B.w * k.rby; vy += B.vy + B.w * k.rbx; }
-    else if (nx) vx -= state.wallSpeed * nx;
+    else if (k.wall && nx) vx -= state.wallSpeed * nx;
     const closing = -(vx * nx + vy * ny);
     // Push overlaps out gently and let hard hits bounce.
     k.target = Math.max(closing > 3 ? closing * .3 : 0, Math.min(3, .18 / SUB * Math.max(0, k.depth - .012)));
+    const boing = a.type === 'bumper' || b?.type === 'bumper' || k.rock?.bouncy || a.type === 'beach' || b?.type === 'beach';
+    if (boing && closing > 1.5) {
+      k.target = Math.max(k.target, Math.min(17, closing * 1.05 + 4));
+      if (closing > 4) state.events.push({type: 'boing', x: k.x, y: k.y});
+    }
     const driver = a.drive && ny > .5 ? a : b?.drive && ny < -.5 ? b : null;
     k.drive = driver ? driver.drive : 0;
     k.mu = driver ? 1.5 : (wheelish(a) || b && wheelish(b)) ? (state.over ? .6 : .15) : B ? .35 : .28;
-    k.cap = driver ? 95 * SUB : Infinity;
+    // Motors are limited to what gravity can hold down, or every launch would be a backflip.
+    k.cap = driver ? 62 * SUB * (state.gravity / GRAVITY) * (state.chaos === 'turbo' ? 1.5 : 1) : Infinity;
+    k.mu *= k.wall ? 0 : state.grip;
     if (driver) driver.ground = state.time + .1;
 
     if (!B) {
       if (ny > .5 && closing > 6) state.events.push({type: 'thud', x: k.x, y: k.y, amount: closing});
       if (closing > 13 && a.hurt <= state.time) { a.hurt = state.time + .25; damage(state, a, (closing - 13) * 3, k.x, k.y); }
+      if (a.body.meteor) blast(state, a);
       return;
     }
     if (state.over) return;
+    if (a.body.meteor) return blast(state, a);
+    if (b.body.meteor) return blast(state, b);
     const both = [a.hp > 0, b.hp > 0];   // a crash lands on both at once, so neither side goes first
     if (both[0]) strike(state, a, b, closing, k);
     if (both[1]) strike(state, b, a, closing, k);
+  }
+
+  function blast(state, rock) {
+    if (rock.hp <= 0) return;
+    rock.hp = 0;
+    state.dirty = true;
+    state.events.push({type: 'boom', part: rock, x: rock.x, y: rock.y, small: true});
+    explode(state, rock.x, rock.y, 45, rock);
   }
 
   // What a does to b on contact.
@@ -404,14 +563,15 @@
     const foes = a.team !== b.team || !b.body.main;
     if (!foes) return;
     const live = attached(state, a);
-    if (live && a.type === 'saw') damage(state, b, 70 * aimed(a, k.x, k.y) * SUB, k.x, k.y);
+    if (live && a.type === 'saw') damage(state, b, 70 * aimed(a, k.x, k.y) * SUB, k.x, k.y, a.owner);
     damage(state, b, (state.time > SUDDEN ? 26 : 3) * SUB, k.x, k.y);   // grinding
     if (closing < 3.5 || b.hurt > state.time) return;
     b.hurt = state.time + .2;
-    const sharp = live && a.type === 'spike' ? 1 + 3.5 * aimed(a, k.x, k.y) : a.type === 'ball' ? 1.5 : 1;
+    const sharp = live && a.type === 'spike' ? 1 + 3.5 * aimed(a, k.x, k.y) : a.type === 'ball' ? 1.5 : a.type === 'shot' ? 1.2 : 1;
     const weight = body => body.parts.reduce((mass, p) => mass - (p.type === 'anvil' ? p.m : 0), body.mass);   // dead weight adds no punch
     const heft = Math.max(.7, Math.min(1.5, .5 + .5 * weight(a.body) / weight(b.body)));
-    damage(state, b, Math.min(closing - 3, 14) * 5 * sharp * heft, k.x, k.y);
+    damage(state, b, Math.min(closing - 3, 14) * 5 * sharp * heft * (a.type === 'beach' ? .3 : 1), k.x, k.y, a.owner);
+    if (a.type === 'shot') a.body.until = Math.min(a.body.until, state.time + .12);
   }
 
   function solve(state, k) {
@@ -419,7 +579,7 @@
     const relative = (tx, ty) => {
       let vx = -(A.vx - A.w * ray), vy = -(A.vy + A.w * rax);
       if (B) { vx += B.vx - B.w * rby; vy += B.vy + B.w * rbx; }
-      else if (nx) vx -= state.wallSpeed * nx;
+      else if (k.wall && nx) vx -= state.wallSpeed * nx;
       return vx * tx + vy * ty;
     };
     const apply = (jx, jy) => {
@@ -437,26 +597,31 @@
     k.jt = jt;
   }
 
-  // The flail's chain only pulls.
+  // Chains and plunger lines only pull. Both ends are parts, so the pull acts where they are bolted.
   function tether(rope) {
-    const A = rope.from.body, B = rope.ball, p = rope.from;
-    const dx = B.x - p.x, dy = B.y - p.y, d = Math.hypot(dx, dy);
-    if (d <= rope.length || d === 0) return;
-    const nx = dx / d, ny = dy / d, rax = p.x - A.x, ray = p.y - A.y;
-    const vn = (B.vx - A.vx + A.w * ray) * nx + (B.vy - A.vy - A.w * rax) * ny;
-    const mass = 1 / (B.im + A.im + (rax * ny - ray * nx) ** 2 * A.ii);
-    const j = Math.max(0, (vn + Math.min(6, (d - rope.length) * 25)) * mass);
-    B.vx -= nx * j * B.im; B.vy -= ny * j * B.im;
+    const p = rope.from, q = rope.to, A = p.body, B = q.body;
+    const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy);
+    if (A === B || d <= rope.length || d === 0) return;
+    const nx = dx / d, ny = dy / d, rax = p.x - A.x, ray = p.y - A.y, rbx = q.x - B.x, rby = q.y - B.y;
+    const vn = (B.vx - B.w * rby - A.vx + A.w * ray) * nx + (B.vy + B.w * rbx - A.vy - A.w * rax) * ny;
+    const mass = 1 / (A.im + B.im + (rax * ny - ray * nx) ** 2 * A.ii + (rbx * ny - rby * nx) ** 2 * B.ii);
+    const j = Math.max(0, (vn + Math.min(rope.reel ?? 6, (d - rope.length) * 25)) * mass);
+    impulse(B, q.x, q.y, -nx * j, -ny * j);
     impulse(A, p.x, p.y, nx * j, ny * j);
   }
 
   function substep(state, controls) {
     state.time += SUB;
-    if (state.time > SUDDEN) {   // the walls close in so nobody can hide
+    if (state.time > SUDDEN && state.arena === 'sumo') {   // the platform crumbles instead
+      const inset = 6 + Math.min(7, (state.time - SUDDEN) * .5);
+      state.floor = [inset, W - inset];
+    } else if (state.time > SUDDEN) {   // the walls close in so nobody can hide
       const inset = Math.min(11, (state.time - SUDDEN) * .9);
       state.wallSpeed = inset < 11 ? .9 : 0;
       state.walls = [inset, W - inset];
     }
+    for (const rope of state.ropes) if (rope.reel) rope.length = Math.max(2, rope.length - rope.reel * SUB);
+    weather(state);
     forces(state, controls);
     const list = contacts(state);
     for (const k of list) prepare(state, k);
@@ -468,6 +633,7 @@
     for (const body of state.bodies) {
       const speed = Math.hypot(body.vx, body.vy);
       if (speed > 40) { body.vx *= 40 / speed; body.vy *= 40 / speed; }
+      if (body.parts[0].type === 'beach') body.vy -= state.gravity * .6 * SUB;   // it floats down
       body.w = Math.max(-14, Math.min(14, body.w));
       body.x += body.vx * SUB; body.y += body.vy * SUB; body.a += body.w * SUB;
       pose(body);
@@ -495,7 +661,7 @@
     state.events.push({type: 'over', winner});
   }
 
-  const api = {COLS, ROWS, W, FLOOR, LIMIT, SUDDEN, PIECES, DIRS, newGrid, canPlace, place, prune, deal, createFight, step, health, attached};
+  const api = {ARENAS, CHAOS, BOSSES, bossGrid, COLS, ROWS, W, FLOOR, LIMIT, SUDDEN, PIECES, DIRS, newGrid, canPlace, place, prune, deal, createFight, step, health, attached};
   if (typeof module !== 'undefined') module.exports = api;
   else window.brawl = api;
 })();

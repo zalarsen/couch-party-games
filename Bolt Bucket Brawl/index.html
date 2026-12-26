@@ -18,12 +18,13 @@
 
 <section id="menu" class="panel" aria-labelledby="menu-title">
   <h1 id="menu-title"><span>BOLT BUCKET</span> BRAWL</h1>
-  <p>Grab junk. Bolt it to your bot. Crash. <b>First to three wins.</b></p>
-  <div class="teams">
+  <p>Grab junk. Bolt it to your bot. <b>Crash.</b></p>
+  <div id="settings" role="group" aria-label="Match settings"></div>
+  <div class="teams" id="teams">
     <ul id="team0" aria-label="Team Mustard"></ul>
     <ul id="team1" aria-label="Team Grape"></ul>
   </div>
-  <p class="small">Push left or right to switch team. An empty team is run by a CPU.</p>
+  <p class="small">Left and right: switch team. Up, down and X: change settings. An empty team is run by a CPU.</p>
   <div id="invite" hidden><img id="qr" alt="QR code to join with your phone"><p>Join code <strong id="code"></strong></p></div>
   <button id="start" type="button">Start</button>
   <details>
@@ -34,6 +35,7 @@
       <li>Anvils, chickens, bombs and the wrench can go on <b>either</b> bot.</li>
       <li>In the fight the bots charge on their own. Your <b>stick</b> steers wheels you placed; <b>A</b> fires your gadgets.</li>
       <li>Kill the enemy's <b>core</b> (the eyeballs), or have more bot left after 30 seconds.</li>
+      <li><b>Boss Rush:</b> everyone builds one bot and takes on three bosses with three tries.</li>
       <li>Keys: arrows, Space, X, B, P.</li>
     </ul>
   </details>
@@ -48,6 +50,7 @@
 <section id="results" class="panel" aria-labelledby="winner" hidden>
   <h2 id="winner"></h2>
   <p id="series"></p>
+  <ul id="awards" aria-label="Awards"></ul>
   <button id="again" type="button">Play again</button>
   <button id="lobby" type="button">Back to lobby</button>
 </section>
