@@ -6,15 +6,19 @@ export async function installWobblePhone({send, buzz}) {
   const G = 'body[data-game="wobble"]';
   style.textContent = `
     ${G} { --accent: #ffd35c; }
-    ${G} #controls { grid-template-rows: auto minmax(0, 1fr); }
-    ${G} :is(#movement, #actions) { grid-row: 2; }
-    ${G} #actions { --face-size: clamp(48px, min(18cqw, calc(var(--play-height) / 3.4)), 100px); }
+    /* The button diamond gets the full height; the score and team picks sit over the stick. */
+    ${G} #controls { grid-template-columns: 4fr 5fr; grid-template-rows: auto minmax(0, 1fr); }
+    ${G} #movement { grid-area: 2 / 1; }
+    ${G} #actions { grid-area: 1 / 2 / 3 / 3; --face-size: clamp(64px, min(21cqw, calc(var(--play-height) / 2.62)), 150px); }
+    ${G} #face-buttons .action { font-size: calc(var(--face-size) * .18); }
+    ${G} #face-buttons .face-letter { font-size: calc(var(--face-size) * .12); }
+    ${G} #movement .stick { width: min(100%, calc(var(--play-height) * .55)); }
     ${G} #hint { display: none; }
-    #wobble-hud { grid-area: 1 / 1 / 2 / -1; display: grid; justify-items: center; gap: 4px; max-width: 100%; font-weight: 800; }
+    #wobble-hud { grid-area: 1 / 1; display: grid; justify-items: center; gap: 4px; max-width: 100%; font-weight: 800; }
     #wobble-hud p { margin: 0; text-align: center; }
     #wobble-hud .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
     #wobble-hud button[aria-pressed="true"] { background: #ffd35c; color: #3a1d4a; }
-    #wobble-hud meter { width: min(14rem, 60vw); height: 14px; }
+    #wobble-hud meter { width: min(14rem, 100%); height: 14px; }
   `;
   document.head.append(style);
 

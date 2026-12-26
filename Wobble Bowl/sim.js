@@ -56,6 +56,19 @@
       ball.dentV[i] -= amount * 1.5 * (Math.max(0, along) ** 3 - .25 * Math.max(0, -along) ** 2);
     }
   }
+  // The ball's jelly middle is a weight on a spring. A hit leaves it behind, and as it catches up it
+  // tugs the whole ball about, so shots surge, sag and weave.
+  function slosh(ball, dvx, dvy, dvz) {
+    ball.ux = clamp(ball.ux - dvx * .8, -30, 30); ball.uy = clamp(ball.uy - dvy * .8, -30, 30); ball.uz = clamp(ball.uz - dvz * .8, -30, 30);
+  }
+  function swill(ball, dt) {
+    for (const [s, u, v] of [['sx', 'ux', 'vx'], ['sy', 'uy', 'vy'], ['sz', 'uz', 'vz']]) {
+      const pull = -ball[s] * 48 - ball[u] * 2;
+      ball[u] += pull * dt;
+      ball[s] = clamp(ball[s] + ball[u] * dt, -2.5, 2.5);
+      ball[v] -= pull * .42 * dt;
+    }
+  }
   function jiggle(ball, dt) {
     for (let i = 0; i < 12; i++) {
       ball.dentV[i] += (-ball.dent[i] * 70 - ball.dentV[i] * 2.8) * dt;
@@ -96,7 +109,7 @@
   function kickoff(state) {
     const b = state.ball;
     // A nudge so no two kickoffs play out the same.
-    Object.assign(b, {x: 0, y: b.r + heightAt(state.map, 0, 0) + 3, z: 0, vx: 0, vy: 0, vz: (Math.random() - .5) * 4, spin: 0});
+    Object.assign(b, {x: 0, y: b.r + heightAt(state.map, 0, 0) + 3, z: 0, vx: 0, vy: 0, vz: (Math.random() - .5) * 4, spin: 0, sx: 0, sy: 0, sz: 0, ux: 0, uy: 0, uz: 0});
     b.dent.fill(0); b.dentV.fill(0);
     const spots = [[18, 0], [24, -12], [24, 12], [34, 0]];
     const seen = [0, 0];
@@ -203,7 +216,7 @@
     car.boosting = Boolean(input.boost) && car.boost > 0 && !car.folded;
     if (car.boosting) { car.boost = Math.max(0, car.boost - 30 * dt); car.stats.boost += dt; }
     // Boost too hard (worse while turning) and the ride folds in half.
-    car.strain = car.boosting ? car.strain + dt * (.42 + .45 * Math.abs(steer)) : Math.max(0, car.strain - dt * .7);
+    car.strain = car.boosting ? car.strain + dt * (.42 + .45 * Math.abs(steer)) * (car.ground ? 1 : .3) : Math.max(0, car.strain - dt * .7);
     if (car.strain >= 1) crumple(state, car, 2.2);
     if (car.folded) {
       car.folded = Math.max(0, car.folded - dt);
@@ -235,7 +248,14 @@
     } else {
       car.stats.air += dt;
       car.dir = wrap(car.dir + steer * 3 * dt);
-      if (car.boosting) { car.vx += fx * 24 * dt; car.vz += fz * 24 * dt; car.vy += gravity(state) * .85 * dt; }
+      if (car.boosting) {
+        car.vx += fx * 20 * dt; car.vz += fz * 20 * dt;
+        // Rocket upwards: jump, then hold boost to fly.
+        if (car.vy < 13) car.vy = Math.min(13, car.vy + gravity(state) * 1.75 * dt);
+      }
+      // A wobbling ride weaves and bobs through the air.
+      car.vx -= fz * car.lean * 7 * dt; car.vz += fx * car.lean * 7 * dt;
+      car.vy += car.stretchV * 1.2 * dt;
     }
 
     if (input.jump && !was.jump && !car.spun) {
@@ -264,7 +284,8 @@
       const impact = rise - car.vy;
       if (impact > 4) { squash(car, impact * 1.8); car.leanV += (Math.random() - .5) * impact * .35; state.events.push({type: 'land', id: car.id}); }
       car.y = floor;
-      car.vy = active(state, 'bouncy') && impact > 5 ? impact * .75 : Math.max(0, rise);
+      // Jelly boings back off a hard landing.
+      car.vy = active(state, 'bouncy') && impact > 5 ? impact * .75 : Math.max(0, rise, impact > 9 ? impact * .3 : 0);
       car.jumps = 0; car.flip = 0;
       // Hitting a bump flat out trips the ride over its own nose.
       if (wasGround && rise > 8.5 && speed > 23 && !car.spun) { car.spun = .55; car.vy += 5; state.events.push({type: 'trip', id: car.id}); }
@@ -348,7 +369,9 @@
     const danger = b.vx * own > 10 && b.x * own > ARENA.x * .5;
     const power = closing * (car.flip ? 1.6 : 1.3) * (state.options.ball === 'giant' ? .85 : 1);
     b.vx += nx * power; b.vy += ny * power + closing * .22; b.vz += nz * power;
-    b.spin += closing * .1;
+    slosh(b, nx * power, ny * power + closing * .22, nz * power);
+    // A glancing hit spins the ball, and spin curves its flight.
+    b.spin = clamp(b.spin + (nx * car.vz - nz * car.vx) * .12, -6, 6);
     car.vx -= nx * closing * .2; car.vz -= nz * closing * .2;
     press(b, -nx, -ny, -nz, closing * .75); squash(car, closing * .6);
     car.stretchV -= closing * .12; car.foldV -= closing * .06;
@@ -360,14 +383,21 @@
   function moveBall(state, dt) {
     const b = state.ball;
     b.vy -= gravity(state) * (active(state, 'balloon') ? .3 : .8) * dt;
-    const drag = 1 - .28 * dt;
+    // A badly bent ball catches more air.
+    const drag = 1 - (.22 + Math.min(.45, b.dent.reduce((sum, d) => sum + Math.abs(d), 0) * .05)) * dt;
     b.vx *= drag; b.vy *= drag; b.vz *= drag;
+    if (b.y > b.r + .5) {
+      const curve = b.spin * .09 * dt, vx = b.vx;
+      b.vx -= b.vz * curve; b.vz += vx * curve;
+    }
+    swill(b, dt);
     const speed = Math.hypot(b.vx, b.vy, b.vz);
     if (speed > 48) { b.vx *= 48 / speed; b.vy *= 48 / speed; b.vz *= 48 / speed; }
     const under = heightAt(state.map, b.x, b.z);
     b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
     const bounce = active(state, 'bouncy') ? .98 : .72;
     const floor = heightAt(state.map, b.x, b.z);
+    const vx = b.vx, vy = b.vy, vz = b.vz;
     // Rolling over a ramp sloshes the underside.
     if (floor !== under && b.y - b.r < floor + .5) press(b, 0, -1, 0, Math.abs(floor - under) * 9);
     if (floor > 0 && b.y - b.r < floor) {
@@ -384,6 +414,7 @@
     }
     const hit = bounds(b, b.r, bounce);
     if (hit > 4) { press(b, ...b.hitN, hit * .7); state.events.push({type: 'bounce', power: hit}); }
+    if (Math.hypot(b.vx - vx, b.vy - vy, b.vz - vz) > 3) slosh(b, b.vx - vx, b.vy - vy, b.vz - vz);
     if (b.y <= b.r + .02 && Math.abs(b.vy) < 1.5) { b.vy = 0; b.vx *= 1 - .25 * dt; b.vz *= 1 - .25 * dt; }
     b.spin *= 1 - .5 * dt;
     jiggle(b, dt);
@@ -429,7 +460,7 @@
     const pace = [.6, .85, 1][skill];
     return {
       x: still ? 0 : dx / (d || 1) * pace, z: still ? 0 : dz / (d || 1) * pace,
-      boost: skill > 0 && first && car.strain < (skill > 1 ? .7 : .95) && d > (skill > 1 ? 14 : 24) && Math.abs(wrap(Math.atan2(dz, dx) - car.dir)) < .3,
+      boost: skill > 0 && first && car.strain < (skill > 1 ? .7 : .95) && (car.ground ? d > (skill > 1 ? 14 : 24) && Math.abs(wrap(Math.atan2(dz, dx) - car.dir)) < .3 : b.y > car.y + 3 && d < 18),
       jump: skill > 0 && near && b.y > b.r + 1.2 && b.y < 9 && car.ground,
       honk: (state.time * 7 + car.x) % 41 < .1,
     };

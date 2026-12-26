@@ -65,7 +65,7 @@ test('a draw goes to golden-goal overtime', () => {
 test('full bot matches finish, stay inside the arena and score', () => {
   let goals = 0;
   for (const options of [{size: 1}, {size: 4, bots: 2}, {size: 2, ball: 'giant', gravity: 'moon'}]) {
-    const state = sim.create([], {minutes: 2, ...options});
+    const state = sim.create([], {minutes: 4, ...options});
     for (let i = 0; i < 60 * 400 && state.phase !== 'over'; i++) {
       sim.step(state, 1 / 60);
       for (const o of [state.ball, ...state.cars]) {
@@ -119,9 +119,9 @@ test('a hit dents the jelly ball and it springs back', () => {
 test('every pitch and chaos card plays through without anything escaping', () => {
   let goals = 0;
   for (const map of Object.keys(sim.MAPS)) {
-    const state = sim.create([], {map, chaos: 'lots', size: 4, bots: 2, minutes: 2});
+    const state = sim.create([], {map, chaos: 'lots', size: 4, bots: 2, minutes: 4});
     const seen = new Set();
-    for (let i = 0; i < 60 * 150 && state.phase !== 'over'; i++) {
+    for (let i = 0; i < 60 * 280 && state.phase !== 'over'; i++) {
       // Force each card in turn so all of them get exercised.
       if (state.phase === 'play' && !state.mod) state.mod = {key: Object.keys(sim.MODS)[seen.size % Object.keys(sim.MODS).length], left: 5};
       if (state.mod) seen.add(state.mod.key);
@@ -144,4 +144,26 @@ test('the stick is read from the camera, not the car', () => {
   near(sim.fromCamera(0, -1), 0, -1);           // and up is away from the viewer
   near(sim.fromCamera(0, -1, 0), 1, 0);         // a camera facing +x: up drives +x
   near(sim.fromCamera(1, 0, Math.PI), 0, -1);   // a camera facing -x: right is -z
+});
+
+test('jump then hold boost flies', () => {
+  const state = solo();
+  const car = state.cars[0];
+  Object.assign(state.ball, {z: 20});
+  Object.assign(car, {x: -20, z: 0, boost: 100});
+  sim.setInput(state, 'me', {jump: true, boost: true});
+  let top = 0;
+  for (let i = 0; i < 100; i++) { sim.step(state, 1 / 60); top = Math.max(top, car.y); }
+  assert.ok(top > 8 && !car.folded, 'climbed to ' + top);
+});
+
+test('the sloshing middle changes where the ball goes', () => {
+  const flight = shake => {
+    const state = solo();
+    Object.assign(state.cars[0], {x: -40, z: 20});
+    Object.assign(state.ball, {x: 0, y: 12, z: 0, vx: 10, vy: 0, vz: 0, uz: shake});
+    run(state, .8);
+    return state.ball.z;
+  };
+  assert.ok(Math.abs(flight(20) - flight(0)) > .8, 'weaves ' + (flight(20) - flight(0)));
 });

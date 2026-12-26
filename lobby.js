@@ -258,6 +258,8 @@
       xs.sort((a, b) => a - b); ys.sort((a, b) => a - b);
       Object.assign(button.style, {left: xs[1] + 'px', top: ys[0] + 'px', width: xs[2] - xs[1] + 'px', height: ys[3] - ys[0] + 'px'});
     }
+    // Resizing wipes the canvas, so draw again now or the plaza flashes blank for a frame.
+    renderer.render(scene, camera);
   }
   new ResizeObserver(frameCamera).observe(stage);
 

@@ -28,7 +28,7 @@ If step 2 is skipped, phones look connected but do nothing after the TV reloads 
 
 ## Player 1's menu (free for every game)
 
-The lowest-numbered phone is Player 1. `createMenuMirror` in `joinstick-host.js` reads the game's on-screen menu every 300 ms and `host-menu.js` on the phone lists it; a tap clicks the real control on the TV. So **write menus as ordinary HTML**:
+The lowest-numbered phone is Player 1. `createMenuMirror` in `joinstick-host.js` reads the game's on-screen menu every 300 ms and `host-menu.js` on the phone lists it; a tap clicks the real control on the TV. The button that reopens the list sits in the phone's top bar: always in the lobby, and in a game only while a menu or pause screen is up (or if the controller has no Pause button). So **write menus as ordinary HTML**:
 
 - Use `<button>`, `<select>`, `<summary>` or checkboxes. Canvas-drawn or gamepad-only choices are invisible to phones.
 - Put them in a `<dialog>` or an element whose id or class includes `menu`, `lobby`, `setup`, `options`, `results`, `paused`, `overlay`, `title`, `start` or `card` (the `MENU` regex). That is what opens the sheet on the phone; other buttons are listed below it.

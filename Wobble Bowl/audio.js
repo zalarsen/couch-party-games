@@ -2,7 +2,7 @@
 // All sound is synthesised here with playGameTone (game-runtime.js): no audio files.
 (root => {
   function create(settings) {
-    let context, noise, engine, engineGain, beat = 0, nextBeat = 0;
+    let context, noise, engine, engineGain, music, beat = 0, nextBeat = 0;
     // Browsers only start audio after a click or key press on this screen.
     function unlock() {
       const Context = window.AudioContext || window.webkitAudioContext;
@@ -20,6 +20,11 @@
         engineGain.gain.value = 0;
         engine.connect(filter).connect(engineGain).connect(context.destination);
         engine.start();
+        // Music has its own bus, squeezed a little so the drums punch without clipping.
+        music = context.createGain();
+        music.gain.value = .55;
+        const squeeze = context.createDynamicsCompressor();
+        music.connect(squeeze).connect(context.destination);
       }
       context.resume().catch(() => {});
     }
@@ -70,7 +75,70 @@
         for (const delay of [0, .17]) { tone(base, .14, 'sawtooth', .11, delay); tone(base * 1.26, .14, 'square', .06, delay); }
       },
     };
-    const TUNE = [0, 4, 7, 4, 9, 7, 4, 2, 0, 4, 7, 12, 9, 7, 2, 4];
+    // ---------- music: a bouncy four-chord party tune, 32 bars round ----------
+    const BPM = 124, SIXTEENTH = 60 / BPM / 4;
+    const hz = note => 440 * 2 ** ((note - 69) / 12);
+    // C, A minor, F, G: root note and chord.
+    const CHORDS = [[36, [60, 64, 67]], [33, [57, 60, 64]], [41, [57, 60, 65]], [43, [59, 62, 67]]];
+    // Two tunes of 16 eighth notes each (0 is a rest); they swap every eight bars.
+    const HOOKS = [
+      [76, 0, 79, 76, 0, 74, 72, 0, 72, 74, 76, 0, 79, 0, 81, 79],
+      [84, 0, 83, 79, 0, 76, 79, 0, 81, 0, 79, 76, 74, 0, 76, 0],
+    ];
+    function note(midi, at, length, type, volume, cutoff, slide = 0) {
+      const osc = context.createOscillator(), filter = context.createBiquadFilter(), gain = context.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(hz(midi + slide), at);
+      if (slide) osc.frequency.exponentialRampToValueAtTime(hz(midi), at + .05);
+      filter.frequency.value = cutoff;
+      gain.gain.setValueAtTime(.001, at);
+      gain.gain.exponentialRampToValueAtTime(volume, at + .012);
+      gain.gain.exponentialRampToValueAtTime(.001, at + length);
+      osc.connect(filter).connect(gain).connect(music);
+      osc.start(at);
+      osc.stop(at + length + .02);
+    }
+    function drum(at, length, volume, type, frequency) {
+      const source = context.createBufferSource(), filter = context.createBiquadFilter(), gain = context.createGain();
+      source.buffer = noise;
+      filter.type = type; filter.frequency.value = frequency;
+      gain.gain.setValueAtTime(volume, at);
+      gain.gain.exponentialRampToValueAtTime(.001, at + length);
+      source.connect(filter).connect(gain).connect(music);
+      source.start(at, Math.random() * .5);
+      source.stop(at + length);
+    }
+    function kick(at) {
+      const osc = context.createOscillator(), gain = context.createGain();
+      osc.frequency.setValueAtTime(150, at);
+      osc.frequency.exponentialRampToValueAtTime(45, at + .12);
+      gain.gain.setValueAtTime(.32, at);
+      gain.gain.exponentialRampToValueAtTime(.001, at + .16);
+      osc.connect(gain).connect(music);
+      osc.start(at);
+      osc.stop(at + .18);
+    }
+    function step(n, at) {
+      const tick = n % 16, bar = Math.floor(n / 16) % 32;
+      const [root, chord] = CHORDS[bar % 4];
+      // The first four bars are a lighter intro: no kick or tune yet.
+      const full = bar >= 4;
+      if (full && tick % 4 === 0) kick(at);
+      if (tick === 4 || tick === 12) drum(at, .13, .2, 'bandpass', 1800);
+      if (tick % 2 === 0) drum(at, tick % 4 === 2 ? .09 : .035, tick % 4 === 2 ? .085 : .05, 'highpass', 7500);
+      if (bar % 8 === 7 && tick >= 12) drum(at, .09, .12, 'bandpass', 900 + (tick - 12) * 500); // fill
+      // Octave-hopping bass.
+      if ([0, 3, 6, 8, 11, 14].includes(tick)) note(root + (tick % 8 === 6 ? 12 : 0), at, SIXTEENTH * 2.2, 'sawtooth', .16, 520);
+      // Off-beat chord stabs.
+      if (tick % 4 === 2) for (const n of chord) note(n, at, SIXTEENTH * 1.3, 'square', .028, 2200);
+      if (full && tick % 2 === 0) {
+        const lead = HOOKS[Math.floor(bar / 8) % 2][((bar % 2) * 8) + tick / 2];
+        if (lead) {
+          note(lead, at, SIXTEENTH * 2.6, 'triangle', .11, 5000, -2);
+          note(lead + 12, at, SIXTEENTH * 1.4, 'sine', .03, 8000);
+        }
+      }
+    }
     return {
       unlock,
       get running() { return context?.state === 'running'; },
@@ -85,12 +153,8 @@
         if (!settings.music || !settings.sound) return;
         if (nextBeat < now) nextBeat = now + .05;
         while (nextBeat < now + .2) {
-          const delay = nextBeat - now, step = TUNE[beat % TUNE.length];
-          const root = [131, 175, 196, 131][Math.floor(beat / 8) % 4];
-          tone(beat % 2 ? root * 1.5 : root, .16, 'triangle', .05, delay);
-          if (beat % 2 === 0) tone(523 * 2 ** (step / 12), .12, 'sine', .025, delay);
-          beat++;
-          nextBeat += .23;
+          step(beat++, nextBeat);
+          nextBeat += SIXTEENTH;
         }
       },
     };

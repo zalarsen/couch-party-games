@@ -5,9 +5,8 @@
 export function installHostMenu({send, neutral, buzz, lobby}) {
   const style = document.createElement('style');
   style.textContent = `
-    .hm-open, .hm-chip { position: fixed; z-index: 40; left: 50%; translate: -50% 0; bottom: max(10px, env(safe-area-inset-bottom)); border-radius: 99px; font: 800 1rem system-ui, sans-serif; white-space: nowrap; }
-    .hm-open { border: 2px solid #10131c; background: #ffd166; color: #10131c; min-height: 48px; padding: 0 22px; box-shadow: 0 4px 16px #0009; }
-    .hm-chip { margin: 0; padding: 6px 14px; background: #10131ce6; color: #fff; font-size: .85rem; pointer-events: none; }
+    .hm-open { justify-self: center; border: 2px solid #10131c; border-radius: 99px; background: #ffd166; color: #10131c; min-height: 44px; padding: 0 12px; font: 800 .85rem system-ui, sans-serif; white-space: nowrap; }
+    .hm-chip { position: fixed; z-index: 40; left: 50%; translate: -50% 0; bottom: max(10px, env(safe-area-inset-bottom)); border-radius: 99px; white-space: nowrap; margin: 0; padding: 6px 14px; background: #10131ce6; color: #fff; font: 800 .85rem system-ui, sans-serif; pointer-events: none; }
     .hm-sheet { position: fixed; inset: 0; z-index: 50; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: #10131c; color: #fff; font-family: system-ui, sans-serif; }
     .hm-sheet header { display: block; padding: max(14px, env(safe-area-inset-top)) 16px 8px; }
     .hm-sheet header small { display: block; color: #ffd166; font-weight: 800; }
@@ -48,7 +47,9 @@ export function installHostMenu({send, neutral, buzz, lobby}) {
   const coverText = make('span'), retry = tapButton('Reconnect', () => location.reload());
   cover.append(make('i'), coverText, retry);
   open.hidden = chip.hidden = sheet.hidden = cover.hidden = true;
-  document.body.append(open, chip, sheet, cover);
+  // The way back into the menu lives in the top bar, never floating over the controls.
+  (document.querySelector('.utilities') ?? document.body).prepend(open);
+  document.body.append(chip, sheet, cover);
 
   let menu = null, hidden = lobby, drawn = '', wasOpen = false;
 
@@ -62,8 +63,9 @@ export function installHostMenu({send, neutral, buzz, lobby}) {
     const showSheet = mine && !hidden;
     if (showSheet && sheet.hidden) neutral(); // let go of anything held before the menu covered it
     sheet.hidden = !showSheet;
-    open.hidden = !mine || showSheet;
-    open.textContent = lobby ? '★ Player 1: pick a game' : '★ Player 1: menu';
+    // In a match it only shows with the pause menu, unless this controller has no Pause button.
+    open.hidden = !mine || showSheet || (!lobby && !menu.open && Boolean(document.querySelector('[data-action="9"]')));
+    open.textContent = lobby ? '★ Pick a game' : '★ Menu';
     chip.hidden = mine || !menu?.open;
     chip.textContent = menu && !mine ? `${menu.leader} is choosing settings` : '';
     if (!showSheet) return;

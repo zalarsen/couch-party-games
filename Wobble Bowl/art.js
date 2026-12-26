@@ -347,7 +347,7 @@
         minX = Math.min(minX, car.x); maxX = Math.max(maxX, car.x); minZ = Math.min(minZ, car.z); maxZ = Math.max(maxZ, car.z);
       }
       const x = (minX + maxX) / 2, z = (minZ + maxZ) / 2;
-      const spread = Math.max((maxX - minX + 26) / Math.max(1, cam.aspect), (maxZ - minZ + 22) * 1.15, 34, b.y * 2.4);
+      const spread = Math.max((maxX - minX + 26) / Math.max(1, cam.aspect), (maxZ - minZ + 22) * 1.15, 34, Math.max(b.y, ...state.cars.filter(c => !c.bot).map(c => c.y)) * 2.4);
       const d = spread * .95;
       want.set(x * .85, d * .78 + 4, z * .4 + d * .82);
       const f = follow[0];
@@ -473,6 +473,8 @@
       const spun = Math.cos(ballGroup.rotation.y + (b.spin || 0) * dt), spunZ = Math.sin(ballGroup.rotation.y + (b.spin || 0) * dt);
       // The way it is going, seen from inside the spinning ball.
       const mx = ux0 * spun - uz0 * spunZ, mz = ux0 * spunZ + uz0 * spun;
+      // The side the jelly middle has swung to bulges out.
+      const lx = (b.sx || 0) * spun - (b.sz || 0) * spunZ, lz = (b.sx || 0) * spunZ + (b.sz || 0) * spun;
       ballGroup.rotation.y += (b.spin || 0) * dt;
       const turn = ballGroup.rotation.y, c = Math.cos(turn), s = Math.sin(turn);
       for (let i = 0; i < array.length; i += 3) {
@@ -481,8 +483,9 @@
         // Dents are in world space and the ball is spinning, so turn the direction first.
         const dent = sim.dentAt(b, ux * c + uz * s, uy, -ux * s + uz * c);
         const k = size * (1 + dent / b.r) * (1 + wobble * Math.sin(x * 2.1 + time * 17) * Math.sin(z * 1.7 + y * 2.3 + time * 13));
+        const bulge = 1 + Math.max(-.2, Math.min(.3, (ux * lx + uy * (b.sy || 0) + uz * lz) * .16));
         const along = (x * mx + y * uy0 + z * mz) * k, narrow = 1 - drawn * .4, pull = along * (1 + drawn - narrow);
-        array[i] = x * k * narrow + mx * pull; array[i + 1] = y * k * narrow + uy0 * pull; array[i + 2] = z * k * narrow + mz * pull;
+        array[i] = (x * k * narrow + mx * pull) * bulge; array[i + 1] = (y * k * narrow + uy0 * pull) * bulge; array[i + 2] = (z * k * narrow + mz * pull) * bulge;
       }
       p.needsUpdate = true;
       ballGroup.position.set(b.x, b.y, b.z);
