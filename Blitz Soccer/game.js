@@ -93,11 +93,12 @@
   let resultAt = 0;
   const cardHTML = $('#card').innerHTML;
   // The one card is the title, the pause menu and the final score.
-  function showCard(kicker, title, prompt, {how = false} = {}) {
+  function showCard(kicker, title, prompt, {how = false, go} = {}) {
     const card = $('#card');
     card.innerHTML = cardHTML;
     $('#kicker').textContent = kicker; card.querySelector('h1').innerHTML = title; $('#prompt').textContent = prompt;
     $('#how').hidden = !how; $('#keys').hidden = !how;
+    $('#go').textContent = go;
     card.hidden = false; renderRoster();
   }
   function newMatch() {
@@ -111,14 +112,20 @@
   function togglePause() {
     if (mode !== 'play') return;
     paused = !paused;
-    if (paused) showCard('Paused', 'Paused', 'Press Pause to resume'); else $('#card').hidden = true;
+    if (paused) showCard('Paused', 'Paused', 'Press Pause to resume', {go: 'Resume'}); else $('#card').hidden = true;
   }
   function showResult() {
     mode = 'over'; resultAt = performance.now();
     const w = game.winner;
     showCard(w === null ? 'Full time' : 'Full time · ' + TEAMS[w].name + ' win',
-      `<span style="color:${TEAMS[0].color}">${game.score[0]}</span> : <span style="color:${TEAMS[1].color}">${game.score[1]}</span>`, 'Kick: rematch · Dash: back to lobby');
+      `<span style="color:${TEAMS[0].color}">${game.score[0]}</span> : <span style="color:${TEAMS[1].color}">${game.score[1]}</span>`, 'Kick: rematch · Dash: back to lobby', {go: 'Rematch'});
   }
+  // A real button, for the mouse and for Player 1's phone menu. showCard rewrites the card, so listen on the card.
+  $('#card').addEventListener('click', e => {
+    if (e.target.id !== 'go') return;
+    if (paused) togglePause(); else newMatch();
+    e.target.blur();
+  });
   $('#back').addEventListener('click', e => { if (window.couchJoinstick) { e.preventDefault(); window.couchJoinstick.backToLobby(); } });
 
   // ---------- effects ----------

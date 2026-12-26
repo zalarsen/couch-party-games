@@ -464,6 +464,7 @@ function updateBedrock(info) {
 }
 
 function roomStatus(status) {
+  if (status !== 'connecting') document.getElementById('boot')?.remove();
   if (lobby) {
     const connected = status === 'connected';
     $('leave').hidden = $('profile-open').hidden = $('controls').hidden = $('hint').hidden = !connected;
@@ -882,6 +883,22 @@ async function connect() {
       noReload = true;   // kicked, replaced or room closed: reloading would only fight it
       $('status').textContent = error.code === 'kicked' ? 'The host disconnected this phone.' : 'Connection lost.';
     });
+    // Player 1's menu, and a cover when the TV goes quiet. The controls still work if this fails to load.
+    let hostMenu, menuState, lastPulse = 0;
+    import('./host-menu.js').then(({installHostMenu}) => {
+      hostMenu = installHostMenu({send, neutral, buzz, lobby: gameKey === 'lobby'});
+      if (menuState !== undefined) hostMenu.update(menuState);
+    }).catch(error => console.error(error));
+    pad.on('message', data => {
+      if (data?.couchPulse) lastPulse = performance.now();
+      if (data && Object.hasOwn(data, 'couchMenu')) { menuState = data.couchMenu; hostMenu?.update(menuState); }
+    });
+    setInterval(() => {
+      if (!lastPulse || document.hidden) return;
+      const quiet = performance.now() - lastPulse;
+      hostMenu?.cover(quiet > 7000 && pad.status === 'connected' ? 'Waiting for the TV…' : '', {button: quiet > 15000});
+    }, 1000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && lastPulse) lastPulse = performance.now(); });
     if (managed) pad.on('message', data => {
       if (!data || !Object.hasOwn(data, 'couchGame')) return;
       const next = data.couchGame ?? 'lobby';
@@ -890,8 +907,16 @@ async function connect() {
       if (custom) {
         try { sessionStorage.setItem('couch-controller:' + next, JSON.stringify(custom)); } catch { return; }
       }
-      if (next === gameKey || (next !== 'lobby' && !Object.hasOwn(games, next) && !custom)) return;
+      if (next === gameKey) {
+        // The TV reloaded, reconnected or lost track of this phone: check in again.
+        if (data.couchResync) { direct?.close(); nextDirectAttempt = 0; }
+        pad.send({ready: true, couchGame: lobby ? null : gameKey, ...(lobby && profile && {couchProfile: profile})});
+        hostMenu?.cover('');
+        return;
+      }
+      if (next !== 'lobby' && !Object.hasOwn(games, next) && !custom) return;
       neutral();
+      hostMenu?.cover(next === 'lobby' ? 'Back to the lobby…' : `Loading ${games[next]?.title ?? custom.title}…`);
       params.set('p', '1');
       params.set('g', next);
       location.replace('?' + params);
@@ -1186,6 +1211,7 @@ if (validCode && (lobby || game)) {
   $('status').textContent = code ? 'Check the four-letter code shown on the shared screen.'
     : 'Enter the code on the shared screen, or scan its QR code with your camera.';
   $('join-room').hidden = false;
+  document.getElementById('boot')?.remove();
   if (code) $('room-code').value = code.slice(0, 4);
   // Wake the relay while the player types the code, so joining does not wait on a cold start.
   fetch(relay + '/phone/qr.js', {mode: 'no-cors', cache: 'no-store'}).catch(() => {});

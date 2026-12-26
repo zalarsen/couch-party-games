@@ -57,6 +57,10 @@ Run `Play.command` (or `python3 serve.py`). the site opens straight into the lob
 
 Pads go round the edge of the plaza and shrink as games are added; past about 28 they get small. `players` must hold the real range, such as "2–8 players", because the lobby reads it to decide which games fit.
 
+## Menus and Player 1
+
+Write setup, pause and results screens as ordinary HTML buttons inside `<section id="menu">`, `#paused`, `#results` or a `<dialog>`, and Player 1 gets them as a tap list on their phone with no extra code. Label choices `Name: value`. Hide the screen when play starts. The rules are in [CLAUDE.md](CLAUDE.md#player-1s-menu-free-for-every-game).
+
 ## When a game needs more
 
 Games with a custom phone screen (Blitz 7's playbook, the Cat Cafe, Control Room) have their phone code in `phone-controllers/public/phone/` and their own message handling in `joinstick-host.js`. Start with the generic `controller` layout above and only add game-specific phone code when buttons are not enough.

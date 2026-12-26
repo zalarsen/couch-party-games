@@ -204,10 +204,36 @@
     if (game !== 'blitz') player.heartbeat = player.canceled = undefined;
     player.expired = player.neutralizing = false;
   });
+  // Player 1 (the lowest seat) gets whatever menu this game is showing as a tap list on their phone.
+  const menu = createMenuMirror(document);
+  const sentMenus = new Map();
+  const leader = () => [...players.keys()].filter(slot => room.connected(slot)).sort((a, b) => a - b)[0];
+  setInterval(() => {
+    const first = leader();
+    if (first === undefined) return;
+    const view = menu.read();
+    const name = room.profile(first)?.name || 'Player 1';
+    for (const slot of players.keys()) {
+      if (!room.connected(slot)) { sentMenus.delete(slot); continue; }
+      const message = slot === first ? {p1: true, ...view, title: view.title || document.title.split('|')[0].trim()}
+        : {p1: false, leader: name, open: view.open};
+      const json = JSON.stringify(message);
+      if (sentMenus.get(slot) === json) continue;
+      sentMenus.set(slot, json);
+      room.send(slot, {couchMenu: message});
+    }
+  }, 300);
+
   room.on('message', ({slot, data}) => {
     const player = players.get(slot);
     if (!player || !data) return;
-    if (data.ready === true) player.sentInfo = undefined;
+    if (data.ready === true) { player.sentInfo = undefined; sentMenus.delete(slot); }
+    if (data.couchMenuPick !== undefined) {
+      if (slot !== leader()) return;
+      if (data.couchMenuPick === 'back') room.backToLobby?.();
+      else menu.pick(data.couchMenuPick);
+      return;
+    }
     const now = performance.now();
     switch (game) {
       case 'ringout':
@@ -291,6 +317,60 @@
     }
   });
 })();
+
+// Reads the menu a page is showing (setup, pause, results) and clicks its controls on request.
+function createMenuMirror(doc) {
+  const MENU = /(^|[-_ ])(menu|lobby|setup|options?|results?|paused?|overlay|title|final|champ|start|screen|brief|report)([-_ ]|$)|^(ui|card)$/i;
+  const ids = new WeakMap();
+  let next = 1, current = new Map();
+  const visible = node => node.checkVisibility({checkOpacity: true, checkVisibilityCSS: true}) && node.getClientRects().length > 0;
+  const inMenu = node => {
+    for (let at = node.parentElement; at && at !== doc.body; at = at.parentElement) {
+      if (at.tagName === 'DIALOG' || MENU.test(at.id) || [...at.classList].some(name => MENU.test(name))) return at;
+    }
+  };
+  const describe = node => {
+    if (!ids.has(node)) ids.set(node, next++);
+    const id = ids.get(node);
+    current.set(id, node);
+    const field = node.tagName === 'SELECT' || node.tagName === 'INPUT';
+    const name = node.getAttribute('aria-label') || (field ? node.labels?.[0]?.innerText : node.innerText) || node.title || 'Button';
+    let label = name.trim().replace(/\s*\n\s*/g, ' · ').slice(0, 60);
+    if (node.tagName === 'SELECT') label = `${label.split(' · ')[0]}: ${node.selectedOptions[0]?.text ?? ''}`;
+    const pressed = node.type === 'checkbox' || node.type === 'radio' ? node.checked : node.getAttribute('aria-pressed');
+    return {id, label, ...(pressed !== null && pressed !== undefined && {on: pressed === true || pressed === 'true'})};
+  };
+  return {
+    read() {
+      current = new Map();
+      const dialog = [...doc.querySelectorAll('dialog[open]')].pop();
+      const controls = [...(dialog ?? doc).querySelectorAll('button, select, summary, input[type="checkbox"], input[type="radio"]')]
+        .filter(node => !node.disabled && node.getAttribute('aria-disabled') !== 'true' && visible(node));
+      const items = [], extra = [];
+      let heading = '';
+      for (const node of controls.slice(0, 30)) {
+        const home = dialog ?? inMenu(node);
+        const item = describe(node);
+        if (!home) { extra.push(item); continue; }
+        heading ||= home.querySelector('h1, h2')?.innerText.trim().replace(/\s+/g, ' ').slice(0, 40) ?? '';
+        // The big "go" button goes last, full width.
+        if (/^(start|play|kick off|resume|rematch|next|again|continue|begin|tip off|open)/i.test(item.label)) item.main = true;
+        items.push(item);
+      }
+      items.sort((a, b) => Number(Boolean(a.main)) - Number(Boolean(b.main)));
+      return {open: items.length > 0, title: heading, items, extra};
+    },
+    pick(id) {
+      const node = current.get(id);
+      if (!node?.isConnected || node.disabled || !visible(node)) return;
+      if (node.tagName === 'SELECT') {
+        node.selectedIndex = (node.selectedIndex + 1) % node.options.length;
+        node.dispatchEvent(new Event('input', {bubbles: true}));
+        node.dispatchEvent(new Event('change', {bubbles: true}));
+      } else node.click();
+    },
+  };
+}
 
 function ordinaryClick(event) {
   return !event.defaultPrevented && event.button === 0 &&
@@ -490,6 +570,41 @@ function setupLauncher(hostedPhone) {
     } catch { close(); }
   }
 
+  // A cover over every screen change, until the game has loaded and the phones have caught up.
+  const loader = document.createElement('div');
+  loader.id = 'loading';
+  loader.setAttribute('role', 'status');
+  loader.hidden = true;
+  const loaderArt = document.createElement('img');
+  loaderArt.alt = '';
+  const loaderTitle = document.createElement('h2'), loaderNote = document.createElement('p'), loaderBar = document.createElement('span');
+  loader.append(loaderArt, loaderTitle, loaderBar, loaderNote);
+  document.body.append(loader);
+  let loadTimer;
+  function showLoading(title, image, loaded) {
+    clearInterval(loadTimer);
+    loaderTitle.textContent = title;
+    loaderArt.hidden = !image;
+    if (image) loaderArt.src = image;
+    loader.hidden = false;
+    const began = performance.now();
+    let pageAt;
+    loadTimer = setInterval(() => {
+      const now = performance.now();
+      if (loaded()) pageAt ??= now;
+      let phones = 0;
+      for (let slot = 1; slot <= (room?.slots ?? 0); slot++) if (room.connected(slot)) phones++;
+      const waiting = Math.max(0, phones - ready.size);
+      loaderNote.textContent = pageAt === undefined ? 'Loading…' : waiting ? `Getting phones ready: ${ready.size} of ${phones}` : 'Ready!';
+      // Never hold the game up for one sleeping phone.
+      if (now - began > 15000 || (pageAt !== undefined && now - began > 700 && (!waiting || now - pageAt > 5000))) {
+        clearInterval(loadTimer);
+        loader.hidden = true;
+        frame?.focus();
+      }
+    }, 100);
+  }
+
   function showGame(next, gameLink) {
     frame?.remove();
     frame = undefined;
@@ -505,11 +620,15 @@ function setupLauncher(hostedPhone) {
       frame.className = 'game-frame';
       frame.title = gameLink.querySelector('.title').textContent;
       frame.allow = 'gamepad; fullscreen';
+      let loaded = false;
+      frame.addEventListener('load', () => { loaded = true; });
       frame.src = gameLink.href;
       document.body.append(frame);
       frame.focus();
+      showLoading(frame.title, gameLink.querySelector('img')?.currentSrc, () => loaded);
     } else {
       selected?.focus();
+      if (room) showLoading('Back to the lobby', '', () => true);
     }
     room?.broadcast(gameMessage());
   }
@@ -598,6 +717,41 @@ function setupLauncher(hostedPhone) {
     if (room && index !== -1) showGame(gameKeys[index], links[index]);
     else if (frame) showGame(null);
   });
+
+  // Player 1 can also pick a game from a list, without running to its pad.
+  const lobbyMenus = new Map();
+  const lobbyLeader = () => [...ready].filter(slot => room?.connected(slot)).sort((a, b) => a - b)[0];
+  function lobbyMenu() {
+    const first = lobbyLeader();
+    if (first === undefined) return;
+    const fit = window.couchLobbyWorld?.debug().fit ?? gameKeys;
+    const items = links.filter(entry => fit.includes(entry.dataset.game))
+      .map(entry => ({id: entry.dataset.game, label: entry.querySelector('.title').textContent}));
+    const view = document.querySelector('#lobby-view');
+    if (view) items.push({id: 'view', label: view.textContent});
+    items.push({id: 'random', label: 'Surprise us', main: true});
+    for (const slot of ready) {
+      const message = slot === first ? {p1: true, open: false, title: 'Pick a game', items, extra: []}
+        : {p1: false, open: false, leader: players.get(first)?.name || 'Player 1'};
+      const json = JSON.stringify(message);
+      if (lobbyMenus.get(slot) === json) continue;
+      lobbyMenus.set(slot, json);
+      room.send(slot, {couchMenu: message});
+    }
+  }
+  // Heartbeat: phones know the TV is alive, and any phone the TV has lost track of is asked to check in again.
+  let beats = 0;
+  setInterval(() => {
+    if (room?.status !== 'connected') return;
+    if (!game) lobbyMenu();
+    if (++beats % 2) return;
+    room.broadcast({couchPulse: 1});
+    for (let slot = 1; slot <= room.slots; slot++) {
+      if (room.connected(slot) && !ready.has(slot)) room.send(slot, {...gameMessage(), couchResync: true});
+    }
+  }, 1000);
+  // A page brought back by the browser's back button may hold a dead connection. Reload: the room resumes.
+  addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 
   function updateStatus() {
     if (!room) return;
@@ -702,9 +856,17 @@ function setupLauncher(hostedPhone) {
           }
           current.input(slot); // Clear presses queued before the new layout was ready.
           ready.add(slot);
+          lobbyMenus.delete(slot);
           if (!game) current.send(slot, {couchSelection: menuSelection});
         }
         if (!ready.has(slot)) return;
+        if (!game && data?.couchMenuPick !== undefined) {
+          if (slot !== lobbyLeader()) return;
+          if (data.couchMenuPick === 'random') document.querySelector('#lobby-surprise')?.click();
+          else if (data.couchMenuPick === 'view') document.querySelector('#lobby-view')?.click();
+          else window.couchPartyLauncher.lobbyLaunch(data.couchMenuPick);
+          return;
+        }
         if (data?.directOffer) return answerDirect(slot, data.directOffer);
         if (validPing(data?.relayPing)) {
           relayPings.set(slot, data.relayPing);

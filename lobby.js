@@ -111,7 +111,11 @@
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, {left: -36, right: 36, top: 28, bottom: -28, near: 5, far: 90});
   scene.add(sun);
-  const camera = new THREE.PerspectiveCamera(32, 16 / 9, 1, 600);
+  // 3D looks across the plaza; 2D is the same plaza seen flat from straight above.
+  const deep = new THREE.PerspectiveCamera(32, 16 / 9, 1, 600);
+  const overhead = new THREE.PerspectiveCamera(4, 16 / 9, 1, 3000); // so narrow a lens reads as flat
+  let flat = false, camera = deep;
+  try { flat = localStorage.getItem('couch-lobby-flat') === '1'; } catch {}
   const materials = new Map();
   const solid = color => {
     if (!materials.has(color)) materials.set(color, new THREE.MeshStandardMaterial({color, roughness: .7, flatShading: true}));
@@ -217,10 +221,19 @@
     if (!width || !height) return;
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
     renderer.setSize(width, height, false);
-    camera.aspect = width / height;
+    camera = flat ? overhead : deep;
+    deep.aspect = width / height;
     const angle = 1.08; // radians above the floor
     let near = 20, far = 400;
-    for (let i = 0; i < 24; i++) {
+    if (flat) {
+      // Fit the plaza and a small margin, whichever side is tighter.
+      const tall = Math.max(HALF_D + 1.5, (HALF_W + 1.5) * height / width);
+      overhead.aspect = width / height;
+      overhead.position.set(0, tall / Math.tan(overhead.fov * Math.PI / 360), 0);
+      overhead.rotation.set(-Math.PI / 2, 0, 0);
+      overhead.updateProjectionMatrix();
+      overhead.updateMatrixWorld();
+    } else for (let i = 0; i < 24; i++) {
       const distance = (near + far) / 2;
       camera.position.set(0, Math.sin(angle) * distance, Math.cos(angle) * distance);
       camera.lookAt(0, 0, .8);
@@ -232,10 +245,12 @@
       }));
       if (inside) far = distance; else near = distance;
     }
-    camera.position.set(0, Math.sin(angle) * far, Math.cos(angle) * far);
-    camera.lookAt(0, 0, .8);
-    camera.updateProjectionMatrix();
-    camera.updateMatrixWorld();
+    if (!flat) {
+      camera.position.set(0, Math.sin(angle) * far, Math.cos(angle) * far);
+      camera.lookAt(0, 0, .8);
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+    }
     for (const {spot, button} of options) {
       const points = [-1, 1].flatMap(x => [-1, 1].map(z => toScreen(spot.x + x * spot.w / 2, .6, spot.z + z * spot.d / 2)));
       const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
@@ -547,7 +562,7 @@
       p.group.rotation.y = -p.dir + Math.PI / 2 + p.spin * p.stun * 8;
       p.lean.position.y = Math.abs(Math.sin(p.bob)) * .5 * moving + (p.dashT ? .7 : 0);
       p.lean.rotation.x = moving * .2;
-      const [x, y] = toScreen(p.x, 4.4, p.z);
+      const [x, y] = toScreen(p.x, 4.4, flat ? p.z - 1.8 : p.z); // from above, the name sits beside the head
       p.tag.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
       setText(p.tag, p.honkT ? p.shout : p.name);
     }
@@ -656,6 +671,14 @@
     draw(dt, now);
   }
 
+  function setFlat(value) {
+    flat = value;
+    try { localStorage.setItem('couch-lobby-flat', flat ? '1' : '0'); } catch {}
+    $('lobby-view').textContent = flat ? 'View: 2D' : 'View: 3D';
+    frameCamera();
+  }
+  $('lobby-view').addEventListener('click', () => setFlat(!flat));
+  setFlat(flat);
   $('lobby-start').addEventListener('click', () => pick(shown));
   $('lobby-surprise').addEventListener('click', () => pick(RANDOM));
   $('lobby-cancel').addEventListener('click', cancel);

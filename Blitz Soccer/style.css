@@ -21,3 +21,4 @@ kbd{display:inline-block;min-width:3.4em;padding:1px 8px;margin-right:6px;border
 #back{left:10px}#sound{right:10px}
 @media (prefers-reduced-motion:reduce){.card,#prompt{animation:none}}
 [hidden]{display:none!important}
+#go{font:800 18px system-ui;min-height:48px;padding:0 28px;border-radius:999px;border:0;background:var(--mango);color:#1b1230;cursor:pointer}

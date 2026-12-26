@@ -26,7 +26,7 @@ def build(output, relay):
     version_inputs += [ROOT / "Oscar Cafe" / name for name in PAGES["Oscar Cafe"].split()]
     version_inputs += [ROOT / game / name for game in ("Control Room", "Live on Air", "Paradox", "Masquerade", "Keep Out", "Bankrupt Buddies", "Chain Gang", "Feud Night", "Krillion", "Synergize", "Wobble Bowl") for name in PAGES[game].split()]
     version_inputs += [source / "paradox-controller.js", source / "masquerade-controller.js", source / "keepout-controller.js", source / "bankrupt-controller.js",
-                       source / "synergize-controller.js", source / "synergize-controller.css", source / "answer-controller.js", source / "control-controller.js", source / "wobble-controller.js"]
+                       source / "synergize-controller.js", source / "synergize-controller.css", source / "answer-controller.js", source / "control-controller.js", source / "wobble-controller.js", source / "host-menu.js"]
     version_inputs += [source / "track-controller.js"] + [ROOT / "Blitz Track" / name for name in PAGES["Blitz Track"].split()]
     version_inputs += [source / "flagship-controller.js", source / "flagship-controller.css", ROOT / "index.html", ROOT / "lobby.js",
                        ROOT / "games.js", ROOT / "launcher.js"]
@@ -121,6 +121,7 @@ def build(output, relay):
         copyfile(source / "bankrupt-controller.js", phone / "bankrupt-controller.js")
         copyfile(source / "synergize-controller.js", phone / "synergize-controller.js")
         copyfile(source / "synergize-controller.css", phone / "synergize-controller.css")
+        copyfile(source / "host-menu.js", phone / "host-menu.js")
         copyfile(source / "answer-controller.js", phone / "answer-controller.js")
         copyfile(source / "control-controller.js", phone / "control-controller.js")
         copyfile(source / "wobble-controller.js", phone / "wobble-controller.js")
@@ -134,6 +135,7 @@ def build(output, relay):
                                  .replace("./masquerade-controller.js", f"./masquerade-controller.js?v={revision}")
                                  .replace("./keepout-controller.js", f"./keepout-controller.js?v={revision}")
                                  .replace("./bankrupt-controller.js", f"./bankrupt-controller.js?v={revision}")
+                                 .replace("./host-menu.js", f"./host-menu.js?v={revision}")
                                  .replace("./answer-controller.js", f"./answer-controller.js?v={revision}")
                                  .replace("./control-controller.js", f"./control-controller.js?v={revision}")
                                  .replace("./wobble-controller.js", f"./wobble-controller.js?v={revision}")
