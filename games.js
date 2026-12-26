@@ -308,7 +308,7 @@ window.couchGames = [
     "coverAlt": "A toaster and a rubber duck racing a giant googly-eyed jelly ball toward a toothy goal",
     "coverSize": [960, 450],
     "files": ["sim.js", "audio.js", "art.js", "game.js", "style.css"],
-    "controller": {"title": "Wobble Bowl", "move": "Drive", "actions": [[0, "Jump"], [2, "Boost"], [1, "Drift"], [3, "Honk"], [5, "Ball cam"], [9, "Pause"]],
+    "controller": {"title": "Wobble Bowl", "move": "Drive", "actions": [[0, "Jump"], [1, "Boost"], [2, "Drift"], [3, "Honk"], [5, "Ball cam"], [9, "Pause"]],
       "hint": "Double tap Jump to flip into the ball."}
   }
 ];

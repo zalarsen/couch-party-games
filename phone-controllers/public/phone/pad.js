@@ -35,7 +35,7 @@ const games = {
   // Text-answer games: answer-controller.js draws everything (see ANSWER-PROTOCOL.md).
   feud: {title: 'Feud Night', actions: [], hint: 'Type the most popular answer.'},
   krillion: {title: 'Krillion', actions: [], hint: 'Be one in a krillion.'},
-  wobble: {title: 'Wobble Bowl', move: 'Drive', actions: [[0, 'Jump'], [2, 'Boost'], [1, 'Drift'], [3, 'Honk'], [5, 'Ball cam'], [9, 'Pause']],
+  wobble: {title: 'Wobble Bowl', move: 'Drive', actions: [[0, 'Jump'], [1, 'Boost'], [2, 'Drift'], [3, 'Honk'], [5, 'Ball cam'], [9, 'Pause']],
     hint: 'Double tap Jump to flip into the ball.'},
   ringout: {
     title: 'Ringout', move: 'Move', aim: true, actions: [

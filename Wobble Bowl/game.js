@@ -40,8 +40,8 @@
 
   // ---------- controllers ----------
   const KEYBOARDS = [
-    {index: 'keys1', name: 'Keys 1', left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', 0: 'Space', 1: 'KeyF', 2: 'ShiftLeft', 3: 'KeyH', 5: 'KeyC', ride: 'KeyR'},
-    {index: 'keys2', name: 'Keys 2', left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', 0: 'Enter', 1: 'Slash', 2: 'ShiftRight', 3: 'Period', 5: 'Comma'},
+    {index: 'keys1', name: 'Keys 1', left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', 0: 'Space', 1: 'ShiftLeft', 2: 'KeyF', 3: 'KeyH', 5: 'KeyC', ride: 'KeyR'},
+    {index: 'keys2', name: 'Keys 2', left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', 0: 'Enter', 1: 'ShiftRight', 2: 'Slash', 3: 'Period', 5: 'Comma'},
   ];
   function keyboardPads() {
     const held = new Set([...keys, ...tapped]);
@@ -114,7 +114,16 @@
   function drawRoster() {
     for (const team of [0, 1]) {
       const people = [...seats.values()].filter(s => s.team === team && !s.gone);
-      const rows = people.map(s => gameElement('li', {text: `${s.name} · ${s.ride === 'hotdog' ? 'hot dog' : s.ride}`}));
+      // Each driver's row is a button: the host (or Player 1's phone) can change anyone's ride.
+      const rows = people.map(s => {
+        const swap = gameElement('button', {text: `${s.name}: ${s.ride === 'hotdog' ? 'hot dog' : s.ride} ↻`});
+        swap.type = 'button';
+        swap.onclick = () => { nextRide(s); $(`#roster${team} [data-seat="${s.id}"]`)?.focus(); };
+        swap.dataset.seat = s.id;
+        const row = gameElement('li');
+        row.append(swap);
+        return row;
+      });
       const spare = settings.size - people.length;
       if (spare > 0) rows.push(gameElement('li', {text: `+ ${spare} CPU`}));
       $('#roster' + team).replaceChildren(...rows);
@@ -290,7 +299,7 @@
     // The stick points where to go as seen on your screen: your split view, or the shared camera.
     const at = views.findIndex(v => v.id === seat.id);
     Sim.setInput(state, seat.id, {...Sim.fromCamera(x, y, at < 0 ? undefined : art.heading(at)),
-      jump: down(0), drift: down(1), boost: down(2), honk: down(3)});
+      jump: down(0), boost: down(1), drift: down(2), honk: down(3)});
   }
 
   function pickTeam(seat, team) {

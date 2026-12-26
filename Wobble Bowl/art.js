@@ -280,10 +280,10 @@
     // The jelly: stretch, squish, fold the ends up around the middle, then lean the top over.
     function bend(x, y, z, car, ripple, time) {
       const st = car.stretch, sq = car.squish;
-      x *= (1 + st) * (1 + sq * .45); y *= (1 - st * .35) * (1 - sq * .65); z *= (1 - st * .3) * (1 + sq * .45);
+      x *= (1 + st) * (1 + sq * .6); y *= (1 - st * .35) * (1 - sq * .7); z *= (1 - st * .3) * (1 + sq * .6);
       const angle = car.fold * Math.max(-1.3, Math.min(1.3, x / 1.6)), c = Math.cos(angle), s = Math.sin(angle), rise = y - 1;
       const fx = x * c - rise * s, fy = x * s + rise * c + 1;
-      return [fx, fy + Math.sin(fx * 3 + time * 19) * ripple * .5, z + car.lean * fy * (.3 + fy * .12) + Math.sin(fx * 2.4 + time * 23) * ripple];
+      return [fx + Math.sin(fy * 2.6 + time * 15) * ripple * .6, fy + Math.sin(fx * 3 + z * 2 + time * 19) * ripple * .8, z + car.lean * fy * (.3 + fy * .12) + Math.sin(fx * 2.4 + fy * 2 + time * 23) * ripple];
     }
     let cars = new Map();
 
@@ -435,7 +435,9 @@
         v.shout = Math.max(0, v.shout - dt);
         const shape = {squish: car.squish + bob - v.shout * .35, stretch: car.stretch, fold: car.fold, lean: car.lean};
         // A quiver warns that the ride is about to fold.
-        const ripple = (car.strain > .6 ? (car.strain - .6) * .3 : 0) + (car.folded ? .12 : 0) + ((state.mod?.key ?? state.mod) === 'noodle' ? .14 : 0);
+        // The faster it goes and the harder it was just shaken, the more it ripples.
+        const slosh = Math.min(.24, Math.abs(speed) * .004 + (Math.abs(car.squishV) + Math.abs(car.stretchV) + Math.abs(car.leanV)) * .016);
+        const ripple = slosh + (car.strain > .6 ? (car.strain - .6) * .3 : 0) + (car.folded ? .12 : 0) + ((state.mod?.key ?? state.mod) === 'noodle' ? .14 : 0);
         for (const part of v.soft) {
           const array = part.attribute.array, base = part.base;
           for (let i = 0; i < array.length; i += 3) {
@@ -464,7 +466,13 @@
       });
       // Jelly: every vertex follows the sim's soft points, plus a little ripple while they move.
       const p = ballMesh.geometry.attributes.position, array = p.array, size = b.r / ballRadius;
-      const wobble = Math.min(.1, b.dent.reduce((sum, d) => sum + Math.abs(d), 0) * .02);
+      const pace = Math.hypot(b.vx, b.vy, b.vz);
+      const wobble = Math.min(.17, b.dent.reduce((sum, d) => sum + Math.abs(d), 0) * .03 + pace * .0022);
+      // A moving ball draws out into a droplet along the way it is going.
+      const drawn = Math.min(.32, pace * .009), ux0 = pace ? b.vx / pace : 0, uy0 = pace ? b.vy / pace : 0, uz0 = pace ? b.vz / pace : 0;
+      const spun = Math.cos(ballGroup.rotation.y + (b.spin || 0) * dt), spunZ = Math.sin(ballGroup.rotation.y + (b.spin || 0) * dt);
+      // The way it is going, seen from inside the spinning ball.
+      const mx = ux0 * spun - uz0 * spunZ, mz = ux0 * spunZ + uz0 * spun;
       ballGroup.rotation.y += (b.spin || 0) * dt;
       const turn = ballGroup.rotation.y, c = Math.cos(turn), s = Math.sin(turn);
       for (let i = 0; i < array.length; i += 3) {
@@ -473,7 +481,8 @@
         // Dents are in world space and the ball is spinning, so turn the direction first.
         const dent = sim.dentAt(b, ux * c + uz * s, uy, -ux * s + uz * c);
         const k = size * (1 + dent / b.r) * (1 + wobble * Math.sin(x * 2.1 + time * 17) * Math.sin(z * 1.7 + y * 2.3 + time * 13));
-        array[i] = x * k; array[i + 1] = y * k; array[i + 2] = z * k;
+        const along = (x * mx + y * uy0 + z * mz) * k, narrow = 1 - drawn * .4, pull = along * (1 + drawn - narrow);
+        array[i] = x * k * narrow + mx * pull; array[i + 1] = y * k * narrow + uy0 * pull; array[i + 2] = z * k * narrow + mz * pull;
       }
       p.needsUpdate = true;
       ballGroup.position.set(b.x, b.y, b.z);

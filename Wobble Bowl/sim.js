@@ -53,13 +53,13 @@
     for (let i = 0; i < 12; i++) {
       const d = DIRS[i], along = d[0] * x + d[1] * y + d[2] * z;
       // Push the near side in; the far side bulges out.
-      ball.dentV[i] -= amount * (Math.max(0, along) ** 3 - .25 * Math.max(0, -along) ** 2);
+      ball.dentV[i] -= amount * 1.5 * (Math.max(0, along) ** 3 - .25 * Math.max(0, -along) ** 2);
     }
   }
   function jiggle(ball, dt) {
     for (let i = 0; i < 12; i++) {
-      ball.dentV[i] += (-ball.dent[i] * 95 - ball.dentV[i] * 4.5) * dt;
-      ball.dent[i] = clamp(ball.dent[i] + ball.dentV[i] * dt, -ball.r * .5, ball.r * .4);
+      ball.dentV[i] += (-ball.dent[i] * 70 - ball.dentV[i] * 2.8) * dt;
+      ball.dent[i] = clamp(ball.dent[i] + ball.dentV[i] * dt, -ball.r * .6, ball.r * .55);
     }
   }
 
@@ -124,7 +124,7 @@
     if (car) car.input = input;
   }
 
-  function squash(thing, hit) { thing.squishV += Math.min(hit, 45) * .2; }
+  function squash(thing, hit) { thing.squishV += Math.min(hit, 45) * .32; }
   // Loose, under-damped springs: k is stiffness, c is damping. Low numbers flop for longer.
   function springTo(o, key, target, k, c, limit, dt) {
     const v = key + 'V';
@@ -193,7 +193,7 @@
         const forward = car.vx * Math.cos(car.dir) + car.vz * Math.sin(car.dir);
         const reverse = Math.abs(turn) > 2.5 && forward < 8 && !input.boost;
         if (reverse) turn = wrap(turn + Math.PI);
-        steer = clamp(turn * 2.5, -1, 1) * (reverse ? -1 : 1);
+        steer = clamp(turn * 3.2, -1, 1) * (reverse ? -1 : 1);
         throttle = (reverse ? -1 : 1) * m;
       }
     }
@@ -217,15 +217,18 @@
     if (car.spun) { car.dir = wrap(car.dir + 13 * car.spun * dt); steer = 0; throttle = 0; }
 
     if (car.ground) {
-      const grip = active(state, 'butter') ? .35 : input.drift ? 1.1 : 6;
-      const turnRate = (input.drift ? 3.9 : 2.8) * clamp(Math.abs(forward) / 9 + .25, 0, 1);
+      const grip = active(state, 'butter') ? .35 : input.drift ? 1.1 : 11;
+      const turnRate = (input.drift ? 3.9 : 3.4) * clamp(Math.abs(forward) / 6 + .4, 0, 1);
+      const before = forward;
       car.dir = wrap(car.dir + steer * turnRate * dt * (forward < -.5 ? -1 : 1));
-      const top = car.folded ? 9 : car.boosting ? 40 : 24;
-      if (car.boosting) forward = Math.min(top, forward + 34 * dt);
-      else if (throttle > 0 && forward < top * throttle) forward = Math.min(top * throttle, forward + 30 * dt);
-      else if (throttle < 0 && forward > 15 * throttle) forward = Math.max(15 * throttle, forward - (forward > 0 ? 55 : 22) * dt);
+      const top = car.folded ? 8 : car.boosting ? 30 : 18;
+      if (car.boosting) forward = Math.min(top, forward + 28 * dt);
+      else if (throttle > 0 && forward < top * throttle) forward = Math.min(top * throttle, forward + 34 * dt);
+      else if (throttle < 0 && forward > 12 * throttle) forward = Math.max(12 * throttle, forward - (forward > 0 ? 55 : 24) * dt);
       else forward -= forward * (car.folded ? 2 : throttle && Math.abs(forward) > top ? .6 : throttle ? .2 : active(state, 'butter') ? .2 : 1.2) * dt;
       side -= side * Math.min(1, grip * dt);
+      // Speeding up and braking slosh the ride front to back.
+      car.stretchV += (forward - before) * .45;
       car.vx = fx * forward - fz * side;
       car.vz = fz * forward + fx * side;
       if (forward < -5) car.stats.backwards += dt;
@@ -239,7 +242,7 @@
       if (car.ground) { car.vy += 11.5; car.ground = false; car.jumps = 1; squash(car, 14); state.events.push({type: 'jump', id: car.id}); }
       else if (car.jumps === 1) {
         car.jumps = 2; car.flip = .5; car.vy = Math.max(car.vy, 7);
-        const kick = throttle < 0 ? -11 : 11;
+        const kick = throttle < 0 ? -9 : 9;
         car.vx += Math.cos(car.dir) * kick; car.vz += Math.sin(car.dir) * kick;
         state.events.push({type: 'flip', id: car.id});
       }
@@ -251,7 +254,7 @@
     car.flip = Math.max(0, car.flip - dt);
     car.vy -= gravity(state) * dt;
     const speed = Math.hypot(car.vx, car.vz);
-    if (speed > 44) { car.vx *= 44 / speed; car.vz *= 44 / speed; }
+    if (speed > 34) { car.vx *= 34 / speed; car.vz *= 34 / speed; }
     const wasGround = car.ground, under = heightAt(state.map, car.x, car.z);
     car.x += car.vx * dt; car.y += car.vy * dt; car.z += car.vz * dt;
     const floor = heightAt(state.map, car.x, car.z);
@@ -259,20 +262,22 @@
     const rise = (floor - under) / dt;
     if (car.y <= floor) {
       const impact = rise - car.vy;
-      if (impact > 6) { squash(car, impact * 1.3); car.leanV += (Math.random() - .5) * impact * .18; state.events.push({type: 'land', id: car.id}); }
+      if (impact > 4) { squash(car, impact * 1.8); car.leanV += (Math.random() - .5) * impact * .35; state.events.push({type: 'land', id: car.id}); }
       car.y = floor;
       car.vy = active(state, 'bouncy') && impact > 5 ? impact * .75 : Math.max(0, rise);
       car.jumps = 0; car.flip = 0;
       // Hitting a bump flat out trips the ride over its own nose.
-      if (wasGround && rise > 11 && speed > 29 && !car.spun) { car.spun = .55; car.vy += 5; state.events.push({type: 'trip', id: car.id}); }
+      if (wasGround && rise > 8.5 && speed > 23 && !car.spun) { car.spun = .55; car.vy += 5; state.events.push({type: 'trip', id: car.id}); }
     }
     car.ground = car.y - floor < .4 && car.vy <= Math.max(0, rise) + 2;
+    if (wasGround && !car.ground) car.stretchV += 4; // stretch off the lip of a ramp
     if (car.ground) {
       // Slopes roll you, and every change in them shakes the jelly.
       car.vx -= (heightAt(state.map, car.x + .5, car.z) - heightAt(state.map, car.x - .5, car.z)) * gravity(state) * .45 * dt;
       car.vz -= (heightAt(state.map, car.x, car.z + .5) - heightAt(state.map, car.x, car.z - .5)) * gravity(state) * .45 * dt;
-      car.stretchV += Math.abs(rise) * dt * (Math.sin(car.x * 2.3 + car.z) * 3);
-      car.leanV += rise * dt * Math.sin(car.z * 1.9) * 2.5;
+      car.stretchV += Math.abs(rise) * dt * (Math.sin(car.x * 2.3 + car.z) * 9);
+      car.leanV += rise * dt * Math.sin(car.z * 1.9) * 7;
+      car.squishV += Math.abs(rise) * dt * Math.sin(car.x * 1.7) * 6;
     }
     // bounds() works on sphere centres; lift the car's centre to match.
     const r = carR(state);
@@ -280,14 +285,14 @@
     const hit = bounds(car, r, .45);
     car.y -= r;
     if (hit > 8) { squash(car, hit); car.stretchV -= hit * .2; }
-    if (hit > 27) crumple(state, car, 1.6);
+    if (hit > 22) crumple(state, car, 1.6);
 
     const loose = active(state, 'noodle') ? .3 : 1;
     const turning = car.ground ? clamp(-steer * forward * .016, -.45, .45) : 0;
-    springTo(car, 'squish', 0, 120 * loose, 6 * loose, .6, dt);
-    springTo(car, 'lean', turning, 55 * loose, 3.5 * loose, .9, dt);
-    springTo(car, 'stretch', car.boosting ? .22 + car.strain * .4 : 0, 70 * loose, 4 * loose, .75, dt);
-    springTo(car, 'fold', car.folded ? 1.35 : car.strain * car.strain * .5, 80 * loose, 4.5 * loose, 1.8, dt);
+    springTo(car, 'squish', 0, 95 * loose, 3 * loose, .75, dt);
+    springTo(car, 'lean', turning, 45 * loose, 2.2 * loose, 1.15, dt);
+    springTo(car, 'stretch', car.boosting ? .22 + car.strain * .4 : 0, 60 * loose, 2.4 * loose, .85, dt);
+    springTo(car, 'fold', car.folded ? 1.35 : car.strain * car.strain * .5, 70 * loose, 3.4 * loose, 1.8, dt);
     if (active(state, 'noodle')) { car.leanV += Math.sin(state.time * 11 + car.x) * 9 * dt; car.foldV += Math.sin(state.time * 7 + car.z) * 8 * dt; }
   }
 
@@ -312,7 +317,7 @@
         a.leanV += (nz * Math.cos(a.dir) - nx * Math.sin(a.dir)) * closing * -.25;
         b.leanV += (nz * Math.cos(b.dir) - nx * Math.sin(b.dir)) * closing * .25;
         a.stretchV -= closing * .12; b.stretchV -= closing * .12;
-        if (closing > 24 && a.team !== b.team) {
+        if (closing > 19 && a.team !== b.team) {
           const [hitter, victim] = aIn > bIn ? [a, b] : [b, a];
           if (!victim.spun) {
             victim.spun = .9; victim.vy = 11; victim.ground = false; victim.y += .05; hitter.stats.bonks++;
@@ -341,7 +346,7 @@
     // A save: the ball was heading fast into this car's own goal and no longer is.
     const own = car.team ? 1 : -1;
     const danger = b.vx * own > 10 && b.x * own > ARENA.x * .5;
-    const power = closing * (car.flip ? 1.75 : 1.4) * (state.options.ball === 'giant' ? .85 : 1);
+    const power = closing * (car.flip ? 1.6 : 1.3) * (state.options.ball === 'giant' ? .85 : 1);
     b.vx += nx * power; b.vy += ny * power + closing * .22; b.vz += nz * power;
     b.spin += closing * .1;
     car.vx -= nx * closing * .2; car.vz -= nz * closing * .2;
@@ -355,13 +360,16 @@
   function moveBall(state, dt) {
     const b = state.ball;
     b.vy -= gravity(state) * (active(state, 'balloon') ? .3 : .8) * dt;
-    const drag = 1 - .18 * dt;
+    const drag = 1 - .28 * dt;
     b.vx *= drag; b.vy *= drag; b.vz *= drag;
     const speed = Math.hypot(b.vx, b.vy, b.vz);
-    if (speed > 62) { b.vx *= 62 / speed; b.vy *= 62 / speed; b.vz *= 62 / speed; }
+    if (speed > 48) { b.vx *= 48 / speed; b.vy *= 48 / speed; b.vz *= 48 / speed; }
+    const under = heightAt(state.map, b.x, b.z);
     b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
     const bounce = active(state, 'bouncy') ? .98 : .72;
     const floor = heightAt(state.map, b.x, b.z);
+    // Rolling over a ramp sloshes the underside.
+    if (floor !== under && b.y - b.r < floor + .5) press(b, 0, -1, 0, Math.abs(floor - under) * 9);
     if (floor > 0 && b.y - b.r < floor) {
       // Bounce off the slope, not just straight up.
       const gx = heightAt(state.map, b.x + .5, b.z) - heightAt(state.map, b.x - .5, b.z), gz = heightAt(state.map, b.x, b.z + .5) - heightAt(state.map, b.x, b.z - .5);
@@ -371,7 +379,7 @@
       if (v < 0) {
         const e = v < -2 ? bounce : 0;
         b.vx -= (1 + e) * v * nx; b.vy -= (1 + e) * v * ny; b.vz -= (1 + e) * v * nz;
-        if (-v > 4) { press(b, -nx, -ny, -nz, -v * .7); state.events.push({type: 'bounce', power: -v}); }
+        if (-v > 2.5) { press(b, -nx, -ny, -nz, -v * .7); state.events.push({type: 'bounce', power: -v}); }
       }
     }
     const hit = bounds(b, b.r, bounce);
