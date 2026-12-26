@@ -265,6 +265,9 @@
       case 'keepout':
         if (data.keepout && room.connected(slot)) studioMessage?.(player.index, data.keepout);
         break;
+      case 'bots':
+        if (data.bots && room.connected(slot)) studioMessage?.(player.index, data.bots);
+        break;
       case 'wobble':
         if (data.wobble && room.connected(slot)) studioMessage?.(player.index, data.wobble);
         break;

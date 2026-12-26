@@ -6,10 +6,15 @@ window.brawlArt = ctx => {
   const TEAMS = [
     {name: 'TEAM MUSTARD', color: '#ffc933', light: '#ffe68a', dark: '#b97a0c'},
     {name: 'TEAM GRAPE', color: '#a874ff', light: '#d5bcff', dark: '#5b31a8'},
+    {name: 'TEAM MINT', color: '#2fd9b0', light: '#a5f5df', dark: '#0d7a66'},
+    {name: 'TEAM SALSA', color: '#ff6a5a', light: '#ffb8ac', dark: '#b02a22'},
   ];
   const NEUTRAL = {color: '#9aa4bd', light: '#dfe4f2', dark: '#565f78'};
   const KINDS = {body: ['#5fb3ff', 'ARMOR'], move: ['#4fe0a0', 'MOVEMENT'], weapon: ['#ff6b6b', 'WEAPON'], junk: ['#ffa63d', 'SABOTAGE']};
   const random = (a, b) => a + Math.random() * (b - a);
+  const TIER_COLORS = ['#b9b3cc', '#4fb4ff', '#d273ff', '#ffc933'];
+  // Controller buttons 0-3, in the colours and places a gamepad uses.
+  const BUTTONS = [['A', '#4fd06a'], ['B', '#ff5d6c'], ['X', '#4f9cff'], ['Y', '#ffc933']];
 
   // ---------- shapes ----------
   const circle = (x, y, r, fill, line) => {
@@ -48,6 +53,19 @@ window.brawlArt = ctx => {
     ctx.strokeText(value, 0, size * .06); ctx.strokeText(value, 0, 0);
     ctx.fillStyle = color; ctx.fillText(value, 0, 0);
     ctx.restore();
+  }
+
+  // Which button fires a gadget; the ring is the owner's colour.
+  function button(key, x, y, r, ring = INK) {
+    circle(x, y, r + 2.5, ring);
+    circle(x, y, r, BUTTONS[key][1], 2.5);
+    text(BUTTONS[key][0], x, y + r * .05, r * 1.25);
+  }
+  // A rarity gem pinned to the corner of a rare part.
+  function gem(x, y, s, tier) {
+    const gx = x - s * .34, gy = y - s * .34, r = s * .14;
+    polygon([[gx, gy - r], [gx + r, gy], [gx, gy + r], [gx - r, gy]], TIER_COLORS[tier], 2.5);
+    circle(gx - r * .2, gy - r * .25, r * .18, '#fff');
   }
 
   // ---------- parts ----------
@@ -461,15 +479,15 @@ window.brawlArt = ctx => {
   // The floor, its fixed bumpers and the closing walls, in arena pixels. solid is the stretch you can stand on.
   function floor(y, walls, width, name, solid, statics, time) {
     const look = LOOKS[name], lava = name === 'sumo';
-    const [from, to] = lava ? solid : [-200, 1800];
+    const [from, to] = lava ? solid : [-200, width + 200];
     if (lava) {
       for (let i = 0; i < 3; i++) {
         ctx.fillStyle = ['#c2281a', '#ff6a1f', '#ffc233'][i];
         ctx.beginPath(); ctx.moveTo(-200, y + 300);
-        for (let x = -200; x <= 1800; x += 40) ctx.lineTo(x, y + 66 + i * 26 + Math.sin(x / 90 + time * (2 + i) + i * 2) * (12 - i * 2));
-        ctx.lineTo(1800, y + 300); ctx.fill();
+        for (let x = -200; x <= width + 200; x += 40) ctx.lineTo(x, y + 66 + i * 26 + Math.sin(x / 90 + time * (2 + i) + i * 2) * (12 - i * 2));
+        ctx.lineTo(width + 200, y + 300); ctx.fill();
       }
-      for (let i = 0; i < 16; i++) { const t = (time * .5 + i * .37) % 1; circle((i * 263 + Math.floor(time * .5 + i * .37) * 97) % 1600, y + 90 - t * 60, (1 - t) * 9, '#ffd54a'); }
+      for (let i = 0; i < 16; i++) { const t = (time * .5 + i * .37) % 1; circle((i * 263 + Math.floor(time * .5 + i * .37) * 97) % width, y + 90 - t * 60, (1 - t) * 9, '#ffd54a'); }
     }
     const depth = lava ? 56 : 300;
     box(from, y, to - from, depth, lava ? 10 : 0, fade(0, y, 0, y + 110, ...look.floor), lava ? 5 : 0);
@@ -561,5 +579,5 @@ window.brawlArt = ctx => {
     },
   };
 
-  return {TEAMS, KINDS, INK, circle, box, polygon, fade, glow, text, part, chain, cord, background, floor, fx};
+  return {TEAMS, KINDS, TIER_COLORS, BUTTONS, button, gem, INK, circle, box, polygon, fade, glow, text, part, chain, cord, background, floor, fx};
 };

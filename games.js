@@ -324,7 +324,7 @@ window.couchGames = [
     "coverAlt": "A mustard robot with a spike and a grape robot with a boxing glove crashing into each other",
     "coverSize": [960, 450],
     "files": ["sim.js", "art.js", "audio.js", "game.js", "style.css"],
-    "controller": {"title": "Bolt Bucket Brawl", "move": "Cursor", "actions": [[0, "Grab / Fire"], [2, "Turn"], [1, "Toss"], [9, "Pause"]],
-      "hint": "Build a bot, then press Grab / Fire to use your gadgets."}
+    "controller": {"title": "Bolt Bucket Brawl", "move": "Cursor", "actions": [[0, "Start"], [1, "Toss"], [2, "Turn"], [3, "Button"], [9, "Pause"]],
+      "hint": "Draft parts, bolt them on, then fire your gadgets."}
   }
 ];

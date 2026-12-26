@@ -111,6 +111,7 @@ let keepoutController;
 let bankruptController;
 let synergizeController;
 let wobbleController;
+let botsController;
 let answerController;
 let bedrockController, heartbeatTimer;
 const heartbeats = {
@@ -942,6 +943,7 @@ async function connect() {
        bankrupt: bankruptController?.update,
        synergize: synergizeController?.update,
        wobble: wobbleController?.update,
+       bots: botsController?.update,
        feud: answerController?.update,
        krillion: answerController?.update}[gameKey];
     if (update) pad.on('message', data => {
@@ -1121,6 +1123,16 @@ if (validCode && (lobby || game)) {
     }).catch(error => {
       console.error(error);
       connect(); // Raiders can still run and jump without the map.
+    });
+  } else if (gameKey === 'bots') {
+    import('./bots-controller.js').then(async ({installBotsPhone}) => {
+      botsController = await installBotsPhone({actions, setActionLabel, send, buzz});
+      connect();
+      // Ask the shared screen to describe this phone again now that the screen is ready.
+      setTimeout(() => send({ready: true}), 1500);
+    }).catch(error => {
+      console.error(error);
+      connect(); // The stick and buttons still work without the pictures.
     });
   } else if (gameKey === 'synergize') {
     import('./synergize-controller.js').then(({installSynergizePhone}) => {

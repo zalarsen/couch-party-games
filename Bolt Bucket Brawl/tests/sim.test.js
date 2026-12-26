@@ -78,10 +78,10 @@ test('a weapon-heavy bot beats a bare one from either side', () => {
 test('random bots with every gadget firing always finish cleanly', () => {
   for (let seed = 1; seed <= 25; seed++) {
     const random = seeded(seed), g = grids();
-    for (const [n, type] of sim.deal(30, random).entries()) {
+    for (const [n, {type, tier}] of sim.deal(30, random, 3).entries()) {
       const grid = g[n % 2], open = [];
       for (let y = 0; y < sim.ROWS; y++) for (let x = 0; x < sim.COLS; x++) if (sim.canPlace(grid, x, y, type)) open.push([x, y]);
-      if (open.length) sim.place(grid, ...open[Math.floor(random() * open.length)], type, (n % 2) * 2, 'p');
+      if (open.length) sim.place(grid, ...open[Math.floor(random() * open.length)], type, (n % 2) * 2, 'p', 0, tier);
     }
     const state = fight(g, {p: {fire: true, x: 0}});
     assert.ok(state.over, `seed ${seed}`);
@@ -159,4 +159,53 @@ test('pulling away from the start does not flip a plain bot, even on the moon', 
       for (const body of state.bodies) assert.ok(Math.cos(body.a) > .7, `${arena} at ${(i / 60).toFixed(1)}s: ${body.a.toFixed(2)}`);
     }
   }
+});
+
+test('four machines: free-for-all and two against two both finish', () => {
+  for (const sides of [[0, 1, 2, 3], [0, 0, 1, 1]]) {
+    for (const arena of Object.keys(sim.ARENAS)) {
+      const four = sides.map((side, i) => sim.newGrid(i < 2 ? 0 : 1));
+      const state = sim.createFight(four, {sides, arena, chaos: 'meteors', random: seeded(3)});
+      assert.equal(state.w, 48);
+      for (let t = 0; t < sim.LIMIT + 1 && !state.over; t += 1 / 60) sim.step(state, {}, 1 / 60);
+      assert.ok(state.over && [-1, ...sides].includes(state.winner), `${sides} ${arena}`);
+      for (const p of state.parts) assert.ok(Number.isFinite(p.x + p.y), `${arena}: ${p.type}`);
+    }
+  }
+});
+
+test('team mates never hurt each other with crashes', () => {
+  const four = [0, 0, 1, 1].map(sim.newGrid);
+  const state = sim.createFight(four, {sides: [0, 0, 1, 1]});
+  state.cores[2].hp = state.cores[3].hp = 1e9;
+  for (const p of state.parts) if (p.team > 1 && p.type === 'wheel') p.type = 'frame';
+  state.bodies[0].x = 24;
+  state.bodies[1].x = 27.2;
+  state.bodies[1].vx = -18;
+  for (let i = 0; i < 20; i++) sim.step(state, {}, 1 / 60);
+  for (const p of state.parts.filter(p => p.team < 2 && p.body.main)) assert.ok(p.hp > p.max - 3, `${p.team} ${p.type} ${p.hp}`);
+});
+
+test('a gadget only fires from the button it was assigned', () => {
+  const g = grids();
+  sim.place(g[0], 3, 2, 'spring', 0, 'p', 2);
+  const state = sim.createFight(g);
+  sim.step(state, {p: {x: 0, keys: {0: true}}}, 1 / 60);
+  const spring = state.parts.find(p => p.type === 'spring');
+  assert.equal(spring.ready, 0);
+  sim.step(state, {p: {x: 0, keys: {2: true}}}, 1 / 60);
+  assert.ok(spring.ready > 0);
+});
+
+test('rarer parts are tougher and recharge faster', () => {
+  const g = grids();
+  sim.place(g[0], 3, 2, 'spring', 0, 'p', 0, 3);
+  const state = sim.createFight(g);
+  const spring = state.parts.find(p => p.type === 'spring');
+  assert.ok(spring.max > sim.PIECES.spring.hp * 2);
+  sim.step(state, {p: {x: 0, fire: true}}, 1 / 60);
+  assert.ok(spring.ready < sim.PIECES.spring.fire);
+  const tiers = sim.deal(4000, seeded(9)).map(card => card.tier);
+  const count = tier => tiers.filter(t => t === tier).length;
+  assert.ok(count(0) > count(1) && count(1) > count(2) && count(2) > count(3) && count(3) > 0);
 });

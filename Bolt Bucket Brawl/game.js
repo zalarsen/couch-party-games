@@ -1,37 +1,44 @@
 'use strict';
 
-// Match flow, input and screens. Rules and physics live in sim.js, painting in art.js, sound in audio.js.
+// Match flow, input and screens: draft, build, brawl. Rules and physics live in sim.js, painting in art.js,
+// sound in audio.js, and the phone screen in phone-controllers/public/phone/bots-controller.js.
 (() => {
   const sim = window.brawl;
-  const {PIECES, COLS, ROWS, W, FLOOR} = sim;
+  const {PIECES, TIERS, COLS, ROWS, FLOOR} = sim;
   const $ = selector => document.querySelector(selector);
   const canvas = $('#stage'), ctx = canvas.getContext('2d');
   const art = window.brawlArt(ctx), sounds = window.brawlAudio();
-  const {TEAMS, KINDS, INK, circle, box, text, fx} = art;
-  const S = 1600 / W, GROUND = FLOOR * S;
+  const {TEAMS, KINDS, TIER_COLORS, BUTTONS, circle, box, text, fx} = art;
+  const S = 50, GROUND = FLOOR * S;   // arena pixels to a cell
   const colors = ['#ff6b81', '#4fe0d0', '#ff9f43', '#5fb3ff', '#8ef06b', '#ff9ff3', '#ffe066', '#e8ecf5'];
   const NAMES = [['Sir', 'Lil', 'Captain', 'Old', 'Doctor', 'Big', 'Princess', 'Uncle'], ['Clanks', 'Rusty', 'Toaster', 'Wobbles', 'Crunch', 'Sprocket', 'Meatball', 'Kevin'], ['-a-Lot', ' Jr', ' 3000', ' the Dented', ' McBolt', ' of Doom', '', ' Supreme']];
-  const BUILD_TIME = 40, CELL = 60, BENCH = [{x: 90, y: 535}, {x: 1090, y: 535}], PER_ROW = 8, CARD = {w: 138, h: 152, gap: 12, y: 132};
+  const TURN_TIME = 15, BUILD_TIME = 45, PER_ROW = 8, CARD = {w: 138, h: 152, gap: 12, y: 118};
+  const MODES = {versus: [0, 1], squads: [0, 0, 1, 1], ffa: [0, 1, 2, 3], boss: [0, 1]};   // the side of each machine
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-
-  const keys = new Set(), held = new Map(), players = new Map();   // players: controller index -> seat
-  let mode = 'menu', paused = false, keyboardJoined = false, last = performance.now();
-  let grids, wins, round, names, deck, builders, clock, fight, demo, delay, banner = '', bannerAt = 0;
-  let shake = 0, wordAt = 0, flash = 0, freeze = 0, slow = 0, cam = {x: 800, zoom: 1}, seconds = 0, lastTick = 0;
 
   // Match settings. Each is a button in the menu, so Player 1's phone lists them too.
   const SETTINGS = [
-    {key: 'mode', label: 'Mode', options: [['versus', 'Team Versus'], ['boss', 'Boss Rush (co-op)']]},
+    {key: 'mode', label: 'Mode', options: [['versus', 'Team Versus'], ['squads', 'Double Trouble (2 bots each)'], ['ffa', '4-Bot Free-for-All'], ['boss', 'Boss Rush (co-op)']]},
     {key: 'arena', label: 'Arena', options: [['tour', 'World tour'], ...Object.entries(sim.ARENAS).map(([id, a]) => [id, a.name])]},
     {key: 'chaos', label: 'Chaos', options: [['some', 'Sometimes'], ['always', 'Every round'], ['off', 'Off']]},
     {key: 'target', label: 'First to', options: [[3, '3 wins'], [5, '5 wins'], [1, '1 win']]},
   ];
   for (const setting of SETTINGS) setting.at = 0;
   const chosen = key => { const setting = SETTINGS.find(x => x.key === key); return setting.options[setting.at][0]; };
-  let row = 0, boss = null, stage, lives, arena, chaos, TARGET = 3, totals, tour = [];
+
+  const keys = new Set(), held = new Map(), players = new Map();   // players: controller index -> seat
+  let mode = 'menu', paused = false, keyboardJoined = false, last = performance.now();
+  let game = 'versus', machines = [], wins, round, deck, pilots, queue, clock, fight, demo, delay, banner = '', bannerAt = 0;
+  let row = 0, stage, lives, arena, chaos, TARGET = 3, totals, tour = [];
+  let shake = 0, wordAt = 0, flash = 0, freeze = 0, slow = 0, cam = {x: 800, zoom: 1}, seconds = 0, lastTick = 0;
 
   const pick = list => list[Math.floor(Math.random() * list.length)];
   const announce = value => { if (value !== banner) { banner = value; bannerAt = seconds; } };
+  const boss = () => game === 'boss';
+  const sides = () => [...new Set(machines.map(m => m.side))];
+  const facesLeft = m => m >= machines.length / 2;
+  const sideName = side => game === 'squads' ? TEAMS[side].name : machines.find(m => m.side === side).name;
+  const isGadget = type => Boolean(PIECES[type].fire);
 
   addEventListener('keydown', event => {
     if (event.target.closest?.('button, summary') && ['Space', 'Enter'].includes(event.code)) return;
@@ -49,7 +56,7 @@
     if (keyboardJoined) {
       const key = code => ({pressed: keys.has(code)}), axis = (plus, minus) => Number(keys.has(plus)) - Number(keys.has(minus));
       pads.push({index: 'keyboard', axes: [axis('ArrowRight', 'ArrowLeft'), axis('ArrowDown', 'ArrowUp')],
-        buttons: {0: key('Space'), 1: key('KeyB'), 2: key('KeyX'), 9: {pressed: keys.has('KeyP') || keys.has('Escape')}}});
+        buttons: {0: key('Space'), 1: key('KeyB'), 2: key('KeyX'), 3: key('KeyC'), 9: {pressed: keys.has('KeyP') || keys.has('Escape')}}});
     }
     return pads;
   }
@@ -65,6 +72,7 @@
     return seat;
   }
   const buzz = (id, ms) => { if (typeof id === 'number') window.couchJoinstick?.haptic(id, ms); };
+  const pilotOf = id => pilots?.find(p => p.seat.id === id);
 
   // ---------- flow ----------
   function show(id) {
@@ -74,33 +82,46 @@
 
   function toMenu() { mode = 'menu'; paused = false; fight = demo = null; fx.clear(); sounds.music('off'); show('menu'); }
 
+  const silly = () => NAMES.map(pick).join('');
+
   function start() {
+    // Nobody who has left gets a seat in the new match.
+    const present = new Set(controllers().map(pad => pad.index));
+    for (const index of players.keys()) if (!present.has(index)) players.delete(index);
     if (!players.size) { keyboardJoined = true; seatFor({index: 'keyboard'}); }
     sounds.wake();
-    boss = chosen('mode') === 'boss';
+    game = chosen('mode');
     TARGET = chosen('target');
     stage = 0;
     lives = 3;
     totals = {dealt: {}, sabotage: {}, fired: {}};
     tour = ['yard'];
-    grids = [sim.newGrid(0), boss ? sim.bossGrid(0) : sim.newGrid(1)];
-    names = [0, 1].map(() => NAMES.map(pick).join(''));
-    if (boss) names[1] = sim.BOSSES[0].name;
-    wins = [0, 0];
+    machines = MODES[game].map((side, m) => ({side, name: silly(), grid: sim.newGrid(m >= MODES[game].length / 2 ? 1 : 0)}));
+    if (boss()) Object.assign(machines[1], {name: sim.BOSSES[0].name, grid: sim.bossGrid(0)});
+    wins = [0, 0, 0, 0];
     round = 0;
     demo = null;
-    build();
+    startDraft();
   }
 
-  function build() {
-    mode = 'build';
+  // Who is building for which side. A side with nobody on it gets a CPU.
+  function crews() {
+    const humans = [...players.values()];
+    return sides().filter(side => !(boss() && side === 1)).map(side => {
+      const crew = game === 'ffa' ? humans.filter((p, i) => i % machines.length === side) : boss() ? humans : humans.filter(p => p.team === side);
+      return {side, crew: crew.length ? crew : [{id: 'cpu' + side, color: '#b9b3cc', name: 'CPU', cpu: true}]};
+    });
+  }
+
+  const makePilot = (seat, side, left) => ({seat, side, left, tray: [], hand: null, key: 0, dir: 0, x: 3, y: 2, bench: machines.findIndex(m => m.side === side), slot: 0, wait: 1, repeat: 0});
+
+  function startDraft() {
+    mode = 'draft';
     round++;
-    clock = BUILD_TIME;
     fight = null;
     fx.clear();
     show();
-    builders = [];
-    // The next arena is announced now, so you can build for it.
+    // The next arena is announced now, so you can draft for it.
     if (chosen('arena') !== 'tour') arena = chosen('arena');
     else {
       if (!tour.length) tour = Object.keys(sim.ARENAS).sort(() => Math.random() - .5);
@@ -108,122 +129,190 @@
     }
     const odds = {some: round > 1 ? .5 : 0, always: 1, off: 0}[chosen('chaos')];
     chaos = Math.random() < odds ? pick(Object.keys(sim.CHAOS)) : null;
-    for (const team of boss ? [0] : [0, 1]) {
-      let crew = [...players.values()].filter(p => boss || p.team === team);
-      if (!crew.length) crew = [{id: 'cpu' + team, team, color: '#b9b3cc', name: 'CPU', cpu: true}];
-      if (boss) crew = crew.map(seat => Object.assign(seat, {team: 0}));
-      // Every team gets at least three parts a round (five against a boss); whoever is behind gets one more.
-      const each = Math.max(1, Math.ceil((boss ? 5 : 3) / crew.length));
-      const behind = boss ? lives < 3 : wins[team] < wins[1 - team];
-      crew.forEach((seat, i) => builders.push(makeBuilder(seat, each + (i === 0 && behind ? 1 : 0))));
+
+    const best = Math.max(...wins), signed = [];
+    const teams = crews().sort((a, b) => wins[a.side] - wins[b.side]);   // whoever is behind picks first
+    for (const {side, crew} of teams) {
+      // Three parts for each machine (five against a boss), never fewer than two each; the side that is behind gets one more.
+      const parts = boss() ? 5 : machines.filter(m => m.side === side).length * 3;
+      const each = Math.max(2, Math.ceil(parts / crew.length));
+      const behind = boss() ? lives < 3 : wins[side] < best;
+      crew.forEach((seat, rank) => signed.push({rank, pilot: makePilot(seat, side, each + (rank === 0 && behind ? 1 : 0))}));
     }
-    deck = sim.deal(Math.min(PER_ROW * 2, builders.reduce((n, b) => n + b.left, 0) + 3));
-    announce(boss ? `BOSS ${stage + 1}: ${names[1]}` : `ROUND ${round}`);
+    pilots = signed.sort((a, b) => a.rank - b.rank).map(x => x.pilot);   // one from each side in turn
+    // Snake order: down the list, back up, until everybody has their picks.
+    queue = [];
+    const owed = new Map(pilots.map(p => [p, p.left]));
+    for (let lap = 0; [...owed.values()].some(Boolean); lap++) {
+      for (const p of lap % 2 ? [...pilots].reverse() : pilots) if (owed.get(p)) { queue.push(p); owed.set(p, owed.get(p) - 1); }
+    }
+    deck = sim.deal(Math.min(PER_ROW * 3, queue.length + 4), Math.random, boss() ? stage : (round - 1) * .6);
+    announce(boss() ? `BOSS ${stage + 1}: ${machines[1].name}` : `ROUND ${round}`);
     sounds.music('build');
+    nextTurn();
   }
 
-  const makeBuilder = (seat, left) => ({seat, left, slot: 0, hand: null, dir: seat.team ? 2 : 0, x: 3, y: 2, side: seat.team, wait: 1.5 + Math.random(), repeat: 0});
-  const free = () => deck.findIndex(Boolean);
-  const cardAt = i => {
-    const columns = Math.min(PER_ROW, deck.length);
-    return {x: 800 - (columns * (CARD.w + CARD.gap) - CARD.gap) / 2 + (i % PER_ROW) * (CARD.w + CARD.gap), y: CARD.y + Math.floor(i / PER_ROW) * (CARD.h + CARD.gap)};
-  };
-  const cellAt = (side, x, y) => ({x: BENCH[side].x + (x + .5) * CELL, y: BENCH[side].y + (y + .5) * CELL});
+  const freeSlot = from => { for (let n = 0; n < deck.length; n++) { const i = (from + n) % deck.length; if (deck[i]) return i; } return -1; };
 
-  function spots(type, team) {
+  function nextTurn() {
+    if (!queue.length) return startBuild();
+    const p = queue[0];
+    clock = TURN_TIME;
+    p.wait = p.seat.cpu ? 1.1 : .25;
+    p.slot = Math.max(0, freeSlot(p.slot));
+    buzz(p.seat.id, [40, 40, 80]);
+    sounds.play('tick');
+  }
+
+  function draft(slot) {
+    const p = queue[0], card = deck[slot];
+    if (!p || !card) return sounds.play('nope');
+    deck[slot] = null;
+    p.tray.push(card);
+    p.left--;
+    queue.shift();
+    const {x, y} = cardAt(slot);
+    fx.ring(x + CARD.w / 2, y + CARD.h / 2, 90, p.seat.color);
+    fx.sparks(x + CARD.w / 2, y + CARD.h / 2, 10 + card.tier * 14, TIER_COLORS[card.tier]);
+    if (card.tier === 3) { fx.word('LEGENDARY!', x + CARD.w / 2, y, TIER_COLORS[3], 44); sounds.play('win'); }
+    else sounds.play(card.type === 'chicken' ? 'squawk' : 'grab');
+    buzz(p.seat.id, 40);
+    nextTurn();
+  }
+
+  // The CPU (and the turn timer) goes for the rarest thing on the table.
+  const bestCard = () => deck.map((card, i) => card && [card.tier * 2 + Math.random() * 3, i]).filter(Boolean).sort((a, b) => b[0] - a[0])[0]?.[1];
+
+  // ---------- building ----------
+  function startBuild() {
+    mode = 'build';
+    clock = BUILD_TIME;
+    lastTick = 0;
+    for (const p of pilots) takeNext(p);
+    announce('BOLT IT ON!');
+  }
+
+  // The button with the fewest of this player's gadgets on it.
+  function freeKey(owner) {
+    const used = [0, 0, 0, 0];
+    for (const m of machines) for (const cell of m.grid) if (cell && cell.owner === owner && isGadget(cell.type)) used[cell.key]++;
+    return used.indexOf(Math.min(...used));
+  }
+
+  const benchesFor = p => machines.map((m, i) => i).filter(i => PIECES[p.hand.type].any || machines[i].side === p.side);
+  const partsOn = i => machines[i].grid.filter(Boolean).length;
+
+  function takeNext(p) {
+    p.hand = p.tray.shift() ?? null;
+    p.wait = 1;
+    if (!p.hand) return;
+    // Start on your own emptiest machine.
+    p.bench = machines.map((m, i) => i).filter(i => machines[i].side === p.side).sort((a, b) => partsOn(a) - partsOn(b))[0];
+    p.dir = facesLeft(p.bench) ? 2 : 0;
+    p.key = freeKey(p.seat.id);
+    p.x = 3; p.y = 2;
+  }
+
+  function spots(p) {
     const list = [];
-    for (const side of PIECES[type].any ? [0, 1] : [team]) {
-      for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (sim.canPlace(grids[side], x, y, type)) list.push({side, x, y});
+    for (const bench of benchesFor(p)) {
+      for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (sim.canPlace(machines[bench].grid, x, y, p.hand.type)) list.push({bench, x, y});
     }
     return list;
   }
 
-  function grab(b, slot = b.slot) {
-    if (!deck[slot]) return sounds.play('nope');
-    b.hand = deck[slot];
-    deck[slot] = null;
-    b.side = b.seat.team;
-    sounds.play(b.hand === 'chicken' ? 'squawk' : 'grab');
-  }
-  function done(b) {
-    b.hand = null;
-    b.left--;
-    b.slot = Math.max(0, free());
-    b.wait = .9;
-  }
-  function bolt(b) {
-    const type = b.hand;
-    if (!sim.place(grids[b.side], b.x, b.y, type, b.dir, b.seat.id)) { sounds.play('nope'); return buzz(b.seat.id, 80); }
-    const {x, y} = cellAt(b.side, b.x, b.y);
-    fx.sparks(x, y, 14, b.seat.color);
-    fx.ring(x, y, 60, b.seat.color);
-    if (type === 'wrench') { fx.debris(x, y, TEAMS[b.side].color, 10); fx.word('YOINK!', x, y - 30, '#ffa63d', 34); }
-    else if (b.side !== b.seat.team) fx.word('SABOTAGE!', x, y - 30, '#ffa63d', 32);
-    if (b.side !== b.seat.team) totals.sabotage[b.seat.id] = (totals.sabotage[b.seat.id] ?? 0) + 1;
+  function bolt(p) {
+    const {type, tier} = p.hand, machine = machines[p.bench];
+    if (!sim.place(machine.grid, p.x, p.y, type, p.dir, p.seat.id, p.key, tier)) { sounds.play('nope'); return buzz(p.seat.id, 80); }
+    const {x, y} = cellAt(p.bench, p.x, p.y);
+    fx.sparks(x, y, 14, p.seat.color);
+    fx.ring(x, y, 60, p.seat.color);
+    if (machine.side !== p.side) {
+      totals.sabotage[p.seat.id] = (totals.sabotage[p.seat.id] ?? 0) + 1;
+      fx.word(type === 'wrench' ? 'YOINK!' : 'SABOTAGE!', x, y - 30, '#ffa63d', 32);
+    }
+    if (type === 'wrench') fx.debris(x, y, TEAMS[machine.side].color, 10);
     sounds.play(type === 'chicken' ? 'squawk' : 'bolt');
-    buzz(b.seat.id, 30);
-    done(b);
+    buzz(p.seat.id, 30);
+    takeNext(p);
   }
 
   // CPUs and the clock use this: a sensible-ish spot for whatever is held.
-  function autoBolt(b) {
-    const enemy = 1 - b.seat.team, spec = PIECES[b.hand], junk = spec.any && b.hand !== 'wrench', wrench = b.hand === 'wrench';
-    const front = b.seat.team ? -1 : 1;
-    let list = spots(b.hand, b.seat.team);
-    const wanted = list.filter(s => s.side === (spec.any ? enemy : b.seat.team));
+  function autoBolt(p) {
+    const {type} = p.hand, spec = PIECES[type];
+    let list = spots(p);
+    const wanted = list.filter(s => (machines[s.bench].side === p.side) !== Boolean(spec.any));
     if (wanted.length) list = wanted;
-    else if (junk || wrench) list = [];   // never sabotage ourselves
-    const score = s => Math.random() * 3 + (['wheel', 'monster'].includes(b.hand) ? s.y * 3
-      : ['balloon', 'hammer', 'flail', 'zapper'].includes(b.hand) ? -s.y * 2 + (b.hand === 'hammer' ? s.x * front : 0)
-        : b.hand === 'spring' ? s.y * 2 : ['toolkit', 'shield'].includes(b.hand) ? -Math.abs(s.x - 3)
-          : b.hand === 'bumper' || spec.turns && b.hand !== 'rocket' ? s.x * front * 2 : wrench ? 0 : s.y);
-    const best = list.map(s => [score(s), s]).sort((p, q) => q[0] - p[0])[0]?.[1];
-    if (!best) return done(b);
-    Object.assign(b, best);
-    bolt(b);
+    else if (spec.any) list = [];   // never sabotage ourselves
+    const score = s => {
+      const front = facesLeft(s.bench) ? -1 : 1;
+      return Math.random() * 3 + (['wheel', 'monster'].includes(type) ? s.y * 3
+        : ['balloon', 'hammer', 'flail', 'zapper'].includes(type) ? -s.y * 2 + (type === 'hammer' ? s.x * front : 0)
+          : type === 'spring' ? s.y * 2 : ['toolkit', 'shield'].includes(type) ? -Math.abs(s.x - 3)
+            : type === 'bumper' || spec.turns && type !== 'rocket' ? s.x * front * 2 : type === 'wrench' ? 0 : s.y);
+    };
+    const best = list.map(s => [score(s), s]).sort((a, b) => b[0] - a[0])[0]?.[1];
+    if (!best) return takeNext(p);
+    Object.assign(p, best);
+    p.dir = facesLeft(p.bench) ? 2 : 0;
+    bolt(p);
   }
 
-  function steerBuilder(b, is, pressed, dt) {
-    if (!b.left) return;
+  // Stick movement with a short delay before it repeats.
+  function steps(p, is, pressed, dt) {
     const dx = is.left ? -1 : is.right ? 1 : 0, dy = is.up ? -1 : is.down ? 1 : 0;
-    b.repeat -= dt;
-    if (!dx && !dy) b.repeat = 0;
-    else if (b.repeat <= 0) {
-      b.repeat = pressed('left') || pressed('right') || pressed('up') || pressed('down') ? .3 : .13;
-      if (!b.hand) b.slot = (b.slot + dx + dy * PER_ROW + deck.length * 2) % deck.length;
-      else {
-        b.x += dx;
-        b.y = Math.max(0, Math.min(ROWS - 1, b.y + dy));
-        // Junk can be carried across to the other workbench.
-        if (PIECES[b.hand].any && (b.x < 0 || b.x >= COLS)) { b.side = 1 - b.side; b.x = (b.x + COLS) % COLS; }
-        b.x = Math.max(0, Math.min(COLS - 1, b.x));
-      }
-      sounds.play('move');
-    }
-    if (!b.hand) { if (pressed('a')) grab(b); return; }
-    if (pressed('x')) { b.dir = (b.dir + 1) % 4; sounds.play('turn'); }
-    if (pressed('b')) done(b);
-    else if (pressed('a')) bolt(b);
+    p.repeat -= dt;
+    if (!dx && !dy) { p.repeat = 0; return null; }
+    if (p.repeat > 0) return null;
+    p.repeat = pressed('left') || pressed('right') || pressed('up') || pressed('down') ? .3 : .13;
+    sounds.play('move');
+    return [dx, dy];
   }
 
-  function think(b, dt) {
-    if (!b.left || (b.wait -= dt) > 0) return;
-    if (b.hand) return autoBolt(b);
-    const options = deck.map((type, i) => type ? i : null).filter(i => i !== null);
-    if (!options.length) { b.left = 0; return; }
-    grab(b, pick(options));
-    b.wait = .9;
+  function steerDraft(p, is, pressed, dt) {
+    if (p !== queue[0]) return;
+    const step = steps(p, is, pressed, dt);
+    if (step) p.slot = (p.slot + step[0] + step[1] * PER_ROW + deck.length * 3) % deck.length;
+    if (pressed('a')) draft(p.slot);
+  }
+
+  function steerBuild(p, is, pressed, dt) {
+    if (!p.hand) return;
+    const step = steps(p, is, pressed, dt);
+    if (step) {
+      p.x += step[0];
+      p.y = Math.max(0, Math.min(ROWS - 1, p.y + step[1]));
+      if (p.x < 0 || p.x >= COLS) {   // walk across to the next bench you are allowed to touch
+        const allowed = benchesFor(p), at = allowed.indexOf(p.bench), to = allowed[at + (p.x < 0 ? -1 : 1)];
+        if (to === undefined) p.x = Math.max(0, Math.min(COLS - 1, p.x));
+        else {
+          if (facesLeft(to) !== facesLeft(p.bench)) p.dir = (p.dir + 2) % 4;
+          p.bench = to;
+          p.x = (p.x + COLS) % COLS;
+        }
+      }
+    }
+    if (pressed('x')) { p.dir = (p.dir + 1) % 4; sounds.play('turn'); }
+    if (pressed('y') && isGadget(p.hand.type)) { p.key = (p.key + 1) % 4; sounds.play('turn'); }
+    if (pressed('b')) { sounds.play('nope'); takeNext(p); }
+    else if (pressed('a')) bolt(p);
+  }
+
+  // CPU turns, and cover for anyone who has dropped out.
+  function think(p, dt) {
+    if ((p.wait -= dt) > 0) return;
+    if (mode === 'draft') draft(bestCard());
+    else if (p.hand) autoBolt(p);
   }
 
   function startFight() {
-    for (const b of builders) {   // anything still held gets bolted on in a hurry
-      while (b.left > 0 && (b.hand || free() >= 0)) { if (!b.hand) grab(b, free()); autoBolt(b); }
-    }
+    for (const p of pilots) while (p.hand) autoBolt(p);   // anything still held gets bolted on in a hurry
     mode = 'fight';
-    fight = sim.createFight(grids, {arena, chaos, ...(boss && {hp: [1, sim.BOSSES[stage].hp], core: [1, sim.BOSSES[stage].core]})});
-    delay = 2.4;
+    fight = sim.createFight(machines.map(m => m.grid), {arena, chaos, sides: machines.map(m => m.side),
+      ...(boss() && {hp: [1, sim.BOSSES[stage].hp], core: [1, sim.BOSSES[stage].core]})});
+    delay = 2.6;
     shake = freeze = slow = 0;
-    cam = {x: 800, zoom: 1};
+    cam = {x: fight.w * S / 2, zoom: 1600 / (fight.w * S)};
     fx.clear();
     announce(chaos ? sim.CHAOS[chaos].name.toUpperCase() + '!' : sim.ARENAS[arena].name.toUpperCase());
     sounds.music('off');
@@ -233,14 +322,14 @@
   function endFight() {
     const w = fight.winner;
     for (const [id, amount] of Object.entries(fight.dealt)) totals.dealt[id] = (totals.dealt[id] ?? 0) + amount;
-    if (boss) { if (w === 0) wins[0]++; else lives--; }
+    if (boss()) { if (w === 0) wins[0]++; else lives--; }
     else if (w >= 0) wins[w]++;
     mode = 'over';
     delay = 3.6;
-    announce(boss ? (w === 0 ? `${names[1]} IS SCRAP!` : lives ? `${lives} ${lives > 1 ? 'TRIES' : 'TRY'} LEFT` : 'SCRAPPED!')
-      : w < 0 ? 'MUTUAL SCRAPPING!' : `${names[w]} WINS!`);
+    announce(boss() ? (w === 0 ? `${machines[1].name} IS SCRAP!` : lives ? `${lives} ${lives > 1 ? 'TRIES' : 'TRY'} LEFT` : 'SCRAPPED!')
+      : w < 0 ? 'MUTUAL SCRAPPING!' : `${sideName(w)} WINS!`);
     sounds.music('off');
-    const good = boss ? w === 0 : w >= 0;
+    const good = boss() ? w === 0 : w >= 0;
     sounds.play(good ? 'win' : 'lose');
     if (good) fx.confetti(90);
   }
@@ -255,45 +344,85 @@
   }
 
   function next() {
-    const champion = boss ? (wins[0] >= sim.BOSSES.length ? 0 : lives ? -1 : 1) : wins.findIndex(n => n >= TARGET);
-    if (boss && champion < 0 && wins[0] > stage) {   // on to the next boss, with a fresh set of sabotage targets
+    const champion = boss() ? (wins[0] >= sim.BOSSES.length ? 0 : lives ? -1 : 1) : wins.findIndex(n => n >= TARGET);
+    if (boss() && champion < 0 && wins[0] > stage) {   // on to the next boss
       stage = wins[0];
-      grids[1] = sim.bossGrid(stage);
-      names[1] = sim.BOSSES[stage].name;
+      Object.assign(machines[1], {name: sim.BOSSES[stage].name, grid: sim.bossGrid(stage)});
     }
-    if (champion < 0) return build();
+    if (champion < 0) return startDraft();
     mode = 'results';
     delay = 1.5;
     announce('');
     show('results');
     awards();
-    if (!boss || champion === 0) fx.confetti(220);
-    $('#winner').textContent = boss ? (champion === 0 ? 'You scrapped every boss!' : `${names[1]} wins…`) : `${TEAMS[champion].name} takes the trophy!`;
-    $('#series').textContent = boss ? `${wins[0]} of ${sim.BOSSES.length} bosses beaten, with ${lives} tries to spare.`
-      : `${names[champion]} beat ${names[1 - champion]}, ${wins[champion]}–${wins[1 - champion]}.`;
+    if (!boss() || champion === 0) fx.confetti(220);
+    $('#winner').textContent = boss() ? (champion === 0 ? 'You scrapped every boss!' : `${machines[1].name} wins…`)
+      : game === 'ffa' ? `${machines[champion].name} is the last bot standing!` : `${TEAMS[champion].name} takes the trophy!`;
+    $('#series').textContent = boss() ? `${wins[0]} of ${sim.BOSSES.length} bosses beaten, with ${lives} tries to spare.`
+      : sides().map(side => `${sideName(side)}: ${wins[side]}`).join(' · ');
     $('#lobby').hidden = !window.couchJoinstick;
   }
+
+  // ---------- phones ----------
+  const brief = card => card && [card.type, card.tier];
+  function lens(seat) {
+    const p = pilotOf(seat.id);
+    const base = {color: seat.color, name: seat.name, side: p?.side ?? seat.team};
+    if (mode === 'menu') return {...base, phase: 'menu'};
+    if (mode === 'results') return {...base, phase: 'over'};
+    if (!p) return {...base, phase: 'watch'};
+    if (mode === 'draft') {
+      return {...base, phase: 'draft', turn: queue[0] === p, who: queue[0]?.seat.name ?? '', picks: p.left,
+        cursor: p.slot, cards: deck.map(brief), tray: p.tray.map(brief)};
+    }
+    if (mode === 'build') return {...base, phase: 'place', held: brief(p.hand), key: p.key, queue: p.tray.map(brief)};
+    // In the brawl each button lists the gadgets this player hung on it.
+    const buttons = [[], [], [], []];
+    let wheels = 0;
+    for (const part of fight.parts) {
+      if (part.owner !== seat.id || !sim.attached(fight, part)) continue;
+      if (part.type === 'wheel' || part.type === 'monster') wheels++;
+      else if (isGadget(part.type)) buttons[part.key].push([part.type, part.tier, part.ready <= fight.time ? 1 : 0]);
+    }
+    return {...base, phase: 'fight', buttons, wheels};
+  }
+  let lenses = {}, lensAt = 0;
+  function publish(now) {
+    if (now < lensAt) return;
+    lensAt = now + 120;
+    lenses = {};
+    for (const [index, seat] of players) if (typeof index === 'number') lenses[index] = lens(seat);
+  }
+  window.couchJoinstick?.describe(() => lenses);
+  // A tap on the phone: draft a card, or move the gadget being held to another button.
+  window.couchJoinstick?.onStudioMessage((index, message) => {
+    const p = pilotOf(index);
+    if (!p || paused) return;
+    if (mode === 'draft' && queue[0] === p && Number.isInteger(message.pick) && deck[message.pick]) draft(message.pick);
+    else if (mode === 'build' && p.hand && [0, 1, 2, 3].includes(message.key) && isGadget(p.hand.type)) { p.key = message.key; sounds.play('turn'); }
+  });
 
   // ---------- what the physics reports ----------
   const WORDS = ['BONK!', 'CLANG!', 'KRUNCH!', 'WHAM!', 'DOINK!', 'SMASH!'];
   function react(events, quiet) {
     for (const e of events) {
-      if (e.type === 'over') { if (quiet) continue; endFight(); continue; }
+      if (e.type === 'over') { if (!quiet) endFight(); continue; }
       const x = e.x * S, y = e.y * S, say = name => { if (!quiet) sounds.play(name, e.amount); };
+      const color = () => TEAMS[(fight ?? demo).sides[e.part.team]].color;
       if (e.type === 'hit') {
         fx.sparks(x, y, Math.min(16, 3 + e.amount / 4));
         say('clang');
         if (e.amount > 26 && seconds - wordAt > .7) { wordAt = seconds; fx.word(pick(WORDS), x, y - 30, '#ffe066'); fx.ring(x, y, 70); if (!quiet) { freeze = .06; shake = Math.max(shake, 12); } }
         if (!quiet) shake = Math.max(shake, Math.min(10, e.amount / 4));
-        if (e.part.type === 'core' && !quiet) for (const p of players.values()) if (p.team === e.part.team) buzz(p.id, 60);
+        if (e.part.type === 'core' && !quiet) buzz(e.part.owner, 60);
       } else if (e.type === 'break') {
-        fx.debris(x, y, TEAMS[e.part.team].color, 9);
+        fx.debris(x, y, color(), 9);
         fx.smoke(x, y, 7);
         say(e.part.type === 'chicken' ? 'squawk' : 'break');
         if (e.part.type === 'chicken') fx.feathers(x, y);
         if (e.part.type === 'balloon') fx.word('POP!', x, y, '#ff7ba8');
         if (e.part.type === 'core') {
-          fx.ring(x, y, 220, TEAMS[e.part.team].color); fx.debris(x, y, TEAMS[e.part.team].color, 40); fx.smoke(x, y, 25, 30);
+          fx.ring(x, y, 220, color()); fx.debris(x, y, color(), 40); fx.smoke(x, y, 25, 30);
           if (!quiet) { slow = 1.5; flash = .6; shake = 30; sounds.play('boom'); fx.word('K.O.!', x, y - 60, '#ff5d5d', 90); }
         }
       } else if (e.type === 'boom') {
@@ -306,7 +435,8 @@
         say('melt');
         if (e.core) { fx.word('SIZZLE!', x, y - 70, '#ff8c42', 80); if (!quiet) { slow = 1.5; flash = .4; shake = 20; } }
       } else if (e.type === 'boing') { fx.ring(x, y, 46, '#ff9ff3'); say('boing'); }
-      else if (e.type === 'miss') say('nope'); else if (e.type === 'thud') { fx.smoke(x, GROUND - 6, 3, 10, '#b9a9c4'); if (e.amount > 9) say('thud'); }
+      else if (e.type === 'miss') say('nope');
+      else if (e.type === 'thud') { fx.smoke(x, GROUND - 6, 3, 10, '#b9a9c4'); if (e.amount > 9) say('thud'); }
       else if (e.type === 'hop') { fx.smoke(x, GROUND - 6, 8); say('hop'); }
       else {
         say(e.type);
@@ -321,27 +451,28 @@
 
   // ---------- drawing the arena ----------
   function drawArena(state, dt, follow) {
-    let xs = [800], top = GROUND - 200;
+    const width = (state?.w ?? sim.W) * S, widest = 1600 / width;
+    let xs = [width / 2], top = GROUND - 200;
     if (state) {
-      xs = state.parts.filter(p => p.body.main && p.y < FLOOR + 1).map(p => p.x * S);
-      if (!xs.length) xs = [800];
+      xs = state.parts.filter(p => p.body.main && p.y < FLOOR + 1 && state.cores[p.team].hp > 0).map(p => p.x * S);
+      if (!xs.length) xs = [width / 2];
       top = Math.min(...state.parts.filter(p => p.body.main || p.body.anchor).map(p => p.y * S), GROUND - 100);
     }
     const lo = Math.min(...xs), hi = Math.max(...xs);
     // The camera closes in on whatever is left, keeping the floor where it is.
-    let zoom = follow ? Math.max(1, Math.min(1.9, 1600 / (hi - lo + 380), (GROUND - 170) / (GROUND - top + 80))) : 1;
+    let zoom = follow ? Math.max(widest, Math.min(1.9, 1600 / (hi - lo + 380), (GROUND - 170) / (GROUND - top + 80))) : widest;
     // In sumo both edges of the platform stay in shot.
-    if (state?.arena === 'sumo') zoom = Math.min(zoom, 1600 / ((state.floor[1] - state.floor[0]) * S + 240));
+    if (state?.arena === 'sumo') zoom = Math.max(widest, Math.min(zoom, 1600 / ((state.floor[1] - state.floor[0]) * S + 240)));
     const ease = 1 - Math.pow(.03, dt);
     cam.zoom += (zoom - cam.zoom) * ease;
     const half = 800 / cam.zoom;
-    cam.x += (Math.max(half, Math.min(1600 - half, follow ? (lo + hi) / 2 : 800)) - cam.x) * ease * 1.6;
+    cam.x += (Math.max(half, Math.min(width - half, follow ? (lo + hi) / 2 : width / 2)) - cam.x) * ease * 1.6;
 
     const place = state?.arena ?? 'yard';
-    art.background(seconds, cam.zoom, cam.x, state?.over ? 1 : Math.min(1, shake / 20), place);
+    art.background(seconds, Math.max(1, cam.zoom), 800 + (cam.x - width / 2) * Math.min(1, cam.zoom), state?.over ? 1 : Math.min(1, shake / 20), place);
     ctx.save();
     ctx.translate(800, GROUND); ctx.scale(cam.zoom, cam.zoom); ctx.translate(-cam.x, -GROUND);
-    art.floor(GROUND, (state?.walls ?? [0, W]).map(w => w * S), 1600, place, (state?.floor ?? [0, W]).map(w => w * S),
+    art.floor(GROUND, (state?.walls ?? [0, sim.W]).map(w => w * S), width, place, (state?.floor ?? [0, sim.W]).map(w => w * S),
       (state?.statics ?? []).map(k => ({x: k.x * S, y: k.y * S, r: k.r * S})), seconds);
     if (state) {
       // Shadows first, so the bots sit on the floor.
@@ -362,15 +493,14 @@
     }
     fx.draw();
     if (state && follow) {
-      // Name tags over the gadgets so you know which ones are yours.
+      // Name tags, and the button for each of your gadgets.
       const named = new Set();
       for (const p of state.parts) {
         const seat = players.get(p.owner);
-        if (!seat || !sim.attached(state, p) || !PIECES[p.type].fire) continue;
-        const ready = p.ready <= state.time;
-        if (!named.has(seat.id)) text(seat.name, p.x * S, p.y * S - 50, 16, seat.color);   // once each, or it gets crowded
+        if (!seat || !sim.attached(state, p) || !isGadget(p.type)) continue;
+        if (!named.has(seat.id)) text(seat.name, p.x * S, p.y * S - 54, 17, seat.color);   // once each, or it gets crowded
         named.add(seat.id);
-        if (ready && !state.over) { circle(p.x * S, p.y * S - 30, 9, seat.color, 3); text('A', p.x * S, p.y * S - 30, 11); }
+        if (p.ready <= state.time && !state.over) art.button(p.key, p.x * S, p.y * S - 32, 10, seat.color);
       }
     }
     ctx.restore();
@@ -378,54 +508,143 @@
 
   function drawFightPart(state, p, dt) {
     const x = p.x * S, y = p.y * S, thrust = p.thrust > state.time, main = p.body.main;
-    art.part(p.type, x, y, S, p.team, p.body.a, p.dir, {turns: PIECES[p.type].turns, spin: p.spin, thrust, since: state.time - p.swung,
+    art.part(p.type, x, y, S, state.sides[p.team], p.body.a, p.dir, {turns: PIECES[p.type].turns, spin: p.spin, thrust, since: state.time - p.swung,
       wear: p.type === 'ball' ? 0 : 1 - p.hp / p.max, hurt: p.hurt > state.time || p.hp < p.max * .35, dead: !main,
-      look: Math.sign(state.cores[1 - p.team].x - p.x)});
+      look: Math.sign(sim.foe(state, p.team).x - p.x)});
+    if (p.tier && main && p.type !== 'ball' && p.type !== 'shot') art.gem(x, y, S, p.tier);
     if (!dt) return;
     if (thrust && Math.random() < .7) fx.smoke(x - Math.cos(p.dir * Math.PI / 2 + p.body.a) * S * .9, y - Math.sin(p.dir * Math.PI / 2 + p.body.a) * S * .9, 1, 11);
     if (p.hp < p.max * .4 && Math.random() < dt * 5) fx.smoke(x, y - 10, 1, 10, '#4a3f55');
     if (p.drive && p.ground > state.time && Math.random() < dt * 6) fx.smoke(x, GROUND - 4, 1, 7, '#b9a9c4');
   }
 
-  function meter(team) {
-    const h = sim.health(fight, team), {color, light, dark} = TEAMS[team], mirrored = team === 1;
-    ctx.save();
-    if (mirrored) { ctx.translate(1600, 0); ctx.scale(-1, 1); }
-    box(30, 22, 610, 100, 24, '#1a1220dd', 4);
-    art.part('core', 84, 78, 60, team, Math.sin(seconds * 3) * .06, 0, {hurt: h.core < .35, dead: h.core <= 0, look: 1});
-    box(136, 60, 484, 30, 12, '#3a2b48', 3);
-    if (h.core > 0) box(140, 64, 476 * h.core, 22, 9, art.fade(0, 64, 0, 86, light, color, dark));
-    box(136, 98, 484, 12, 6, '#3a2b48');
-    if (h.body > 0) box(136, 98, 484 * h.body, 12, 6, '#7ef0ff');
-    ctx.restore();
-    text(names[team], team ? 1462 : 138, 42, 26, color, team ? 'right' : 'left');
-    pips(team, team ? 996 : 604, 42, team ? 30 : -30, 28);
-    text(`CORE ${Math.ceil(h.core * 100)}%`, team ? 1220 : 378, 76, 17);
+  // Wins as stars; against bosses, your tries left and the bosses you have beaten.
+  function pips(side, x, y, step, size) {
+    const count = boss() ? sim.BOSSES.length : TARGET, filled = boss() ? (side ? wins[0] : lives) : wins[side];
+    const [on, off] = boss() && !side ? ['♥', '♡'] : ['★', '☆'];
+    for (let i = 0; i < count; i++) text(i < filled ? on : off, x + i * step, y, size, i < filled ? (boss() && !side ? '#ff6b81' : '#ffe066') : '#8d82a3');
   }
 
-  // Wins as stars; against bosses, your tries left and the bosses you have beaten.
-  function pips(team, x, y, step, size) {
-    const count = boss ? sim.BOSSES.length : TARGET, filled = boss ? (team ? wins[0] : lives) : wins[team];
-    const [on, off] = boss && !team ? ['♥', '♡'] : ['★', '☆'];
-    for (let i = 0; i < count; i++) text(i < filled ? on : off, x + i * step, y, size, i < filled ? (boss && !team ? '#ff6b81' : '#ffe066') : '#8d82a3');
+  // One health card. Big ones for a duel; four little ones when the arena is full.
+  function meter(m, x, width, mirrored) {
+    const machine = machines[m], h = sim.health(fight, m), {color, light, dark} = TEAMS[machine.side], small = width < 500;
+    const face = mirrored ? x + width - 46 : x + 46, bar = mirrored ? x + 16 : x + 90, long = width - 106;
+    box(x, 14, width, small ? 92 : 108, 22, '#1a1220dd', 4);
+    art.part('core', face, small ? 66 : 74, small ? 46 : 60, machine.side, Math.sin(seconds * 3 + m) * .06, 0, {hurt: h.core < .35, dead: h.core <= 0, look: mirrored ? -1 : 1});
+    text(machine.name, mirrored ? bar + long : bar, 34, small ? 17 : 26, color, mirrored ? 'right' : 'left');
+    box(bar, 52, long, 28, 11, '#3a2b48', 3);
+    if (h.core > 0) box(mirrored ? bar + 4 + (long - 8) * (1 - h.core) : bar + 4, 56, (long - 8) * h.core, 20, 8, art.fade(0, 56, 0, 76, light, color, dark));
+    text(`${Math.ceil(h.core * 100)}%`, bar + long / 2, 67, 16);
+    box(bar, 88, long, 9, 4, '#3a2b48');
+    if (h.body > 0) box(mirrored ? bar + long * (1 - h.body) : bar, 88, long * h.body, 9, 4, '#7ef0ff');
+    if (!small) pips(machine.side, mirrored ? x + 26 : x + width - 26, 34, mirrored ? 30 : -30, 28);
   }
 
   function drawBanner(y = 300) {
     if (!banner) return;
     const age = seconds - bannerAt, size = 86 * (1 + Math.max(0, .5 - age * 3));
-    const fit = Math.min(1, 24 / banner.length);
-    text(banner, 800, y, size * fit, '#ffe066', 'center', -.025);
+    text(banner, 800, y, size * Math.min(1, 24 / banner.length), '#ffe066', 'center', -.025);
   }
 
   function drawFight(dt) {
     drawArena(fight, dt, true);
-    meter(0); meter(1);
-    const left = Math.max(0, Math.ceil(sim.LIMIT - fight.time));
-    circle(800, 70, 52, '#1a1220dd', 4);
+    const four = machines.length > 2;
+    if (four) machines.forEach((m, i) => meter(i, 12 + i * 396, 388, i >= 2));
+    else { meter(0, 30, 610, false); meter(1, 960, 610, true); }
+    const left = Math.max(0, Math.ceil(sim.LIMIT - fight.time)), cy = four ? 160 : 70;
+    circle(800, cy, 46, '#1a1220dd', 4);
     ctx.strokeStyle = left <= sim.LIMIT - sim.SUDDEN ? '#ff5d5d' : '#7ef0ff'; ctx.lineWidth = 8;
-    ctx.beginPath(); ctx.arc(800, 70, 42, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, 1 - fight.time / sim.LIMIT)); ctx.stroke();
-    text(left, 800, 72, 40);
+    ctx.beginPath(); ctx.arc(800, cy, 37, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, 1 - fight.time / sim.LIMIT)); ctx.stroke();
+    text(left, 800, cy + 2, 36);
     drawBanner();
+  }
+
+  // ---------- the workshop screens ----------
+  const cardAt = i => {
+    const columns = Math.min(PER_ROW, deck.length);
+    return {x: 800 - (columns * (CARD.w + CARD.gap) - CARD.gap) / 2 + (i % PER_ROW) * (CARD.w + CARD.gap), y: CARD.y + Math.floor(i / PER_ROW) * (CARD.h + CARD.gap)};
+  };
+  // Where each machine's bench sits while building.
+  const bench = m => machines.length > 2 ? {x: 35 + m * 390, y: 190, cell: 50} : {x: m ? 1036 : 60, y: 190, cell: 72};
+  const cellAt = (m, x, y) => { const b = bench(m); return {x: b.x + (x + .5) * b.cell, y: b.y + (y + .5) * b.cell}; };
+
+  function backdrop() {
+    ctx.fillStyle = art.fade(0, 0, 0, 900, '#2b2257', '#171230'); ctx.fillRect(-40, -40, 1680, 980);
+    ctx.strokeStyle = '#ffffff0c'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = 20; x < 1600; x += 60) { ctx.moveTo(x, 0); ctx.lineTo(x, 900); }
+    for (let y = 30; y < 900; y += 60) { ctx.moveTo(0, y); ctx.lineTo(1600, y); }
+    ctx.stroke();
+  }
+
+  function header(title, time, total) {
+    text(title, 270, 52, 42, '#ffe066', 'center', -.03);
+    text(`NEXT: ${sim.ARENAS[arena].name}`, 1330, 36, 28, '#fff6e0');
+    text(chaos ? `⚠ ${sim.CHAOS[chaos].name}: ${sim.CHAOS[chaos].text}` : sim.ARENAS[arena].text, 1330, 74, 17, chaos ? '#ff8b8b' : '#c9bdf0');
+    circle(800, 56, 46, '#1a1220', 4);
+    ctx.strokeStyle = time < 6 ? '#ff5d5d' : '#4fe0a0'; ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.arc(800, 56, 37, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, time / total)); ctx.stroke();
+    text(Math.ceil(time), 800, 58, 34, time < 6 ? '#ff8b8b' : '#fff6e0');
+  }
+
+  // A part as a little picture, ringed in its rarity colour.
+  function chip(card, x, y, size) {
+    box(x - size / 2, y - size / 2, size, size, size * .2, '#1a1220cc');
+    ctx.lineWidth = 3; ctx.strokeStyle = TIER_COLORS[card.tier]; ctx.stroke();
+    art.part(card.type, x - (PIECES[card.type].turns ? size * .08 : 0), y, size * .55, -1, 0, 0, {turns: PIECES[card.type].turns});
+  }
+
+  function drawCard(card, x, y, i) {
+    const [color, label] = KINDS[PIECES[card.type].kind], tier = TIER_COLORS[card.tier];
+    box(x, y + 6, CARD.w, CARD.h, 16, '#00000055');
+    if (card.tier > 1) art.glow(x + CARD.w / 2, y + CARD.h / 2, CARD.w * (card.tier === 3 ? .95 + Math.sin(seconds * 5) * .08 : .75), tier + '88');
+    box(x, y, CARD.w, CARD.h, 16, art.fade(0, y, 0, y + CARD.h, '#4a3d74', '#2a2148'));
+    ctx.lineWidth = card.tier ? 6 : 4; ctx.strokeStyle = card.tier ? tier : '#1a1220'; ctx.stroke();
+    box(x + 8, y + 8, CARD.w - 16, 22, 8, color);
+    text(label, x + CARD.w / 2, y + 20, 12);
+    art.part(card.type, x + CARD.w / 2 - (PIECES[card.type].turns ? 8 : 0), y + 74, 52, -1, Math.sin(seconds * 2 + i) * .05, 0, {turns: PIECES[card.type].turns});
+    const name = PIECES[card.type].name;
+    text(name, x + CARD.w / 2, y + CARD.h - 34, name.length > 13 ? 12 : 14);
+    text(TIERS[card.tier].name.toUpperCase(), x + CARD.w / 2, y + CARD.h - 14, 11, tier);
+  }
+
+  function miniBench(m, x, y, cell) {
+    const machine = machines[m], {color, dark} = TEAMS[machine.side];
+    box(x - 8, y - 26, COLS * cell + 16, ROWS * cell + 34, 14, '#1a1220cc', 3);
+    text(machine.name, x + COLS * cell / 2, y - 12, 14, color);
+    for (let i = 0; i < COLS * ROWS; i++) box(x + (i % COLS) * cell + 1, y + Math.floor(i / COLS) * cell + 1, cell - 2, cell - 2, 5, dark + '33');
+    machine.grid.forEach((c, i) => {
+      if (c) art.part(c.type, x + (i % COLS + .5) * cell, y + (Math.floor(i / COLS) + .5) * cell, cell * .96, machine.side, 0, c.dir, {turns: PIECES[c.type].turns});
+    });
+  }
+
+  function drawDraft() {
+    backdrop();
+    const current = queue[0];
+    header(boss() ? `BOSS ${stage + 1} DRAFT` : `ROUND ${round} DRAFT`, clock, TURN_TIME);
+    deck.forEach((card, i) => {
+      const {x, y} = cardAt(i);
+      if (!card) return box(x, y, CARD.w, CARD.h, 16, '#00000040');
+      drawCard(card, x, y - (current?.slot === i ? 8 : 0), i);
+    });
+    if (current) {
+      const {x, y} = cardAt(current.slot), card = deck[current.slot];
+      ctx.lineWidth = 7; ctx.strokeStyle = current.seat.color;
+      ctx.beginPath(); ctx.roundRect(x - 7, y - 15, CARD.w + 14, CARD.h + 14, 22); ctx.stroke();
+      text(`${current.seat.name} is picking`, 800, 632, 34, current.seat.color);
+      if (card) text(`${TIERS[card.tier].name} ${PIECES[card.type].name}: ${PIECES[card.type].text}`, 800, 666, 18, '#c9bdf0');
+    }
+    // Each drafter's haul so far.
+    const gap = Math.min(230, 1540 / pilots.length), from = 800 - gap * pilots.length / 2;
+    pilots.forEach((p, i) => {
+      const x = from + i * gap + gap / 2;
+      text(`${p.seat.name} ${p.left ? '·'.repeat(p.left) : '✓'}`, x, 696, 17, p.seat.color);
+      const size = Math.min(34, (gap - 10) / Math.max(1, p.tray.length));
+      p.tray.forEach((card, n) => chip(card, x + (n - (p.tray.length - 1) / 2) * size, 724, size - 3));
+    });
+    const cell = machines.length > 2 ? 24 : 26, pitch = 1600 / machines.length;
+    machines.forEach((m, i) => miniBench(i, pitch * i + (pitch - COLS * cell) / 2, 772, cell));
+    fx.draw();
   }
 
   function stats(grid) {
@@ -433,107 +652,81 @@
     return `${cells.reduce((n, c) => n + PIECES[c.type].mass, 0).toFixed(0)} kg  ·  ${cells.filter(c => c.type === 'wheel' || c.type === 'monster').length} wheels  ·  ${cells.filter(c => PIECES[c.type].kind === 'weapon').length} weapons`;
   }
 
-  function drawBuild(dt) {
-    ctx.fillStyle = art.fade(0, 0, 0, 900, '#2b2257', '#171230'); ctx.fillRect(-40, -40, 1680, 980);
-    ctx.strokeStyle = '#ffffff0c'; ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (let x = 20; x < 1600; x += 60) { ctx.moveTo(x, 0); ctx.lineTo(x, 900); }
-    for (let y = 30; y < 900; y += 60) { ctx.moveTo(0, y); ctx.lineTo(1600, y); }
-    ctx.stroke();
-
-    text(boss ? `BOSS ${stage + 1} OF ${sim.BOSSES.length}` : `ROUND ${round}`, 250, 56, 46, '#ffe066', 'center', -.03);
-    text(`NEXT: ${sim.ARENAS[arena].name}`, 1330, 40, 30, '#fff6e0');
-    text(chaos ? `⚠ ${sim.CHAOS[chaos].name}: ${sim.CHAOS[chaos].text}` : sim.ARENAS[arena].text, 1330, 80, 18, chaos ? '#ff8b8b' : '#c9bdf0');
-    circle(800, 64, 50, '#1a1220', 4);
-    ctx.strokeStyle = clock < 10 ? '#ff5d5d' : '#4fe0a0'; ctx.lineWidth = 9;
-    ctx.beginPath(); ctx.arc(800, 64, 40, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, clock / BUILD_TIME)); ctx.stroke();
-    text(Math.ceil(clock), 800, 66, 38, clock < 10 ? '#ff8b8b' : '#fff6e0');
-
-    deck.forEach((type, i) => {
-      const {x, y} = cardAt(i);
-      if (!type) { box(x, y, CARD.w, CARD.h, 16, '#00000040'); return; }
-      const [color, label] = KINDS[PIECES[type].kind];
-      const lifted = builders.some(b => b.left && !b.hand && b.slot === i) ? 6 : 0;
-      box(x, y - lifted + 6, CARD.w, CARD.h, 16, '#00000055');
-      box(x, y - lifted, CARD.w, CARD.h, 16, art.fade(0, y, 0, y + CARD.h, '#4a3d74', '#2a2148'), 4);
-      box(x + 8, y - lifted + 8, CARD.w - 16, 22, 8, color);
-      text(label, x + CARD.w / 2, y - lifted + 20, 12);
-      art.part(type, x + CARD.w / 2 - (PIECES[type].turns ? 8 : 0), y - lifted + 82, 56, -1, Math.sin(seconds * 2 + i) * .05, 0, {turns: PIECES[type].turns});
-      const name = PIECES[type].name;
-      text(name, x + CARD.w / 2, y - lifted + CARD.h - 18, name.length > 13 ? 12 : 14);
-    });
-
-    for (const team of [0, 1]) {
-      const {x, y} = BENCH[team], {color, dark} = TEAMS[team], width = COLS * CELL;
-      box(x - 16, y - 58, width + 32, ROWS * CELL + 100, 22, '#1a1220cc', 4);
-      box(x - 16, y - 58, width + 32, 46, 22, dark);
-      text(names[team], x, y - 35, 22, '#fff6e0', 'left');
-      pips(team, x + width - 8, y - 35, -28, 26);
-      for (let i = 0; i < COLS * ROWS; i++) box(x + (i % COLS) * CELL + 2, y + Math.floor(i / COLS) * CELL + 2, CELL - 4, CELL - 4, 9, (i + Math.floor(i / COLS)) % 2 ? '#2e2550' : '#332958');
-      grids[team].forEach((cell, i) => {
-        if (!cell) return;
-        const at = cellAt(team, i % COLS, Math.floor(i / COLS));
-        art.part(cell.type, at.x, at.y, CELL * .96, team, 0, cell.dir, {turns: PIECES[cell.type].turns, look: team ? -1 : 1});
+  function drawBuild() {
+    backdrop();
+    header('BUILD!', clock, BUILD_TIME);
+    machines.forEach((machine, m) => {
+      const {x, y, cell} = bench(m), {color, dark} = TEAMS[machine.side], width = COLS * cell;
+      box(x - 14, y - 52, width + 28, ROWS * cell + 90, 20, '#1a1220cc', 4);
+      box(x - 14, y - 52, width + 28, 42, 20, dark);
+      text(machine.name, x - 2, y - 31, cell > 60 ? 22 : 15, '#fff6e0', 'left');
+      pips(machine.side, x + width - 6, y - 31, -(cell > 60 ? 28 : 18), cell > 60 ? 26 : 18);
+      for (let i = 0; i < COLS * ROWS; i++) box(x + (i % COLS) * cell + 2, y + Math.floor(i / COLS) * cell + 2, cell - 4, cell - 4, 9, (i + Math.floor(i / COLS)) % 2 ? '#2e2550' : '#332958');
+      machine.grid.forEach((c, i) => {
+        if (!c) return;
+        const at = cellAt(m, i % COLS, Math.floor(i / COLS));
+        art.part(c.type, at.x, at.y, cell * .94, machine.side, 0, c.dir, {turns: PIECES[c.type].turns, look: facesLeft(m) ? -1 : 1});
+        if (c.tier) art.gem(at.x, at.y, cell, c.tier);
+        if (isGadget(c.type) && players.has(c.owner)) art.button(c.key, at.x + cell * .3, at.y + cell * .3, cell * .17, players.get(c.owner).color);
       });
-      text(boss && team ? 'THE BOSS. Scout it. Sabotage it.' : stats(grids[team]), x + width / 2, y + ROWS * CELL + 22, 15, color);
-      const side = team ? x - 38 : x + width + 38, middle = y + ROWS * CELL / 2;
-      text(team ? '◀' : '▶', side, middle, 30, color);
-      text('FRONT', side, middle + 30, 13, '#c9bdf0');
-    }
-
-    // Who is doing what, between the benches.
-    builders.forEach((b, i) => {
-      const rows = builders.length, gap = Math.min(62, 300 / rows), y = 505 + i * gap + gap / 2;
-      const type = b.hand ?? (b.left ? deck[b.slot] : null);
-      circle(590, y, 9, b.seat.color, 3);
-      text(`${b.seat.name}  ${b.left ? '●'.repeat(b.left) : '✓'}`, 610, y - (gap > 40 ? 9 : 0), Math.min(20, gap * .55), b.seat.color, 'left');
-      if (gap > 40) text(!b.left ? 'Ready to brawl' : type ? `${b.hand ? 'Placing' : 'Looking at'} ${PIECES[type].name}: ${PIECES[type].text}` : 'Already taken', 610, y + 15, 12, '#c9bdf0', 'left');
+      text(boss() && m ? 'THE BOSS. Scout it. Sabotage it.' : stats(machine.grid), x + width / 2, y + ROWS * cell + 18, 14, color);
+      text(facesLeft(m) ? '◀ FRONT' : 'FRONT ▶', facesLeft(m) ? x : x + width, y + ROWS * cell + 50, 15, '#c9bdf0', facesLeft(m) ? 'left' : 'right');
     });
 
-    builders.forEach((b, i) => {
-      if (!b.left) return;
-      const color = b.seat.color;
-      ctx.lineWidth = 6; ctx.strokeStyle = color;
-      if (!b.hand) {
-        const {x, y} = cardAt(b.slot);
-        ctx.beginPath(); ctx.roundRect(x - 5 - (i % 3) * 3, y - 11 - (i % 3) * 3, CARD.w + 10 + (i % 3) * 6, CARD.h + 10 + (i % 3) * 6, 20); ctx.stroke();
-        text(b.seat.name, x + CARD.w / 2 + ((i % 3) - 1) * 30, y + CARD.h - 4 - (i % 4) * 2, 15, color);
-      } else {
-        const at = cellAt(b.side, b.x, b.y), ok = sim.canPlace(grids[b.side], b.x, b.y, b.hand);
-        ctx.strokeStyle = ok ? color : '#ff5d5d';
-        ctx.beginPath(); ctx.roundRect(at.x - CELL / 2 - 2, at.y - CELL / 2 - 2, CELL + 4, CELL + 4, 12); ctx.stroke();
-        ctx.globalAlpha = ok ? .9 : .45;
-        art.part(b.hand, at.x, at.y - 4 + Math.sin(seconds * 7) * 3, CELL, b.seat.team, 0, b.dir, {turns: PIECES[b.hand].turns});
-        ctx.globalAlpha = 1;
-        if (!ok) text('✕', at.x, at.y, 34, '#ff5d5d');
-        text(b.seat.name, at.x, at.y - CELL / 2 - 14, 15, color);
-      }
+    // One panel per builder: what is in hand, what is next and which button it will use.
+    const perRow = Math.min(4, pilots.length), w = 384;
+    pilots.forEach((p, i) => {
+      const x = 800 - perRow * (w + 8) / 2 + (i % perRow) * (w + 8), y = (machines.length > 2 ? 562 : 640) + Math.floor(i / 4) * 128;
+      box(x, y, w, 120, 16, '#1a1220cc'); ctx.lineWidth = 4; ctx.strokeStyle = p.seat.color; ctx.stroke();
+      text(p.seat.name, x + 14, y + 20, 18, p.seat.color, 'left');
+      p.tray.forEach((card, n) => chip(card, x + w - 24 - n * 34, y + 22, 30));
+      if (!p.hand) return text('All bolted on!', x + w / 2, y + 74, 22, '#4fe0a0');
+      const spec = PIECES[p.hand.type];
+      chip(p.hand, x + 46, y + 76, 66);
+      text(spec.name, x + 90, y + 50, 17, TIER_COLORS[p.hand.tier], 'left');
+      text(spec.text, x + 90, y + 72, 11, '#c9bdf0', 'left');
+      if (spec.fire) { art.button(p.key, x + 102, y + 98, 13); text('fires it · Y to change', x + 122, y + 99, 12, '#fff6e0', 'left'); }
     });
-    text('STICK move   ·   A grab / bolt   ·   X turn   ·   B toss', 800, 874, 18, '#c9bdf0');
+
+    pilots.forEach(p => {
+      if (!p.hand) return;
+      const {cell} = bench(p.bench), at = cellAt(p.bench, p.x, p.y), ok = sim.canPlace(machines[p.bench].grid, p.x, p.y, p.hand.type);
+      ctx.lineWidth = 5; ctx.strokeStyle = ok ? p.seat.color : '#ff5d5d';
+      ctx.beginPath(); ctx.roundRect(at.x - cell / 2 - 2, at.y - cell / 2 - 2, cell + 4, cell + 4, 12); ctx.stroke();
+      ctx.globalAlpha = ok ? .9 : .45;
+      art.part(p.hand.type, at.x, at.y - 4 + Math.sin(seconds * 7) * 3, cell, machines[p.bench].side, 0, p.dir, {turns: PIECES[p.hand.type].turns});
+      ctx.globalAlpha = 1;
+      if (isGadget(p.hand.type)) art.button(p.key, at.x + cell * .34, at.y + cell * .3, cell * .18, p.seat.color);
+      if (!ok) text('✕', at.x, at.y, cell * .6, '#ff5d5d');
+      text(p.seat.name, at.x, at.y - cell / 2 - 13, 14, p.seat.color);
+    });
+    text('STICK move  ·  A bolt  ·  X turn  ·  Y pick fire button  ·  B toss', 800, 884, 17, '#c9bdf0');
     fx.draw();
-    if (seconds - bannerAt < 1.3) drawBanner(440);
+    if (seconds - bannerAt < 1.2) drawBanner(440);
   }
 
   // Behind the menu, two random bots knock lumps off each other.
   function demoFight() {
     const bots = [sim.newGrid(0), sim.newGrid(1)];
-    for (const [i, type] of sim.deal(18).entries()) {
+    for (const [i, {type, tier}] of sim.deal(18).entries()) {
       const team = i % 2, options = [];
       for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (type !== 'wrench' && sim.canPlace(bots[team], x, y, type)) options.push([x, y]);
-      if (options.length) sim.place(bots[team], ...pick(options), type, team * 2, 'demo');
+      if (options.length) sim.place(bots[team], ...pick(options), type, team * 2, 'demo', 0, tier);
     }
     return Object.assign(sim.createFight(bots, {arena: pick(Object.keys(sim.ARENAS))}), {linger: 3});
   }
 
   // ---------- menu ----------
   function lobbyList() {
+    const solo = chosen('mode') === 'ffa' || chosen('mode') === 'boss';
     for (const team of [0, 1]) {
-      const list = $('#team' + team), crew = [...players.values()].filter(p => p.team === team);
+      const list = $('#team' + team), crew = [...players.values()].filter(p => solo || p.team === team);
       const shown = crew.length ? crew.map(p => p.name) : ['CPU'];
-      const signature = shown.join('|');
+      const title = chosen('mode') === 'ffa' ? 'Every bot for itself' : chosen('mode') === 'boss' ? 'All on one team' : TEAMS[team].name;
+      const signature = [title, ...shown].join('|');
       if (list.dataset.signature === signature) continue;
       list.dataset.signature = signature;
-      list.replaceChildren(gameElement('li', {text: TEAMS[team].name}), ...shown.map(n => gameElement('li', {text: n})));
+      list.replaceChildren(gameElement('li', {text: title}), ...shown.map(n => gameElement('li', {text: n})));
     }
     const invite = window.couchJoinstick?.invite();
     $('#invite').hidden = !invite;
@@ -554,7 +747,7 @@
       button.textContent = `${setting.label}: ${setting.options[setting.at][1]}`;
       button.classList.toggle('focus', i === row);
     });
-    $('#teams').classList.toggle('coop', chosen('mode') === 'boss');
+    $('#teams').classList.toggle('coop', ['boss', 'ffa'].includes(chosen('mode')));
   }
   for (const [i, setting] of SETTINGS.entries()) {
     const button = gameElement('button');
@@ -576,13 +769,23 @@
   });
 
   // ---------- loop ----------
+  // Someone joining mid-round gets one surprise part to bolt on.
+  function latecomer(seat) {
+    const side = game === 'ffa' ? [...players.keys()].indexOf(seat.id) % machines.length : boss() ? 0 : seat.team;
+    const p = makePilot(seat, side, 0);
+    p.tray = sim.deal(3).slice(2);
+    pilots.push(p);
+    if (mode === 'build') takeNext(p);
+    return p;
+  }
+
   function readPads(dt) {
     const pads = controllers(), controls = {}, present = new Set();
     for (const pad of pads) {
       present.add(pad.index);
       const seat = seatFor(pad);
       const button = i => Boolean(pad.buttons[i]?.pressed), [x = 0, y = 0] = pad.axes;
-      const is = {a: button(0), b: button(1), x: button(2), pause: button(9), left: x < -.55, right: x > .55, up: y < -.55, down: y > .55};
+      const is = {a: button(0), b: button(1), x: button(2), y: button(3), pause: button(9), left: x < -.55, right: x > .55, up: y < -.55, down: y > .55};
       // A controller's first reading counts as already held, so joining never triggers anything.
       const was = held.get(pad.index) ?? Object.fromEntries(Object.keys(is).map(k => [k, true]));
       held.set(pad.index, is);
@@ -604,15 +807,12 @@
       } else if (paused) {
         if (pressed('a')) { paused = false; show(); }
         else if (pressed('b')) toMenu();
+      } else if (mode === 'draft') {
+        steerDraft(pilotOf(pad.index) ?? latecomer(seat), is, pressed, dt);
       } else if (mode === 'build') {
-        let b = builders.find(entry => entry.seat.id === pad.index);
-        if (!b) {   // late arrivals get one part
-          b = makeBuilder(seat, 1);
-          builders.push(b);
-        }
-        steerBuilder(b, is, pressed, dt);
+        steerBuild(pilotOf(pad.index) ?? latecomer(seat), is, pressed, dt);
       } else {
-        controls[pad.index] = {x, fire: pressed('a')};
+        controls[pad.index] = {x, keys: {0: pressed('a'), 1: pressed('b'), 2: pressed('x'), 3: pressed('y')}};
       }
     }
     if (mode === 'menu') for (const index of players.keys()) if (!present.has(index)) { players.delete(index); held.delete(index); }
@@ -622,18 +822,21 @@
   function update(dt, controls, present) {
     const world = slow > 0 ? dt * .3 : dt;
     slow -= dt;
+    const away = p => p.seat.cpu || !present.has(p.seat.id);
     if (mode === 'menu') {
       lobbyList();
       demo ??= demoFight();
       react(sim.step(demo, {demo: {x: 0, fire: Math.random() < dt}}, dt), true);
       if (demo.over && (demo.linger -= dt) <= 0) demo = null;
-    } else if (mode === 'build') {
-      for (const b of builders) {
-        // Someone who dropped out is covered by the CPU.
-        if (b.seat.cpu || !present.has(b.seat.id)) think(b, dt);
-      }
+    } else if (mode === 'draft') {
       clock -= dt;
-      if (builders.every(b => !b.left)) clock = Math.min(clock, 2);
+      if (queue[0] && away(queue[0])) think(queue[0], dt);
+      else if (clock <= 0) draft(bestCard());
+      else if (clock < 6 && Math.ceil(clock) !== lastTick) { lastTick = Math.ceil(clock); sounds.play('tick'); }
+    } else if (mode === 'build') {
+      for (const p of pilots) if (away(p)) think(p, dt);   // someone who dropped out is covered by the CPU
+      clock -= dt;
+      if (pilots.every(p => !p.hand)) clock = Math.min(clock, 2);
       if (clock < 6 && Math.ceil(clock) !== lastTick) { lastTick = Math.ceil(clock); sounds.play('tick'); }
       if (clock <= 0) startFight();
     } else if (mode === 'fight') {
@@ -641,8 +844,8 @@
         delay -= dt;
         if (delay <= 0) { announce('BRAWL!'); sounds.play('go'); sounds.music('fight'); }
       } else {
-        for (const team of [0, 1]) if (![...players.values()].some(p => p.team === team) && Math.random() < dt * .8) controls['cpu' + team] = {x: 0, fire: true};
-        if (boss && Math.random() < dt * .9) controls.boss = {x: 0, fire: true};
+        for (const p of pilots) if (p.seat.cpu && Math.random() < dt * .8) controls[p.seat.id] = {x: 0, fire: true};
+        if (boss() && Math.random() < dt * .9) controls.boss = {x: 0, fire: true};
         react(sim.step(fight, controls, world));
         if (mode === 'fight' && fight.time > 1.2) announce(fight.time > sim.SUDDEN && fight.time < sim.SUDDEN + 1.6 ? 'THE WALLS ARE CLOSING!' : '');
       }
@@ -667,8 +870,9 @@
     seconds += moving;
     if (freeze > 0) { freeze -= dt; moving = 0; }   // a big hit holds the frame for a beat
     if (moving) update(moving, controls, present);
+    publish(now);
     if (!paused) sounds.tick(now);
-    fx.update(slow > 0 ? moving * .4 : moving, fight || demo ? GROUND : 0);
+    fx.update(slow > 0 ? moving * .4 : moving, fight || demo && mode === 'menu' ? GROUND : 0);
 
     const k = canvas.width / 1600;
     ctx.setTransform(k, 0, 0, k, 0, 0);
@@ -677,13 +881,14 @@
     ctx.save();
     if (!calm.matches && shake > .5) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
     if (fight) drawFight(moving);
-    else if (mode === 'build') drawBuild(moving);
+    else if (mode === 'draft') drawDraft();
+    else if (mode === 'build') drawBuild();
     else drawArena(demo, moving, false);
     ctx.restore();
     if (flash > 0 && !calm.matches) box(0, 0, 1600, 900, 0, `rgba(255,246,224,${flash * .7})`);
     requestAnimationFrame(frame);
   }
-  window.couchBrawl = {debug: () => ({mode, round, wins, clock, grids, builders, fight, deck, arena, chaos, boss, stage, lives})};
+  window.couchBrawl = {debug: () => ({mode, round, wins, clock, machines, pilots, queue, deck, fight, arena, chaos, game, stage, lives, draft, lenses})};
   show('menu');
   requestAnimationFrame(frame);
 })();

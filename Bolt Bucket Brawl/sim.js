@@ -68,6 +68,14 @@
     return BOSSES[n].rows.flatMap(row => [...row].map(code => CODES[code] ? {type: CODES[code], dir: 2, owner: 'boss'} : null));
   }
 
+  // Rarer copies of a part are tougher and hit harder; `boost` scales what it does.
+  const TIERS = [
+    {name: 'Common', boost: 1, odds: 58},
+    {name: 'Rare', boost: 1.3, odds: 27},
+    {name: 'Epic', boost: 1.65, odds: 11},
+    {name: 'Legendary', boost: 2.2, odds: 4},
+  ];
+
   const at = (x, y) => y * COLS + x;
   const inside = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS;
 
@@ -98,17 +106,29 @@
     grid.forEach((c, i) => { if (c && !seen.has(i)) grid[i] = null; });
   }
 
-  function place(grid, x, y, type, dir = 0, owner = null) {
+  // key: which controller button (0 A, 1 B, 2 X, 3 Y) fires the gadget.
+  function place(grid, x, y, type, dir = 0, owner = null, key = 0, tier = 0) {
     if (!canPlace(grid, x, y, type)) return false;
     if (type === 'wrench') { grid[at(x, y)] = null; prune(grid); }
-    else grid[at(x, y)] = {type, dir, owner};
+    else grid[at(x, y)] = {type, dir, owner, key, tier};
     return true;
   }
 
-  function deal(count, random = Math.random) {
+  // `luck` (0 and up) shifts the odds towards the rarer tiers as a match goes on.
+  function deal(count, random = Math.random, luck = 0) {
     const bag = Object.entries(PIECES).flatMap(([id, p]) => Array(p.weight).fill(id));
-    const box = Array.from({length: count}, () => bag[Math.floor(random() * bag.length)]);
-    if (count > 1) { box[0] = 'wheel'; box[1] = 'frame'; }   // always something sensible to take
+    const odds = TIERS.map((t, i) => t.odds * (1 + luck * i * .25));
+    const sum = odds.reduce((total, n) => total + n, 0);
+    const roll = () => {
+      let left = random() * sum;
+      const tier = odds.findIndex(n => (left -= n) < 0);
+      return Math.max(0, tier);
+    };
+    const box = Array.from({length: count}, () => {
+      const type = bag[Math.floor(random() * bag.length)];
+      return {type, tier: type === 'wrench' ? 0 : roll()};
+    });
+    if (count > 1) { box[0].type = 'wheel'; box[1].type = 'frame'; }   // always something sensible to take
     return box;
   }
 
@@ -116,7 +136,7 @@
   const makePart = (type, team, more) => {
     const spec = PIECES[type];
     return {type, team, dir: 0, owner: null, gx: 0, gy: 0, lx: 0, ly: 0, x: 0, y: 0, m: spec.mass, r: spec.r ?? HALF, round: spec.r !== undefined,
-      hp: spec.hp, max: spec.hp, ready: 0, thrust: 0, hurt: 0, swung: -9, ground: 0, spin: 0, ...more};
+      hp: spec.hp, max: spec.hp, tier: 0, boost: 1, ready: 0, thrust: 0, hurt: 0, swung: -9, ground: 0, spin: 0, ...more};
   };
 
   // Recentres a body on its parts' centre of mass, keeping every part where it is.
@@ -148,32 +168,43 @@
   }
 
   // ---------- the fight ----------
-  // options: arena, chaos, and per-team hp / core multipliers for bosses.
+  // One grid per machine. options: arena, chaos, sides (who is allied with whom), per-machine hp / core multipliers.
+  // In the fight, a part's `team` is its machine and sides[team] is the alliance it fights for.
   function createFight(grids, options = {}) {
-    const arena = ARENAS[options.arena ?? 'yard'];
-    const state = {time: 0, owed: 0, parts: [], bodies: [], ropes: [], walls: options.arena === 'sumo' ? [-4, W + 4] : [0, W], wallSpeed: 0, winner: null, over: false, events: [], dealt: {},
+    const arena = ARENAS[options.arena ?? 'yard'], n = grids.length, w = n > 2 ? 48 : W, k = w / W;
+    const sumo = options.arena === 'sumo';
+    const state = {time: 0, owed: 0, parts: [], bodies: [], ropes: [], w, walls: sumo ? [-4, w + 4] : [0, w], wallSpeed: 0, winner: null, over: false, events: [], dealt: {},
+      sides: options.sides ?? grids.map((grid, i) => i),
       arena: options.arena ?? 'yard', chaos: options.chaos ?? null, gravity: GRAVITY * (arena.gravity ?? 1), grip: arena.grip ?? 1,
-      floor: [...(arena.floor ?? [-9, W + 9])], random: options.random ?? Math.random, drop: 2,
-      statics: (arena.statics ?? []).map(([x, y, r]) => ({x, y, r, round: true, bouncy: arena.bouncy}))};
+      floor: arena.floor ? [arena.floor[0], w - arena.floor[0]] : [-9, w + 9], random: options.random ?? Math.random, drop: 2,
+      statics: (arena.statics ?? []).map(([x, y, r]) => ({x: x * k, y, r, round: true, bouncy: arena.bouncy}))};
     state.cores = [];
+    state.total = [];
     grids.forEach((grid, team) => {
+      // The first half of the machines line up on the left, the rest on the right, outermost first and last.
+      const right = team >= n / 2, rank = right ? n - 1 - team : team;
       const used = grid.map((c, i) => c ? i : null).filter(i => i !== null);
       const columns = used.map(i => i % COLS);
-      const margin = options.arena === 'sumo' ? 7 : 2;
-      const left = team ? W - margin - Math.max(...columns) : margin - Math.min(...columns);
+      const margin = (sumo ? 7 : 2) + rank * (sumo ? 8 : 10);
+      const left = right ? w - margin - Math.max(...columns) : margin - Math.min(...columns);
       const top = FLOOR - Math.max(...used.map(i => Math.floor(i / COLS) + (PIECES[grid[i].type].r ?? HALF)));
       const parts = used.map(i => {
         const cell = grid[i], gx = i % COLS, gy = Math.floor(i / COLS);
-        return makePart(cell.type, team, {dir: cell.dir, owner: cell.owner, gx, gy, lx: left + gx, ly: top + gy});
+        const tier = cell.tier ?? 0, boost = TIERS[tier].boost;
+        const part = makePart(cell.type, team, {dir: cell.dir, key: cell.key ?? 0, owner: cell.owner, tier, boost, gx, gy, lx: left + gx, ly: top + gy});
+        part.hp = part.max = part.max * boost;
+        if (cell.type === 'anvil') part.m *= boost;
+        return part;
       });
       for (const p of parts) p.hp = p.max = p.max * (options.hp?.[team] ?? 1) * (p.type === 'core' ? options.core?.[team] ?? 1 : 1);
       const body = makeBody(parts, {main: true});
       weigh(body);
       state.bodies.push(body);
       state.cores[team] = parts.find(p => p.type === 'core');
+      state.total[team] = parts.length;
       for (const p of parts) {
         if (p.type !== 'flail') continue;
-        const ball = makePart('ball', team, {lx: p.x, ly: p.y - .9, owner: p.owner});
+        const ball = makePart('ball', team, {lx: p.x, ly: p.y - .9, owner: p.owner, tier: p.tier, boost: p.boost});
         const swinging = makeBody([ball], {anchor: p});
         weigh(swinging);
         state.bodies.push(swinging);
@@ -181,9 +212,20 @@
       }
     });
     state.parts = state.bodies.flatMap(b => b.parts);
-    state.total = [0, 1].map(t => state.parts.filter(p => p.team === t && p.type !== 'ball').length);
-    if (state.chaos === 'beach') loose(state, 'beach', 0, W / 2, 6);
+    if (state.chaos === 'beach') loose(state, 'beach', 0, w / 2, 6);
     return state;
+  }
+
+  const allied = (state, a, b) => state.sides[a] === state.sides[b];
+  // The nearest living enemy core: what a machine drives and swings towards.
+  function foe(state, team) {
+    const me = state.cores[team];
+    let best = null;
+    for (const [other, core] of state.cores.entries()) {
+      if (allied(state, team, other) || core.hp <= 0) continue;
+      if (!best || Math.abs(core.x - me.x) < Math.abs(best.x - me.x)) best = core;
+    }
+    return best ?? {x: state.w / 2, y: me.y};
   }
 
   // A one-part body that belongs to nobody's bot: spuds, falling chickens, the beach ball.
@@ -212,7 +254,7 @@
     if (part.hp > 0) return;
     state.dirty = true;
     state.events.push({type: part.type === 'bomb' ? 'boom' : 'break', part, x: part.x, y: part.y});
-    if (part.type === 'bomb') explode(state, part.x, part.y, 85, part);
+    if (part.type === 'bomb') explode(state, part.x, part.y, 85 * part.boost, part);
   }
 
   function explode(state, x, y, power, source) {
@@ -261,7 +303,7 @@
     let best = null, range = reach;
     for (const q of state.parts) {
       const d = Math.hypot(q.x - p.x, q.y - p.y);
-      if (q.team !== p.team && q.body.main && d < range && (!cone || aimed(p, q.x, q.y) > cone)) { best = q; range = d; }
+      if (!allied(state, p.team, q.team) && q.body.main && d < range && (!cone || aimed(p, q.x, q.y) > cone)) { best = q; range = d; }
     }
     return best;
   }
@@ -269,17 +311,17 @@
   function fire(state, p) {
     const spec = PIECES[p.type];
     if (!spec.fire || p.ready > state.time || !attached(state, p) || stunned(state, p.body)) return;
-    p.ready = state.time + spec.fire;
+    p.ready = state.time + spec.fire / Math.sqrt(p.boost);
     p.swung = state.time;
     const angle = facing(p), ux = Math.cos(angle), uy = Math.sin(angle), body = p.body;
     const event = {type: p.type, part: p, x: p.x, y: p.y};
     state.events.push(event);
-    if (p.type === 'rocket') { p.thrust = state.time + .9; return; }
-    if (p.type === 'shield') { body.shield = state.time + 1.6; return; }
-    if (p.type === 'spring') { body.vy -= 13; body.vx += Math.sign(state.cores[1 - p.team].x - p.x) * 3; return; }
+    if (p.type === 'rocket') { p.thrust = state.time + .9 * p.boost; return; }
+    if (p.type === 'shield') { body.shield = state.time + 1.6 * p.boost; return; }
+    if (p.type === 'spring') { body.vy -= 13 * (1 + p.tier * .12); body.vx += Math.sign(foe(state, p.team).x - p.x) * 3; return; }
     if (p.type === 'cannon') {
       const spud = loose(state, 'shot', p.team, p.x + ux * .9, p.y + uy * .9 - .1, {from: body, until: state.time + 3});
-      spud.parts[0].owner = p.owner;
+      Object.assign(spud.parts[0], {owner: p.owner, tier: p.tier, boost: p.boost});
       spud.vx = ux * 26; spud.vy = uy * 26 - 4;
       impulse(body, p.x, p.y, -ux * 14, -uy * 14);
       return;
@@ -288,29 +330,29 @@
       const q = p.type === 'zapper' ? nearest(state, p, 8) : nearest(state, p, 12, .6);
       if (!q) { p.ready = state.time + .6; event.type = 'miss'; return; }
       event.tx = q.x; event.ty = q.y;
-      if (p.type === 'zapper') { q.body.stun = state.time + 1.2; damage(state, q, 22, q.x, q.y, p.owner); }
+      if (p.type === 'zapper') { q.body.stun = state.time + 1.2 * p.boost; damage(state, q, 22 * p.boost, q.x, q.y, p.owner); }
       else {
-        state.ropes.push({from: p, to: q, length: Math.hypot(q.x - p.x, q.y - p.y), until: state.time + 2.2, reel: 5});
-        damage(state, q, 10, q.x, q.y, p.owner);
+        state.ropes.push({from: p, to: q, length: Math.hypot(q.x - p.x, q.y - p.y), until: state.time + 2.2 * p.boost, reel: 5 * p.boost});
+        damage(state, q, 10 * p.boost, q.x, q.y, p.owner);
       }
       return;
     }
     if (p.type === 'flail') {
-      const toward = Math.sign(state.cores[1 - p.team].x - p.x) || 1;
+      const toward = Math.sign(foe(state, p.team).x - p.x) || 1;
       for (const rope of state.ropes) if (rope.from === p) { rope.to.body.vx += toward * 15; rope.to.body.vy -= 15; }
       return;
     }
     const reach = {glove: 3.8, flipper: 2.6, hammer: 3}[p.type], seen = new Set();
     for (const q of state.parts) {
       const d = Math.hypot(q.x - p.x, q.y - p.y);
-      if (q.body === body || q.team === p.team && q.body.main || d > reach) continue;
+      if (q.body === body || allied(state, p.team, q.team) && q.body.main || d > reach) continue;
       // The mallet comes over the top, so it also catches things above and ahead.
       const lined = p.type === 'hammer' ? aimed(p, q.x, p.y) > .5 && q.y < p.y + 1.5 : aimed(p, q.x, q.y) > .6;
       if (!lined) continue;
-      damage(state, q, {glove: 16, flipper: 8, hammer: 34}[p.type], q.x, q.y, p.owner);
+      damage(state, q, {glove: 16, flipper: 8, hammer: 34}[p.type] * p.boost, q.x, q.y, p.owner);
       if (seen.has(q.body)) continue;
       seen.add(q.body);
-      const heft = Math.min(q.body.mass, 16);
+      const heft = Math.min(q.body.mass, 16) * (1 + p.tier * .12);
       if (p.type === 'glove') { impulse(q.body, q.x, q.y, ux * 13 * heft, (uy * 13 - 4) * heft); impulse(body, p.x, p.y, -ux * 3 * body.mass, 0); }
       else if (p.type === 'flipper') impulse(q.body, q.x, q.y, ux * 6 * heft, (uy * 6 - 15) * heft);
       else impulse(q.body, q.x, q.y, ux * 4 * heft, 11 * heft);
@@ -386,11 +428,14 @@
   }
 
   // ---------- the step ----------
-  // controls: {ownerId: {x, fire}}. Call with any dt; physics runs in fixed substeps.
+  // controls: {ownerId: {x, keys: {button: pressed}, fire}}; `fire` sets off everything (CPUs). Call with any dt; physics runs in fixed substeps.
   function step(state, controls, dt) {
     state.events = [];
     state.owed += Math.min(dt, .1);
-    for (const p of state.parts) if (p.owner !== null && controls[p.owner]?.fire) fire(state, p);
+    for (const p of state.parts) {
+      const control = p.owner !== null && controls[p.owner];
+      if (control && (control.fire || control.keys?.[p.key ?? 0])) fire(state, p);
+    }
     while (state.owed >= SUB) { state.owed -= SUB; substep(state, controls); }
     return state.events;
   }
@@ -406,34 +451,34 @@
     for (const p of state.parts) {
       p.drive = 0;
       if (!attached(state, p)) continue;
-      const body = p.body, foe = state.cores[1 - p.team];
-      if (p.type === 'balloon') impulse(body, p.x, p.y, 0, -52 * SUB);
+      const body = p.body;
+      if (p.type === 'balloon') impulse(body, p.x, p.y, 0, -52 * p.boost * SUB);
       if (p.thrust > state.time) impulse(body, p.x, p.y, Math.cos(facing(p)) * 260 * SUB, Math.sin(facing(p)) * 260 * SUB);
       if (p.type === 'magnet') {
         for (const other of state.bodies) {
           const dx = p.x - other.x, d = Math.hypot(dx, p.y - other.y);
-          if (other.team !== p.team && other.main && d < 8 && d > 1) { other.vx += dx / d * 8 * SUB; body.vx -= dx / d * 3 * SUB; }
+          if (!allied(state, p.team, other.team) && other.main && d < 8 && d > 1) { other.vx += dx / d * 8 * p.boost * SUB; body.vx -= dx / d * 3 * SUB; }
         }
       }
       if (p.type === 'fan') {
         const ux = Math.cos(facing(p)), uy = Math.sin(facing(p));
         for (const other of state.bodies) {
-          if (other === body || other.team === p.team && other.main || Math.hypot(other.x - p.x, other.y - p.y) > 7 || aimed(p, other.x, other.y) < .7) continue;
-          other.vx += ux * 26 * SUB; other.vy += uy * 26 * SUB - 4 * SUB;
+          if (other === body || allied(state, p.team, other.team) && other.main || Math.hypot(other.x - p.x, other.y - p.y) > 7 || aimed(p, other.x, other.y) < .7) continue;
+          other.vx += ux * 26 * p.boost * SUB; other.vy += uy * 26 * p.boost * SUB - 4 * SUB;
           impulse(body, p.x, p.y, -ux * 9 * SUB, -uy * 9 * SUB);
         }
       }
       if (p.type === 'toolkit') {
-        for (const q of body.parts) if (q.hp < q.max && Math.abs(q.gx - p.gx) <= 1 && Math.abs(q.gy - p.gy) <= 1) q.hp = Math.min(q.max, q.hp + 5 * SUB);
+        for (const q of body.parts) if (q.hp < q.max && Math.abs(q.gx - p.gx) <= 1 && Math.abs(q.gy - p.gy) <= 1) q.hp = Math.min(q.max, q.hp + 5 * p.boost * SUB);
       }
       if (!wheelish(p) || state.over || stunned(state, body)) continue;
       const stick = controls[p.owner]?.x ?? 0;
       // Charge, then back off for another run-up.
-      const auto = (Math.sign(foe.x - state.cores[p.team].x) || 1) * (state.time % 3.6 < 2.7 ? 1 : -.8);
+      const auto = (Math.sign(foe(state, p.team).x - state.cores[p.team].x) || 1) * (state.time % 3.6 < 2.7 ? 1 : -.8);
       // Left to itself a bot brakes at the edge of the platform; a player's stick can still drive it off.
       const ledge = auto < 0 ? body.x - state.floor[0] : state.floor[1] - body.x;
       const want = Math.abs(stick) > .4 ? Math.sign(stick) : ledge < 3.5 ? -auto * .5 : auto;
-      p.drive = want * (p.type === 'monster' ? 9 : 10) * (state.chaos === 'turbo' ? 1.7 : 1);
+      p.drive = want * (p.type === 'monster' ? 9 : 10) * (1 + p.tier * .12) * (state.chaos === 'turbo' ? 1.7 : 1);
       p.spin += p.drive * SUB * 2;
       // Spinning wheels in the air tip the bot, which is how a flipped one rolls back.
       if (p.ground < state.time) body.w -= want * 1.4 * SUB * (state.gravity / GRAVITY);
@@ -444,7 +489,7 @@
       body.stuck = Math.cos(body.a) < .35 && Math.abs(body.w) < 2.5 ? (body.stuck ?? 0) + SUB : 0;
       if (body.stuck > 1.4) {
         body.stuck = 0;
-        body.vy = -14; body.vx = (W / 2 - body.x) * .3; body.w = -Math.atan2(body.s, body.c) / (25 / state.gravity);   // just enough spin to land level
+        body.vy = -14; body.vx = (state.w / 2 - body.x) * .2; body.w = -Math.atan2(body.s, body.c) / (25 / state.gravity);   // just enough spin to land level
         state.events.push({type: 'hop', x: body.x, y: body.y});
       }
     }
@@ -453,8 +498,8 @@
   // Things that fall out of the sky, spuds that expire and whatever drops in the lava.
   function weather(state) {
     if ((state.chaos === 'meteors' || state.chaos === 'chickens') && !state.over && state.time > state.drop) {
-      const x = 3 + state.random() * (W - 6);
-      if (state.chaos === 'chickens') { state.drop = state.time + .9; loose(state, 'chicken', 0, x, 1); }
+      const x = 3 + state.random() * (state.w - 6);
+      if (state.chaos === 'chickens') { state.drop = state.time + .9 * W / state.w; loose(state, 'chicken', 0, x, 1); }
       else { state.drop = state.time + 2.4; const rock = loose(state, 'shot', 0, x, 1, {meteor: true, until: state.time + 6}); rock.vx = (state.random() - .5) * 6; rock.vy = 8; }
     }
     for (const body of state.bodies) {
@@ -560,14 +605,14 @@
 
   // What a does to b on contact.
   function strike(state, a, b, closing, k) {
-    const foes = a.team !== b.team || !b.body.main;
+    const foes = !allied(state, a.team, b.team) || !b.body.main;
     if (!foes) return;
     const live = attached(state, a);
-    if (live && a.type === 'saw') damage(state, b, 70 * aimed(a, k.x, k.y) * SUB, k.x, k.y, a.owner);
+    if (live && a.type === 'saw') damage(state, b, 70 * a.boost * aimed(a, k.x, k.y) * SUB, k.x, k.y, a.owner);
     damage(state, b, (state.time > SUDDEN ? 26 : 3) * SUB, k.x, k.y);   // grinding
     if (closing < 3.5 || b.hurt > state.time) return;
     b.hurt = state.time + .2;
-    const sharp = live && a.type === 'spike' ? 1 + 3.5 * aimed(a, k.x, k.y) : a.type === 'ball' ? 1.5 : a.type === 'shot' ? 1.2 : 1;
+    const sharp = live && a.type === 'spike' ? 1 + 3.5 * a.boost * aimed(a, k.x, k.y) : a.type === 'ball' ? 1.5 * a.boost : a.type === 'shot' ? 1.2 * a.boost : 1;
     const weight = body => body.parts.reduce((mass, p) => mass - (p.type === 'anvil' ? p.m : 0), body.mass);   // dead weight adds no punch
     const heft = Math.max(.7, Math.min(1.5, .5 + .5 * weight(a.body) / weight(b.body)));
     damage(state, b, Math.min(closing - 3, 14) * 5 * sharp * heft * (a.type === 'beach' ? .3 : 1), k.x, k.y, a.owner);
@@ -613,12 +658,13 @@
   function substep(state, controls) {
     state.time += SUB;
     if (state.time > SUDDEN && state.arena === 'sumo') {   // the platform crumbles instead
-      const inset = 6 + Math.min(7, (state.time - SUDDEN) * .5);
-      state.floor = [inset, W - inset];
+      const inset = 6 + Math.min(state.w / 2 - 9, (state.time - SUDDEN) * .5 * state.w / W);
+      state.floor = [inset, state.w - inset];
     } else if (state.time > SUDDEN) {   // the walls close in so nobody can hide
-      const inset = Math.min(11, (state.time - SUDDEN) * .9);
-      state.wallSpeed = inset < 11 ? .9 : 0;
-      state.walls = [inset, W - inset];
+      const most = state.w / 2 - 5, pace = .9 * state.w / W;
+      const inset = Math.min(most, (state.time - SUDDEN) * pace);
+      state.wallSpeed = inset < most ? pace : 0;
+      state.walls = [inset, state.w - inset];
     }
     for (const rope of state.ropes) if (rope.reel) rope.length = Math.max(2, rope.length - rope.reel * SUB);
     weather(state);
@@ -647,13 +693,18 @@
     return {core: Math.max(0, state.cores[team].hp) / state.cores[team].max, body: mine.length / state.total[team]};
   }
 
+  // The winner is a side. Last side with a living core takes it; at the bell, the one with most left.
   function judge(state) {
-    const dead = state.cores.map(c => c.hp <= 0);
+    const alive = [...new Set(state.sides.filter((side, team) => state.cores[team].hp > 0))];
     let winner = null;
-    if (dead[0] || dead[1]) winner = dead[0] && dead[1] ? -1 : dead[0] ? 1 : 0;
+    if (alive.length <= 1) winner = alive[0] ?? -1;
     else if (state.time >= LIMIT) {
-      const [a, b] = [0, 1].map(t => { const h = health(state, t); return h.core * 2 + h.body; });
-      winner = Math.abs(a - b) < .001 ? -1 : a > b ? 0 : 1;
+      const scores = alive.map(side => [side, state.sides.reduce((sum, other, team) => {
+        if (other !== side || state.cores[team].hp <= 0) return sum;
+        const h = health(state, team);
+        return sum + h.core * 2 + h.body;
+      }, 0)]).sort((a, b) => b[1] - a[1]);
+      winner = scores[0][1] - scores[1][1] < .001 ? -1 : scores[0][0];
     }
     if (winner === null) return;
     state.over = true;
@@ -661,7 +712,7 @@
     state.events.push({type: 'over', winner});
   }
 
-  const api = {ARENAS, CHAOS, BOSSES, bossGrid, COLS, ROWS, W, FLOOR, LIMIT, SUDDEN, PIECES, DIRS, newGrid, canPlace, place, prune, deal, createFight, step, health, attached};
+  const api = {TIERS, ARENAS, CHAOS, BOSSES, bossGrid, COLS, ROWS, W, FLOOR, LIMIT, SUDDEN, PIECES, DIRS, newGrid, canPlace, place, prune, deal, createFight, step, health, attached, allied, foe};
   if (typeof module !== 'undefined') module.exports = api;
   else window.brawl = api;
 })();
