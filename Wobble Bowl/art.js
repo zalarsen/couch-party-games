@@ -199,6 +199,14 @@
         box(.25, 1.2, .25, '#6e4630', g, -1.7, 2.4, 0).rotation.z = .6;
         box(.3, .12, .4, '#ff6f9f', g, 2.25, 1.95, 0); box(.35, 1, 1.65, c, g, .55, 1.75, 0); googly(g, 1.75, 2.9, .34);
       },
+      hamster(g, c) {
+        orb(1.35, '#e9a75c', g, -.3, 1.7, 0, 1).scale.set(1.15, .95, 1.05);
+        orb(.95, '#fff1dc', g, .35, 1.35, 0, 1);
+        orb(.9, '#e9a75c', g, 1, 2.35, 0, 1);
+        for (const z of [-.6, .6]) { orb(.5, '#fff1dc', g, 1.35, 1.95, z, 1); orb(.3, '#e9a75c', g, .75, 3.15, z, 1); orb(.17, '#ff9fc0', g, .9, 3.15, z, 1); orb(.25, '#ff9fc0', g, 1.6, 1.05, z * .8); }
+        orb(.13, '#ff6f9f', g, 1.95, 2.25, 0); box(.12, .3, .3, '#ffffff', g, 1.95, 1.9, 0);
+        orb(.22, c, g, -1.85, 1.6, 0); box(.35, .35, 2, c, g, .3, 2.15, 0); googly(g, 1.65, 2.6, .4);
+      },
       frog(g, c) {
         orb(1.45, '#62c554', g, 0, 1.45, 0, 1).scale.set(1.15, .72, 1);
         box(.9, .14, 1.5, '#2f6f2a', g, 1.45, 1.3, 0);
@@ -289,21 +297,37 @@
 
     // ---------- the jelly ball ----------
     const ballGroup = group(scene);
-    let ballBase, ballMesh, ballRadius = 0;
-    function buildBall(r) {
+    let ballMesh, ballRadius = 0, ballStyle = '';
+    // Each kind of ball looks the part: stripes of colour, and how shiny or see-through it is.
+    const STYLES = {
+      jelly: [['#ff6f9f', '#ffd35c', '#7ee081', '#b58cff'], .08, .85],
+      giant: [['#ff6f9f', '#ffd35c', '#7ee081', '#b58cff'], .08, .85],
+      gum: [['#ff5cae', '#ff85c2', '#ff5cae', '#ff85c2'], .2, 1],
+      bean: [['#b23a2e', '#d9583f', '#8f2a22', '#d9583f'], .35, 1],
+      heavy: [['#3c3c52', '#2a2a3c', '#4a4a62', '#2a2a3c'], .3, 1],
+      soap: [['#bdeaff', '#e9fbff', '#a5dcff', '#ffffff'], .05, .95],
+      beach: [['#ff4d5e', '#ffffff', '#2f9bff', '#ffd35c'], .6, 1],
+      super: [['#b6ff3d', '#ff3dd4', '#b6ff3d', '#ff3dd4'], .1, 1],
+    };
+    function buildBall(r, style) {
+      const [stripes, roughness, opacity] = STYLES[style] ?? STYLES.jelly;
+      ballStyle = style;
       ballGroup.clear();
       ballRadius = r;
-      const geometry = new THREE.IcosahedronGeometry(r, 3);
-      ballBase = geometry.attributes.position.array.slice();
-      const colors = new Float32Array(ballBase.length);
-      const palette = ['#ff6f9f', '#ffd35c', '#7ee081', '#b58cff'].map(c => new THREE.Color(c));
-      for (let i = 0; i < colors.length; i += 9) {
-        const x = ballBase[i], z = ballBase[i + 2];
-        const c = palette[Math.floor((Math.atan2(z, x) / Math.PI + 1) * 4) % 4];
-        for (let v = 0; v < 3; v++) colors.set([c.r, c.g, c.b], i + v * 3);
-      }
+      // One vertex per point of the sim's skin, so the mesh is exactly the shape cars collide with.
+      const geometry = new THREE.BufferGeometry();
+      const colors = new Float32Array(sim.DIRS.length * 3);
+      const palette = stripes.map(c => new THREE.Color(c));
+      sim.DIRS.forEach(([x, , z], i) => {
+        const at = (Math.atan2(z, x) / Math.PI + 1) * 2 % 4, c = palette[at | 0].clone().lerp(palette[(at | 0) + 1 & 3], Math.max(0, at % 1 * 3 - 2));
+        colors.set([c.r, c.g, c.b], i * 3);
+      });
+      geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(sim.DIRS.length * 3), 3));
       geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-      ballMesh = mesh(geometry, new THREE.MeshStandardMaterial({vertexColors: true, roughness: .35, flatShading: true}), ballGroup);
+      geometry.setIndex(sim.FACES.flat());
+      ballMesh = mesh(geometry, new THREE.MeshStandardMaterial({vertexColors: true, roughness, flatShading: style === 'beach', transparent: true, opacity}), ballGroup);
+      ballMesh.frustumCulled = false;
+      ballMesh.userData.opacity = opacity;
     }
     const face = group(scene);
     for (const t of [-.7, .7]) {
@@ -384,7 +408,7 @@
       if (state.map !== groundMap) buildGround(state.map);
       for (const g of pads.splice(0)) scene.remove(g.parent);
       for (const pad of state.pads) pads.push(padMesh(pad));
-      if (!ballRadius) buildBall(2.4);
+      if (ballStyle !== state.options.ball) buildBall(2.4, state.options.ball);
       for (const f of follow) f.fresh = true;
     }
 
@@ -436,7 +460,7 @@
         const shape = {squish: car.squish + bob - v.shout * .35, stretch: car.stretch, fold: car.fold, lean: car.lean};
         // A quiver warns that the ride is about to fold.
         // The faster it goes and the harder it was just shaken, the more it ripples.
-        const slosh = Math.min(.24, Math.abs(speed) * .004 + (Math.abs(car.squishV) + Math.abs(car.stretchV) + Math.abs(car.leanV)) * .016);
+        const slosh = Math.min(.45, .03 + Math.abs(speed) * .007 + (Math.abs(car.squishV) + Math.abs(car.stretchV) + Math.abs(car.leanV)) * .03);
         const ripple = slosh + (car.strain > .6 ? (car.strain - .6) * .3 : 0) + (car.folded ? .12 : 0) + ((state.mod?.key ?? state.mod) === 'noodle' ? .14 : 0);
         for (const part of v.soft) {
           const array = part.attribute.array, base = part.base;
@@ -464,35 +488,34 @@
         treat.position.y = Math.sin(time * 3 + i) * .18;
         treat.parent.position.y = sim.heightAt(state.map, pad.x, pad.z);
       });
-      // Jelly: every vertex follows the sim's soft points, plus a little ripple while they move.
-      const p = ballMesh.geometry.attributes.position, array = p.array, size = b.r / ballRadius;
-      const pace = Math.hypot(b.vx, b.vy, b.vz);
-      const wobble = Math.min(.17, b.dent.reduce((sum, d) => sum + Math.abs(d), 0) * .03 + pace * .0022);
+      // Goo: every vertex is a point of the sim's skin, plus a little ripple while it moves.
+      // Swallowing someone, it turns see-through so you can watch them in there.
+      const gulp = b.gulp ? Math.sin(Math.PI * Math.min(1, b.gulp.t / b.gulp.time) * .85 + .25) : 0;
+      ballMesh.material.opacity = b.gulp ? .5 : ballMesh.userData.opacity;
+      ballMesh.material.depthWrite = !b.gulp;
+      const p = ballMesh.geometry.attributes.position, array = p.array;
+      const pace = Math.hypot(b.vx, b.vy, b.vz), soft = Math.min(1, 40 / b.kind.stiff);
+      const wobble = Math.min(.12, b.squish * .08 + pace * .002) * soft;
       // A moving ball draws out into a droplet along the way it is going.
-      const drawn = Math.min(.32, pace * .009), ux0 = pace ? b.vx / pace : 0, uy0 = pace ? b.vy / pace : 0, uz0 = pace ? b.vz / pace : 0;
-      const spun = Math.cos(ballGroup.rotation.y + (b.spin || 0) * dt), spunZ = Math.sin(ballGroup.rotation.y + (b.spin || 0) * dt);
-      // The way it is going, seen from inside the spinning ball.
-      const mx = ux0 * spun - uz0 * spunZ, mz = ux0 * spunZ + uz0 * spun;
-      // The side the jelly middle has swung to bulges out.
-      const lx = (b.sx || 0) * spun - (b.sz || 0) * spunZ, lz = (b.sx || 0) * spunZ + (b.sz || 0) * spun;
-      ballGroup.rotation.y += (b.spin || 0) * dt;
-      const turn = ballGroup.rotation.y, c = Math.cos(turn), s = Math.sin(turn);
-      for (let i = 0; i < array.length; i += 3) {
-        const x = ballBase[i], y = ballBase[i + 1], z = ballBase[i + 2];
-        const ux = x / ballRadius, uy = y / ballRadius, uz = z / ballRadius;
-        // Dents are in world space and the ball is spinning, so turn the direction first.
-        const dent = sim.dentAt(b, ux * c + uz * s, uy, -ux * s + uz * c);
-        const k = size * (1 + dent / b.r) * (1 + wobble * Math.sin(x * 2.1 + time * 17) * Math.sin(z * 1.7 + y * 2.3 + time * 13));
-        const bulge = 1 + Math.max(-.2, Math.min(.3, (ux * lx + uy * (b.sy || 0) + uz * lz) * .16));
-        const along = (x * mx + y * uy0 + z * mz) * k, narrow = 1 - drawn * .4, pull = along * (1 + drawn - narrow);
-        array[i] = (x * k * narrow + mx * pull) * bulge; array[i + 1] = (y * k * narrow + uy0 * pull) * bulge; array[i + 2] = (z * k * narrow + mz * pull) * bulge;
-      }
+      const drawn = Math.min(.45, pace * .016) * soft, mx = pace ? b.vx / pace : 0, my = pace ? b.vy / pace : 0, mz = pace ? b.vz / pace : 0;
+      sim.DIRS.forEach(([ux, uy, uz], i) => {
+        const o = i * 3;
+        const k = 1 + wobble * Math.sin(ux * 5 + time * 17) * Math.sin(uz * 4 + uy * 5 + time * 13);
+        const bulge = 1 + Math.max(-.2, Math.min(.3, (ux * (b.sx || 0) + uy * (b.sy || 0) + uz * (b.sz || 0)) * .16));
+        const x = (ux * b.r + b.skin[o]) * k * bulge, y = (uy * b.r + b.skin[o + 1]) * k * bulge, z = (uz * b.r + b.skin[o + 2]) * k * bulge;
+        // The tail stretches out far more than the nose.
+        const along = x * mx + y * my + z * mz, pull = along * drawn * (along < 0 ? 1.3 : .3);
+        array[o] = x * (1 - drawn * .25) + mx * (pull + along * drawn * .25);
+        array[o + 1] = Math.max(sim.heightAt(state.map, b.x, b.z) - b.y, y * (1 - drawn * .25) + my * (pull + along * drawn * .25));
+        array[o + 2] = z * (1 - drawn * .25) + mz * (pull + along * drawn * .25);
+      });
       p.needsUpdate = true;
+      ballMesh.geometry.computeVertexNormals();
       ballGroup.position.set(b.x, b.y, b.z);
       const speed = Math.hypot(b.vx, b.vy, b.vz);
-      mouthO.visible = speed > 24;
+      mouthO.visible = speed > 24 || Boolean(b.gulp);
       const k = b.r / 2.4;
-      face.scale.setScalar(k);
+      face.scale.setScalar(k * (1 + gulp * .5));
       landing.visible = b.y > b.r + 1.5;
       landing.position.set(b.x, sim.heightAt(state.map, b.x, b.z) + .2, b.z);
       landing.scale.setScalar(b.r * (.6 + Math.min(.6, b.y / 25)));

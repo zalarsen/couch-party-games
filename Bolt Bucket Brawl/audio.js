@@ -1,0 +1,56 @@
+'use strict';
+
+// Every sound is synthesised, including the looping junkyard beat.
+window.brawlAudio = () => {
+  let audio, on = true, tune = 'off', next = 0, beat = 0, lastClang = 0;
+  const note = (freq, time, type, volume, delay = 0, end = freq) => { if (on) playGameTone(audio, freq, time, type, volume, delay, Math.max(20, end)); };
+  const chord = (notes, gap, type = 'square', volume = .05) => notes.forEach((f, i) => note(f, gap * 2, type, volume, i * gap));
+  const sounds = {
+    move: () => note(330, .03, 'triangle', .04),
+    grab: () => chord([440, 660, 880], .045),
+    bolt: () => { note(180, .12, 'square', .08, 0, 70); note(900, .05, 'square', .04, .06); },
+    turn: () => note(600, .04, 'square', .04),
+    nope: () => note(130, .18, 'sawtooth', .07, 0, 90),
+    squawk: () => { note(900, .12, 'sawtooth', .07, 0, 1500); note(1300, .14, 'sawtooth', .06, .12, 600); },
+    clang: force => {
+      if (performance.now() - lastClang < 70) return;
+      lastClang = performance.now();
+      const pitch = 150 + Math.random() * 220, loud = Math.min(.09, .03 + force / 600);
+      note(pitch, .1, 'square', loud, 0, pitch * .4); note(pitch * 3.7, .07, 'triangle', loud * .6);
+    },
+    thud: () => note(90, .14, 'sine', .1, 0, 40),
+    break: () => { note(220, .25, 'sawtooth', .09, 0, 40); note(700, .08, 'square', .05, .02, 200); },
+    boom: () => { note(150, .8, 'sawtooth', .16, 0, 22); note(70, .9, 'square', .12, .03, 20); note(900, .2, 'sawtooth', .05, 0, 80); },
+    glove: () => { note(300, .1, 'square', .07, 0, 900); note(110, .12, 'square', .09, .1, 60); },
+    flipper: () => note(200, .25, 'triangle', .12, 0, 1100),
+    hammer: () => { note(500, .12, 'triangle', .07, 0, 200); note(80, .3, 'square', .12, .14, 30); },
+    flail: () => note(160, .35, 'sawtooth', .07, 0, 480),
+    rocket: () => note(90, .9, 'sawtooth', .07, 0, 700),
+    hop: () => note(260, .2, 'triangle', .08, 0, 520),
+    tick: () => note(1000, .05, 'square', .04),
+    ready: () => note(330, .25, 'square', .08),
+    go: () => chord([523, 659, 784, 1046], .07, 'square', .07),
+    win: () => chord([523, 523, 523, 698, 880, 784, 1046], .13),
+    lose: () => chord([392, 349, 311, 233], .2, 'sawtooth'),
+  };
+  const BASS = {build: [110, 0, 110, 131, 0, 110, 98, 0, 87, 0, 87, 104, 0, 98, 82, 0], fight: [82, 82, 164, 82, 98, 82, 147, 82, 73, 73, 147, 73, 87, 98, 110, 123]};
+  return {
+    wake() { try { audio ??= new AudioContext(); audio.resume(); } catch { on = false; } },
+    play(name, value) { sounds[name]?.(value); },
+    music(value) { tune = value; },
+    get on() { return on; },
+    toggle() { on = !on; return on; },
+    // Call every frame: queues the next beat of the loop.
+    tick(now) {
+      if (tune === 'off' || !on || now < next) return;
+      const fight = tune === 'fight', gap = fight ? 150 : 210;
+      next = Math.max(next + gap, now + gap / 2);
+      const freq = BASS[tune][beat % 16];
+      if (freq) note(freq, gap / 1000, 'triangle', .07, 0, freq * .96);
+      if (beat % 4 === 0) note(120, .09, 'sine', fight ? .12 : .07, 0, 40);
+      if (beat % 2) note(5200, .02, 'square', .008);
+      if (fight && beat % 8 === 4) note(1800, .07, 'sawtooth', .018, 0, 300);
+      beat++;
+    },
+  };
+};

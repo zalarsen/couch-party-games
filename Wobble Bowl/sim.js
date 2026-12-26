@@ -1,15 +1,30 @@
 'use strict';
 // Wobble Bowl rules and physics. No DOM, no three.js, so Node can test it.
 // Units are metres and seconds; x runs goal to goal, y is up, z is across the pitch.
-// Everything is soft. The ball is twelve sprung points that dent where it is hit, and collides with its
-// dented shape. Cars have springs for squish, stretch, lean and fold that the physics kicks and art.js bends
+// Everything is soft. The ball is a skin of 162 loose points round its middle: they splat on the floor and
+// walls, wrap round cars and slop about after a hit, and cars collide with the shape they make. Cars have springs for squish, stretch, lean and fold that the physics kicks and art.js bends
 // the model with. Bumpy pitches and chaos cards make it worse.
 (root => {
   const ARENA = {x: 46, z: 30, h: 20, corner: 9, goalW: 9, goalH: 7, goalD: 6};
   const STEP = 1 / 120;
-  const CAR_R = 1.5, BALL_R = 2.4;
+  const CAR_R = 1.5;
+  // Each ball plays differently. hit: how far a touch sends it. kick: how hard it shoves the car back.
+  // Skin: stiff pulls a point home, damp calms it, tension drags neighbours along (ripples), pressure keeps
+  // the volume, limit is how far a point may stray (in radii), give scales how hard a hit slaps it, and
+  // sag is how low the middle sits on the floor (in radii: less is more of a puddle).
+  // gulp: closing speed at which it swallows the car. sticky: it glues to cars. hops: it jumps by itself.
+  const BALLS = {
+    jelly: {r: 2.8, hit: 1.25, kick: .2, gravity: .75, bounce: .66, drag: .24, friction: .3, stiff: 16, damp: .8, tension: 90, pressure: 80, limit: 1.1, give: 1.3, sag: .6, slosh: 1, gulp: 12},
+    heavy: {r: 2, hit: .45, kick: 1.15, gravity: 1.6, bounce: .15, drag: .08, friction: 1.1, stiff: 700, damp: 30, tension: 200, pressure: 300, limit: .05, give: .05, sag: 1, slosh: 0},
+    soap: {r: 2.3, hit: 1.45, kick: .05, gravity: .8, bounce: .5, drag: .01, friction: 0, stiff: 220, damp: 7, tension: 150, pressure: 200, limit: .2, give: .35, sag: .92, slosh: 0, squirt: .7},
+    beach: {r: 4.2, hit: 1.8, kick: .03, gravity: .22, bounce: .85, drag: .9, friction: .5, stiff: 90, damp: 2, tension: 80, pressure: 150, limit: .4, give: .7, sag: .85, slosh: 0},
+    super: {r: 1.6, hit: 1.55, kick: .1, gravity: .95, bounce: .97, drag: .03, friction: .05, stiff: 260, damp: 5, tension: 120, pressure: 200, limit: .35, give: .8, sag: .85, slosh: 0},
+    giant: {r: 4.6, hit: .8, kick: .4, gravity: .8, bounce: .55, drag: .28, friction: .3, stiff: 18, damp: .9, tension: 60, pressure: 80, limit: 1, give: 1.2, sag: .58, slosh: 1, gulp: 16},
+    gum: {r: 2.2, hit: 1, kick: .1, gravity: .9, bounce: .2, drag: .3, friction: 2.5, stiff: 30, damp: 2.2, tension: 35, pressure: 70, limit: 1.4, give: 1, sag: .62, slosh: .5, sticky: true},
+    bean: {r: 2.4, hit: 1.2, kick: .2, gravity: .8, bounce: .75, drag: .15, friction: 1.5, stiff: 55, damp: 1.4, tension: 80, pressure: 130, limit: .8, give: 1.1, sag: .72, slosh: .5, hops: true},
+  };
   const BOTS = ['Sir Honks', 'Butterbean', 'Captain Crumb', 'Noodle', 'Grandma Turbo', 'Pickles', 'Wiggles', 'Dr. Toot'];
-  const RIDES = ['toaster', 'cat', 'tub', 'dog', 'duck', 'frog', 'hotdog', 'pig', 'shoe', 'cheese'];
+  const RIDES = ['toaster', 'cat', 'tub', 'hamster', 'dog', 'duck', 'frog', 'hotdog', 'pig', 'shoe', 'cheese'];
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -37,29 +52,55 @@
     tiny: 'TINY RIDES', noodle: 'WET NOODLES', quake: 'BELLY RUMBLE', beans: 'INFINITE BEANS', backwards: 'BACKWARDS DAY', bouncy: 'BOUNCY CASTLE',
   };
 
-  // The ball's twelve soft points (an icosahedron).
-  const P = 1.618, DIRS = [[0, 1, P], [0, -1, P], [0, 1, -P], [0, -1, -P], [1, P, 0], [-1, P, 0], [1, -P, 0], [-1, -P, 0], [P, 0, 1], [-P, 0, 1], [P, 0, -1], [-P, 0, -1]]
-    .map(v => v.map(n => n / Math.hypot(1, P)));
-  // How far the ball's skin in direction (x, y, z) has moved from a perfect sphere.
+  // The ball's skin: an icosahedron split twice, 162 points and 320 triangles.
+  const {DIRS, FACES, LINKS} = (() => {
+    const P = 1.618034, unit = v => v.map(n => n / Math.hypot(...v));
+    const dirs = [[-1, P, 0], [1, P, 0], [-1, -P, 0], [1, -P, 0], [0, -1, P], [0, 1, P], [0, -1, -P], [0, 1, -P], [P, 0, -1], [P, 0, 1], [-P, 0, -1], [-P, 0, 1]].map(unit);
+    let faces = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+      [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+    for (let split = 0; split < 2; split++) {
+      const seen = new Map();
+      const mid = (a, b) => {
+        const key = a < b ? a + ',' + b : b + ',' + a;
+        if (!seen.has(key)) seen.set(key, dirs.push(unit(dirs[a].map((n, i) => n + dirs[b][i]))) - 1);
+        return seen.get(key);
+      };
+      faces = faces.flatMap(([a, b, c]) => { const ab = mid(a, b), bc = mid(b, c), ca = mid(c, a); return [[a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]]; });
+    }
+    const links = dirs.map(() => new Set());
+    for (const [a, b, c] of faces) for (const [i, j] of [[a, b], [b, c], [c, a]]) { links[i].add(j); links[j].add(i); }
+    return {DIRS: dirs, FACES: faces, LINKS: links.map(set => [...set])};
+  })();
+  const N = DIRS.length;
+  // ball.skin holds each point's offset from a perfect sphere, ball.flow its speed relative to the middle.
+  // How far the ball's surface in direction (x, y, z) has moved from a perfect sphere.
   function dentAt(ball, x, y, z) {
     let sum = 0, total = 0;
-    for (let i = 0; i < 12; i++) {
-      const d = DIRS[i], w = Math.max(0, d[0] * x + d[1] * y + d[2] * z) ** 4;
-      sum += w * ball.dent[i]; total += w;
+    for (let i = 0; i < N; i++) {
+      const d = DIRS[i];
+      let w = d[0] * x + d[1] * y + d[2] * z;
+      if (w < .7) continue;
+      w *= w; w *= w; w *= w;
+      const o = i * 3;
+      sum += w * (ball.skin[o] * d[0] + ball.skin[o + 1] * d[1] + ball.skin[o + 2] * d[2]); total += w;
     }
     return total ? sum / total : 0;
   }
+  // Slap the side facing (x, y, z): it craters, the far side squashes up to meet it, and ripples follow.
   function press(ball, x, y, z, amount) {
-    for (let i = 0; i < 12; i++) {
-      const d = DIRS[i], along = d[0] * x + d[1] * y + d[2] * z;
-      // Push the near side in; the far side bulges out.
-      ball.dentV[i] -= amount * 1.5 * (Math.max(0, along) ** 3 - .25 * Math.max(0, -along) ** 2);
+    const force = amount * 1.5 * ball.kind.give;
+    for (let i = 0; i < N; i++) {
+      const d = DIRS[i], along = d[0] * x + d[1] * y + d[2] * z, crater = Math.max(0, along) ** 4 * 1.4, o = i * 3;
+      ball.flow[o] -= force * (x * along * .7 + d[0] * crater);
+      ball.flow[o + 1] -= force * (y * along * .7 + d[1] * crater);
+      ball.flow[o + 2] -= force * (z * along * .7 + d[2] * crater);
     }
   }
   // The ball's jelly middle is a weight on a spring. A hit leaves it behind, and as it catches up it
   // tugs the whole ball about, so shots surge, sag and weave.
   function slosh(ball, dvx, dvy, dvz) {
-    ball.ux = clamp(ball.ux - dvx * .8, -30, 30); ball.uy = clamp(ball.uy - dvy * .8, -30, 30); ball.uz = clamp(ball.uz - dvz * .8, -30, 30);
+    const k = .8 * ball.kind.slosh;
+    ball.ux = clamp(ball.ux - dvx * k, -30, 30); ball.uy = clamp(ball.uy - dvy * k, -30, 30); ball.uz = clamp(ball.uz - dvz * k, -30, 30);
   }
   function swill(ball, dt) {
     for (const [s, u, v] of [['sx', 'ux', 'vx'], ['sy', 'uy', 'vy'], ['sz', 'uz', 'vz']]) {
@@ -69,10 +110,88 @@
       ball[v] -= pull * .42 * dt;
     }
   }
-  function jiggle(ball, dt) {
-    for (let i = 0; i < 12; i++) {
-      ball.dentV[i] += (-ball.dent[i] * 70 - ball.dentV[i] * 2.8) * dt;
-      ball.dent[i] = clamp(ball.dent[i] + ball.dentV[i] * dt, -ball.r * .6, ball.r * .55);
+  const mean = new Float64Array(N * 3);
+  function jiggle(state, dt) {
+    const b = state.ball, {stiff, damp, tension, pressure, limit} = b.kind, {skin, flow} = b;
+    // While it has someone inside, the whole skin blows up round them.
+    const puff = b.gulp ? b.r * .6 * Math.sin(Math.PI * Math.min(1, b.gulp.t / b.gulp.time) * .85 + .25) : 0;
+    let swell = 0;
+    for (let i = 0; i < N; i++) {
+      const d = DIRS[i], o = i * 3;
+      swell += (skin[o] * d[0] + skin[o + 1] * d[1] + skin[o + 2] * d[2]) / N;
+      for (let k = 0; k < 3; k++) {
+        let sum = 0;
+        for (const j of LINKS[i]) sum += skin[j * 3 + k];
+        mean[o + k] = sum / LINKS[i].length;
+      }
+    }
+    const far = b.r * limit;
+    let squish = 0;
+    for (let i = 0; i < N; i++) {
+      const d = DIRS[i], o = i * 3;
+      for (let k = 0; k < 3; k++) {
+        const home = d[k] * puff;
+        flow[o + k] += ((home - skin[o + k]) * stiff + (mean[o + k] - skin[o + k]) * tension - d[k] * (swell - puff) * pressure - flow[o + k] * damp) * dt;
+        skin[o + k] += flow[o + k] * dt;
+      }
+      // Goo stretches, it does not spike: no point juts far past its neighbours.
+      const jut = Math.hypot(skin[o] - mean[o], skin[o + 1] - mean[o + 1], skin[o + 2] - mean[o + 2]), most = b.r * .22;
+      if (jut > most) for (let k = 0; k < 3; k++) { skin[o + k] = mean[o + k] + (skin[o + k] - mean[o + k]) * most / jut; flow[o + k] *= .97; }
+      // Nor can it be crushed to a leaf: every point stays over half way out from the middle.
+      const thin = b.r * .55 - b.r - (skin[o] * d[0] + skin[o + 1] * d[1] + skin[o + 2] * d[2]);
+      if (thin > 0) for (let k = 0; k < 3; k++) { skin[o + k] += d[k] * thin; flow[o + k] *= .97; }
+      const stray = Math.hypot(skin[o], skin[o + 1], skin[o + 2]);
+      if (stray > far) { for (let k = 0; k < 3; k++) { skin[o + k] *= far / stray; flow[o + k] *= .9; } }
+      squish += Math.min(stray, far) / N;
+    }
+    b.squish = squish;
+    splat(state);
+  }
+  // No point of the skin goes through the floor or a wall: it spreads out flat against them.
+  function splat(state) {
+    const b = state.ball, {skin, flow} = b;
+    const cx = ARENA.x - ARENA.corner, cz = ARENA.z - ARENA.corner;
+    for (let i = 0; i < N; i++) {
+      const d = DIRS[i], o = i * 3;
+      let x = b.x + d[0] * b.r + skin[o], y = b.y + d[1] * b.r + skin[o + 1], z = b.z + d[2] * b.r + skin[o + 2];
+      const floor = y < 5 ? heightAt(state.map, x, z) : 0;
+      if (y < floor) {
+        skin[o + 1] += floor - y; y = floor;
+        if (b.vy + flow[o + 1] < 0) flow[o + 1] = -b.vy;
+        flow[o] *= .96; flow[o + 2] *= .96;
+      } else if (y > ARENA.h) { skin[o + 1] += ARENA.h - y; flow[o + 1] = Math.min(flow[o + 1], -b.vy); }
+      let wx = x, wz = z;
+      if (Math.abs(x) > ARENA.x && !(Math.abs(z) < ARENA.goalW && y < ARENA.goalH)) {
+        // Past the end line and not in a mouth: flat against the wall, or the side of the goal pocket.
+        if (Math.abs(b.x) <= ARENA.x) wx = Math.sign(x) * ARENA.x;
+        else wz = clamp(z, -ARENA.goalW, ARENA.goalW);
+      }
+      wx = clamp(wx, -ARENA.x - ARENA.goalD, ARENA.x + ARENA.goalD);
+      wz = clamp(wz, -ARENA.z, ARENA.z);
+      const dx = Math.abs(wx) - cx, dz = Math.abs(wz) - cz;
+      if (Math.abs(wx) <= ARENA.x && dx > 0 && dz > 0) {
+        const far = Math.hypot(dx, dz);
+        if (far > ARENA.corner) { wx = Math.sign(wx) * (cx + dx / far * ARENA.corner); wz = Math.sign(wz) * (cz + dz / far * ARENA.corner); }
+      }
+      if (wx !== x) { skin[o] += wx - x; flow[o] = -b.vx; }
+      if (wz !== z) { skin[o + 2] += wz - z; flow[o + 2] = -b.vz; }
+    }
+  }
+  // A car pushing into the skin takes it along, so the ball folds itself round the car.
+  function wrapRound(state, car) {
+    const b = state.ball, r = carR(state) * 1.2;
+    const cx = car.x - b.x, cy = car.y + carR(state) * .6 - b.y, cz = car.z - b.z;
+    const gap = Math.hypot(cx, cy, cz);
+    if (gap > b.r * (1 + b.kind.limit) + r) return;
+    for (let i = 0; i < N; i++) {
+      const d = DIRS[i], o = i * 3;
+      const dx = d[0] * b.r + b.skin[o] - cx, dy = d[1] * b.r + b.skin[o + 1] - cy, dz = d[2] * b.r + b.skin[o + 2] - cz;
+      const inside = Math.hypot(dx, dy, dz);
+      if (inside >= r || inside < 1e-6) continue;
+      const nx = dx / inside, ny = dy / inside, nz = dz / inside, out = (r - inside) * .3;
+      b.skin[o] += nx * out; b.skin[o + 1] += ny * out; b.skin[o + 2] += nz * out;
+      const push = (car.vx - b.vx - b.flow[o]) * nx + (car.vy - b.vy - b.flow[o + 1]) * ny + (car.vz - b.vz - b.flow[o + 2]) * nz;
+      if (push > 0) { b.flow[o] += nx * push * .6; b.flow[o + 1] += ny * push * .6; b.flow[o + 2] += nz * push * .6; }
     }
   }
 
@@ -84,7 +203,7 @@
 
   // humans: [{id, name, team, ride}]. Bots fill each side up to `size`.
   function create(humans = [], options = {}) {
-    const opt = {size: 2, minutes: 3, bots: 1, gravity: 'normal', ball: 'normal', map: 'picnic', chaos: 'off', ...options};
+    const opt = {size: 2, minutes: 3, bots: 1, gravity: 'normal', ball: 'jelly', map: 'picnic', chaos: 'off', ...options};
     const maps = Object.keys(MAPS);
     const map = MAPS[opt.map] ? opt.map : maps[Math.random() * maps.length | 0];
     const cars = humans.slice(0, 8).map(h => ({...h, bot: false}));
@@ -99,7 +218,7 @@
       options: opt, map, mod: null, nextMod: 8, scale: 1, cars, score: [0, 0], clock: opt.minutes * 60, overtime: false, phase: 'kickoff', wait: 3.5,
       events: [], time: 0, carry: 0, lastTouch: null,
       pads: PADS.map(p => ({...p})),
-      ball: {r: opt.ball === 'giant' ? 4 : BALL_R, dent: Array(12).fill(0), dentV: Array(12).fill(0)},
+      ball: {kind: BALLS[opt.ball] ?? BALLS.jelly, r: (BALLS[opt.ball] ?? BALLS.jelly).r, skin: new Float64Array(N * 3), flow: new Float64Array(N * 3), squish: 0},
     };
     for (const car of cars) Object.assign(car, {stats: newStats(), input: {}, held: {}});
     kickoff(state);
@@ -109,14 +228,16 @@
   function kickoff(state) {
     const b = state.ball;
     // A nudge so no two kickoffs play out the same.
-    Object.assign(b, {x: 0, y: b.r + heightAt(state.map, 0, 0) + 3, z: 0, vx: 0, vy: 0, vz: (Math.random() - .5) * 4, spin: 0, sx: 0, sy: 0, sz: 0, ux: 0, uy: 0, uz: 0});
-    b.dent.fill(0); b.dentV.fill(0);
+    Object.assign(b, {x: 0, y: b.r + heightAt(state.map, 0, 0) + 3, z: 0, vx: 0, vy: 0, vz: (Math.random() - .5) * 4, spin: 0, sx: 0, sy: 0, sz: 0, ux: 0, uy: 0, uz: 0, gulp: null, stuck: null, hop: 2.5, free: 0, freeId: null, squish: 0});
+    b.skin.fill(0); b.flow.fill(0);
     const spots = [[18, 0], [24, -12], [24, 12], [34, 0]];
     const seen = [0, 0];
     for (const car of state.cars) {
       const [x, z] = spots[seen[car.team]++ % spots.length];
       const side = car.team ? 1 : -1;
-      Object.assign(car, {x: x * side, y: heightAt(state.map, x * side, z * -side), z: z * -side, strain: 0, folded: 0, fold: 0, foldV: 0, lean: 0, leanV: 0, stretch: 0, stretchV: 0, vx: 0, vy: 0, vz: 0, dir: car.team ? Math.PI : 0,
+      // A step to one side or the other, so kickoffs do not replay.
+      const off = z * -side + (Math.random() - .5) * 3;
+      Object.assign(car, {x: x * side, y: heightAt(state.map, x * side, off), z: off, strain: 0, folded: 0, fold: 0, foldV: 0, lean: 0, leanV: 0, stretch: 0, stretchV: 0, vx: 0, vy: 0, vz: 0, dir: car.team ? Math.PI : 0,
         boost: 34, jumps: 0, flip: 0, spun: 0, ground: true, squish: 0, squishV: 0, honk: 0, boosting: false});
     }
     for (const pad of state.pads) pad.wait = 0;
@@ -213,10 +334,11 @@
     const fx = Math.cos(car.dir), fz = Math.sin(car.dir);
     let forward = car.vx * fx + car.vz * fz, side = -car.vx * fz + car.vz * fx;
     if (active(state, 'beans')) car.boost = 100;
-    car.boosting = Boolean(input.boost) && car.boost > 0 && !car.folded;
+    const laden = state.ball.stuck?.id === car.id;
+    car.boosting = Boolean(input.boost) && car.boost > 0 && !car.folded && !laden;
     if (car.boosting) { car.boost = Math.max(0, car.boost - 30 * dt); car.stats.boost += dt; }
     // Boost too hard (worse while turning) and the ride folds in half.
-    car.strain = car.boosting ? car.strain + dt * (.42 + .45 * Math.abs(steer)) * (car.ground ? 1 : .3) : Math.max(0, car.strain - dt * .7);
+    car.strain = car.boosting ? car.strain + dt * (.42 + .45 * Math.abs(steer)) : Math.max(0, car.strain - dt * .7);
     if (car.strain >= 1) crumple(state, car, 2.2);
     if (car.folded) {
       car.folded = Math.max(0, car.folded - dt);
@@ -234,11 +356,11 @@
       const turnRate = (input.drift ? 3.9 : 3.4) * clamp(Math.abs(forward) / 6 + .4, 0, 1);
       const before = forward;
       car.dir = wrap(car.dir + steer * turnRate * dt * (forward < -.5 ? -1 : 1));
-      const top = car.folded ? 8 : car.boosting ? 30 : 18;
+      const top = car.folded ? 8 : car.boosting ? 30 : laden ? 13 : 18;
       if (car.boosting) forward = Math.min(top, forward + 28 * dt);
       else if (throttle > 0 && forward < top * throttle) forward = Math.min(top * throttle, forward + 34 * dt);
       else if (throttle < 0 && forward > 12 * throttle) forward = Math.max(12 * throttle, forward - (forward > 0 ? 55 : 24) * dt);
-      else forward -= forward * (car.folded ? 2 : throttle && Math.abs(forward) > top ? .6 : throttle ? .2 : active(state, 'butter') ? .2 : 1.2) * dt;
+      else forward -= forward * (car.folded || laden && Math.abs(forward) > top ? 2 : throttle && Math.abs(forward) > top ? .6 : throttle ? .2 : active(state, 'butter') ? .2 : 1.2) * dt;
       side -= side * Math.min(1, grip * dt);
       // Speeding up and braking slosh the ride front to back.
       car.stretchV += (forward - before) * .45;
@@ -248,14 +370,10 @@
     } else {
       car.stats.air += dt;
       car.dir = wrap(car.dir + steer * 3 * dt);
-      if (car.boosting) {
-        car.vx += fx * 20 * dt; car.vz += fz * 20 * dt;
-        // Rocket upwards: jump, then hold boost to fly.
-        if (car.vy < 13) car.vy = Math.min(13, car.vy + gravity(state) * 1.75 * dt);
-      }
-      // A wobbling ride weaves and bobs through the air.
+      // Boost pushes along, never up: everyone stays a car, not a rocket.
+      if (car.boosting) { car.vx += fx * 16 * dt; car.vz += fz * 16 * dt; }
+      // A wobbling ride weaves through the air.
       car.vx -= fz * car.lean * 7 * dt; car.vz += fx * car.lean * 7 * dt;
-      car.vy += car.stretchV * 1.2 * dt;
     }
 
     if (input.jump && !was.jump && !car.spun) {
@@ -310,9 +428,9 @@
 
     const loose = active(state, 'noodle') ? .3 : 1;
     const turning = car.ground ? clamp(-steer * forward * .016, -.45, .45) : 0;
-    springTo(car, 'squish', 0, 95 * loose, 3 * loose, .75, dt);
-    springTo(car, 'lean', turning, 45 * loose, 2.2 * loose, 1.15, dt);
-    springTo(car, 'stretch', car.boosting ? .22 + car.strain * .4 : 0, 60 * loose, 2.4 * loose, .85, dt);
+    springTo(car, 'squish', 0, 70 * loose, 1.8 * loose, .75, dt);
+    springTo(car, 'lean', turning, 30 * loose, 1.3 * loose, 1.15, dt);
+    springTo(car, 'stretch', car.boosting ? .22 + car.strain * .4 : 0, 40 * loose, 1.4 * loose, .85, dt);
     springTo(car, 'fold', car.folded ? 1.35 : car.strain * car.strain * .5, 70 * loose, 3.4 * loose, 1.8, dt);
     if (active(state, 'noodle')) { car.leanV += Math.sin(state.time * 11 + car.x) * 9 * dt; car.foldV += Math.sin(state.time * 7 + car.z) * 8 * dt; }
   }
@@ -350,7 +468,10 @@
   }
 
   function touch(state, car) {
-    const b = state.ball;
+    const b = state.ball, kind = b.kind;
+    // Nobody can touch a ball that has someone inside it.
+    if (b.gulp || (b.free > 0 && b.freeId === car.id) || b.stuck?.id === car.id) return;
+    wrapRound(state, car);
     const r = carR(state);
     const dx = b.x - car.x, dy = b.y - (car.y + r * .6), dz = b.z - car.z;
     const d = Math.hypot(dx, dy, dz);
@@ -359,7 +480,7 @@
     const reach = b.r + dentAt(b, -nx, -ny, -nz) + r;
     if (d >= reach) return;
     // Soft: the car sinks in, the skin dents, and they part over a few steps.
-    const out = (reach - d) * (d < reach * .6 ? 1 : .15);
+    const out = (reach - d) * (d < reach * (kind.gulp ? .35 : .6) ? 1 : kind.gulp ? .07 : .15);
     b.x += nx * out; b.y += ny * out; b.z += nz * out;
     press(b, -nx, -ny, -nz, (reach - d) * 2);
     const closing = (car.vx - b.vx) * nx + (car.vy - b.vy) * ny + (car.vz - b.vz) * nz;
@@ -367,24 +488,110 @@
     // A save: the ball was heading fast into this car's own goal and no longer is.
     const own = car.team ? 1 : -1;
     const danger = b.vx * own > 10 && b.x * own > ARENA.x * .5;
-    const power = closing * (car.flip ? 1.6 : 1.3) * (state.options.ball === 'giant' ? .85 : 1);
-    b.vx += nx * power; b.vy += ny * power + closing * .22; b.vz += nz * power;
-    slosh(b, nx * power, ny * power + closing * .22, nz * power);
+    const power = closing * (car.flip ? 1.25 : 1) * kind.hit;
+    const before = [b.vx, b.vy, b.vz];
+    const shot = [b.vx + nx * power, b.vy + ny * power + closing * .22, b.vz + nz * power];
+    const glance = nx * car.vz - nz * car.vx;
+    // Soap squirts out sideways from under you.
+    if (kind.squirt) { shot[0] -= nz * glance * kind.squirt; shot[2] += nx * glance * kind.squirt; }
     // A glancing hit spins the ball, and spin curves its flight.
-    b.spin = clamp(b.spin + (nx * car.vz - nz * car.vx) * .12, -6, 6);
-    car.vx -= nx * closing * .2; car.vz -= nz * closing * .2;
-    press(b, -nx, -ny, -nz, closing * .75); squash(car, closing * .6);
+    b.spin = clamp(b.spin + glance * .12, -6, 6);
+    car.vx -= nx * closing * kind.kick; car.vz -= nz * closing * kind.kick;
+    squash(car, closing * .6);
     car.stretchV -= closing * .12; car.foldV -= closing * .06;
-    if (danger && b.vx * own <= 2) { car.stats.saves++; state.events.push({type: 'save', id: car.id}); }
-    if (closing > 3) { car.stats.touches++; state.events.push({type: 'touch', id: car.id, power: closing}); }
+    car.stats.touches++;
     state.lastTouch = car.id;
+    // Gum: whoever touches it gets it, stuck to their front.
+    if (kind.sticky) {
+      if (b.stuck && closing < 5) return;
+      b.stuck = {id: car.id, t: 0};
+      press(b, -nx, -ny, -nz, closing * .8 + 6);
+      state.events.push({type: 'stick', id: car.id});
+      return;
+    }
+    // Hit jelly hard enough and it wraps right round you before spitting you out.
+    if (kind.gulp && closing > kind.gulp) {
+      b.gulp = {id: car.id, t: 0, time: clamp(closing * .018, .32, .6), nx, ny: Math.max(.12, ny), nz, power: closing, vx: shot[0], vy: shot[1], vz: shot[2]};
+      if (danger) { car.stats.saves++; state.events.push({type: 'save', id: car.id}); }
+      press(b, -nx, -ny, -nz, closing * 1.4);
+      state.events.push({type: 'gulp', id: car.id, power: closing});
+      return;
+    }
+    [b.vx, b.vy, b.vz] = shot;
+    slosh(b, shot[0] - before[0], shot[1] - before[1], shot[2] - before[2]);
+    press(b, -nx, -ny, -nz, closing * .75);
+    if (danger && b.vx * own <= 2) { car.stats.saves++; state.events.push({type: 'save', id: car.id}); }
+    if (closing > 3) state.events.push({type: 'touch', id: car.id, power: closing});
+  }
+
+  // Carried gum swings about on the carrier's nose until they jump, someone rams it loose, or it peels off.
+  function carry(state, dt) {
+    const b = state.ball, car = state.cars.find(c => c.id === b.stuck.id), r = carR(state);
+    b.stuck.t += dt;
+    const fling = !car || !car.ground && car.jumps > 0 && car.vy > 2 || b.stuck.t > 3.5;
+    if (car) {
+      const fx = Math.cos(car.dir), fz = Math.sin(car.dir);
+      if (fling) {
+        b.vx = car.vx * 1.2 + fx * 16; b.vy = 9; b.vz = car.vz * 1.2 + fz * 16;
+        press(b, -fx, 0, -fz, 16);
+        state.lastTouch = car.id;
+        state.events.push({type: 'fling', id: car.id});
+      } else {
+        const k = Math.min(1, dt * 14), reach = (b.r + r) * .75;
+        const vx = b.vx, vz = b.vz;
+        b.vx = car.vx + (car.x + fx * reach - b.x) * 8; b.vz = car.vz + (car.z + fz * reach - b.z) * 8; b.vy = 0;
+        b.x += (car.x + fx * reach - b.x) * k; b.z += (car.z + fz * reach - b.z) * k;
+        b.y += (Math.max(car.y + r * .6, heightAt(state.map, b.x, b.z) + b.r * b.kind.sag) - b.y) * k;
+        // It trails behind every swerve.
+        for (let i = 0; i < N; i++) { b.flow[i * 3] -= (b.vx - vx) * .5 * Math.max(0, -DIRS[i][0] * fx - DIRS[i][2] * fz); b.flow[i * 3 + 2] -= (b.vz - vz) * .5 * Math.max(0, -DIRS[i][0] * fx - DIRS[i][2] * fz); }
+        bounds(b, b.r * b.kind.sag, 0);
+      }
+    }
+    if (fling) { b.free = .4; b.freeId = b.stuck.id; b.stuck = null; }
+  }
+
+  // The ball sits round the car, dragging it to a near stop, then fires off and throws the car back.
+  function swallow(state, dt) {
+    const b = state.ball, g = b.gulp, car = state.cars.find(c => c.id === g.id), r = carR(state);
+    g.t += dt;
+    if (car && g.t < g.time) {
+      const k = Math.min(1, dt * 16);
+      b.x += (car.x - b.x) * k; b.y += (Math.max(car.y + r * .6, heightAt(state.map, car.x, car.z) + b.r * .6) - b.y) * k; b.z += (car.z - b.z) * k;
+      car.vx *= 1 - 5 * dt; car.vz *= 1 - 5 * dt;
+      b.vx = car.vx; b.vy = 0; b.vz = car.vz;
+      bounds(b, b.r * .5, 0);
+      return;
+    }
+    if (car) {
+      b.x = car.x + g.nx * (b.r + r * .5); b.y = Math.max(b.y, car.y + r * .6 + g.ny * b.r); b.z = car.z + g.nz * (b.r + r * .5);
+      car.vx -= g.nx * g.power * .55; car.vz -= g.nz * g.power * .55; car.vy = Math.max(car.vy, 6); car.ground = false; car.y += .05;
+      squash(car, g.power); car.stretchV -= g.power * .2;
+    }
+    // A high slow lob, so there is time to get under it.
+    b.vx = g.vx * .7; b.vy = Math.min(g.vy, 8) + 7; b.vz = g.vz * .7;
+    bounds(b, b.r, 0);
+    slosh(b, b.vx * .4, b.vy * .4, b.vz * .4);
+    press(b, g.nx, g.ny, g.nz, g.power * 1.2);
+    state.events.push({type: 'spit', id: g.id, power: g.power});
+    b.free = .3; b.freeId = g.id; b.gulp = null;
   }
 
   function moveBall(state, dt) {
-    const b = state.ball;
-    b.vy -= gravity(state) * (active(state, 'balloon') ? .3 : .8) * dt;
+    const b = state.ball, kind = b.kind;
+    b.free = Math.max(0, b.free - dt);
+    if (b.gulp) { swallow(state, dt); jiggle(state, dt); return; }
+    if (b.stuck) { carry(state, dt); jiggle(state, dt); return; }
+    const low = b.r * kind.sag;
+    // A jumping bean will not sit still.
+    if (kind.hops && state.phase === 'play' && (b.hop -= dt) <= 0 && b.y < heightAt(state.map, b.x, b.z) + b.r + .5) {
+      b.hop = 1.2 + Math.random() * 1.8;
+      b.vy = 12 + Math.random() * 9; b.vx += (Math.random() - .5) * 28; b.vz += (Math.random() - .5) * 28;
+      press(b, 0, -1, 0, 14);
+      state.events.push({type: 'hop'});
+    }
+    b.vy -= gravity(state) * (active(state, 'balloon') ? .3 : kind.gravity) * dt;
     // A badly bent ball catches more air.
-    const drag = 1 - (.22 + Math.min(.45, b.dent.reduce((sum, d) => sum + Math.abs(d), 0) * .05)) * dt;
+    const drag = 1 - (kind.drag + Math.min(.45, b.squish * .5)) * dt;
     b.vx *= drag; b.vy *= drag; b.vz *= drag;
     if (b.y > b.r + .5) {
       const curve = b.spin * .09 * dt, vx = b.vx;
@@ -395,29 +602,29 @@
     if (speed > 48) { b.vx *= 48 / speed; b.vy *= 48 / speed; b.vz *= 48 / speed; }
     const under = heightAt(state.map, b.x, b.z);
     b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-    const bounce = active(state, 'bouncy') ? .98 : .72;
+    const bounce = active(state, 'bouncy') ? .98 : kind.bounce;
     const floor = heightAt(state.map, b.x, b.z);
     const vx = b.vx, vy = b.vy, vz = b.vz;
     // Rolling over a ramp sloshes the underside.
-    if (floor !== under && b.y - b.r < floor + .5) press(b, 0, -1, 0, Math.abs(floor - under) * 9);
-    if (floor > 0 && b.y - b.r < floor) {
+    if (floor !== under && b.y - low < floor + .5) press(b, 0, -1, 0, Math.abs(floor - under) * 9);
+    if (floor > 0 && b.y - low < floor) {
       // Bounce off the slope, not just straight up.
       const gx = heightAt(state.map, b.x + .5, b.z) - heightAt(state.map, b.x - .5, b.z), gz = heightAt(state.map, b.x, b.z + .5) - heightAt(state.map, b.x, b.z - .5);
       const len = Math.hypot(gx, 1, gz), nx = -gx / len, ny = 1 / len, nz = -gz / len;
       const v = b.vx * nx + b.vy * ny + b.vz * nz;
-      b.y = floor + b.r;
+      b.y = floor + low;
       if (v < 0) {
         const e = v < -2 ? bounce : 0;
         b.vx -= (1 + e) * v * nx; b.vy -= (1 + e) * v * ny; b.vz -= (1 + e) * v * nz;
         if (-v > 2.5) { press(b, -nx, -ny, -nz, -v * .7); state.events.push({type: 'bounce', power: -v}); }
       }
     }
-    const hit = bounds(b, b.r, bounce);
+    const hit = bounds(b, low, bounce);
     if (hit > 4) { press(b, ...b.hitN, hit * .7); state.events.push({type: 'bounce', power: hit}); }
     if (Math.hypot(b.vx - vx, b.vy - vy, b.vz - vz) > 3) slosh(b, b.vx - vx, b.vy - vy, b.vz - vz);
-    if (b.y <= b.r + .02 && Math.abs(b.vy) < 1.5) { b.vy = 0; b.vx *= 1 - .25 * dt; b.vz *= 1 - .25 * dt; }
+    if (b.y <= low + .02 && Math.abs(b.vy) < 1.5) { b.vy = 0; b.vx *= 1 - kind.friction * dt; b.vz *= 1 - kind.friction * dt; }
     b.spin *= 1 - .5 * dt;
-    jiggle(b, dt);
+    jiggle(state, dt);
   }
 
   function goal(state) {
@@ -454,14 +661,16 @@
       tx = clamp(tx - side * 20, -ARENA.x + 6, ARENA.x - 6);
       tz = clamp(tz * .4 + (slot % 2 ? 9 : -9), -ARENA.z + 4, ARENA.z - 4);
     }
+    const carrying = b.stuck?.id === car.id;
+    if (carrying) { tx = side * (ARENA.x + 3); tz = 0; }
     const dx = tx - car.x, dz = tz - car.z, d = Math.hypot(dx, dz);
     const near = Math.hypot(b.x - car.x, b.z - car.z) < b.r + 5;
     const still = !first && d < 4;
     const pace = [.6, .85, 1][skill];
     return {
       x: still ? 0 : dx / (d || 1) * pace, z: still ? 0 : dz / (d || 1) * pace,
-      boost: skill > 0 && first && car.strain < (skill > 1 ? .7 : .95) && (car.ground ? d > (skill > 1 ? 14 : 24) && Math.abs(wrap(Math.atan2(dz, dx) - car.dir)) < .3 : b.y > car.y + 3 && d < 18),
-      jump: skill > 0 && near && b.y > b.r + 1.2 && b.y < 9 && car.ground,
+      boost: skill > 0 && first && car.strain < (skill > 1 ? .7 : .95) && d > (skill > 1 ? 14 : 24) && Math.abs(wrap(Math.atan2(dz, dx) - car.dir)) < .3,
+      jump: carrying ? d < 20 && Math.abs(wrap(Math.atan2(dz, dx) - car.dir)) < .25 : skill > 0 && near && b.y > b.r + 1.2 && b.y < 9 && car.ground,
       honk: (state.time * 7 + car.x) % 41 < .1,
     };
   }
@@ -482,13 +691,13 @@
     // Sizes inflate and shrink rather than popping.
     const scale = active(state, 'chonk') ? 1.7 : active(state, 'tiny') ? .65 : 1;
     state.scale += clamp(scale - state.scale, -dt * 1.5, dt * 1.5);
-    const size = active(state, 'balloon') ? 4.8 : active(state, 'pea') ? 1.2 : state.options.ball === 'giant' ? 4 : BALL_R;
+    const size = active(state, 'balloon') ? 4.8 : active(state, 'pea') ? 1.2 : state.ball.kind.r;
     state.ball.r += clamp(size - state.ball.r, -dt * 4, dt * 4);
     if (active(state, 'quake') && state.phase === 'play' && Math.random() < dt * 5) {
       const car = state.cars[Math.random() * state.cars.length | 0];
       if (car.ground) { car.vy = 7 + Math.random() * 6; car.ground = false; car.y += .05; car.leanV += (Math.random() - .5) * 12; squash(car, 14); }
       if (state.ball.y < state.ball.r + 4) state.ball.vy += 6;
-      press(state.ball, ...DIRS[Math.random() * 12 | 0], 9);
+      press(state.ball, ...DIRS[Math.random() * N | 0], 9);
     }
   }
 
@@ -536,9 +745,11 @@
       }
       return;
     }
-    for (const car of state.cars) touch(state, car);
+    // Start somewhere different each step, so neither team wins every dead-heat.
+    for (let i = 0, first = Math.random() * state.cars.length | 0; i < state.cars.length; i++) touch(state, state.cars[(first + i) % state.cars.length]);
     moveBall(state, dt);
-    if (Math.abs(state.ball.x) > ARENA.x + state.ball.r * .6) { goal(state); return; }
+    // Over the line by most of its (squashed) width.
+    if (Math.abs(state.ball.x) > ARENA.x + state.ball.r * state.ball.kind.sag * .6) { goal(state); return; }
     if (!state.overtime) {
       state.clock = Math.max(0, state.clock - dt);
       // Time is up once the ball lands.
@@ -577,26 +788,7 @@
     return state.events.splice(0);
   }
 
-  // A compact picture for a phone to draw. The relay caps messages at 8 KB.
-  const round = v => Math.round(v * 100) / 100;
-  const BALL_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'r', 'spin'];
-  const CAR_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'dir', 'flip', 'spun', 'squish', 'fold', 'lean', 'stretch', 'strain', 'folded'];
-  function snapshot(state) {
-    return {phase: state.phase, wait: round(state.wait), score: state.score, clock: Math.ceil(state.clock), overtime: state.overtime,
-      map: state.map, mod: state.mod?.key ?? '', scale: round(state.scale), dent: state.ball.dent.map(round),
-      pads: state.pads.map(p => p.wait > 0 ? '0' : '1').join(''),
-      ball: BALL_KEYS.map(k => round(state.ball[k])),
-      cars: state.cars.map(c => [c.id, c.name, c.team, c.ride, Number(c.bot), Number(c.ground), Number(c.boosting), ...CAR_KEYS.map(k => round(c[k]))])};
-  }
-  function restore(snap) {
-    const cars = snap.cars.map(([id, name, team, ride, bot, ground, boosting, ...values]) =>
-      Object.assign({id, name, team, ride, bot: Boolean(bot), ground: Boolean(ground), boosting: Boolean(boosting)},
-        Object.fromEntries(CAR_KEYS.map((k, i) => [k, values[i]]))));
-    return {...snap, cars, ball: {...Object.fromEntries(BALL_KEYS.map((k, i) => [k, snap.ball[i]])), dent: [...snap.dent]},
-      pads: PADS.map((p, i) => ({...p, wait: snap.pads[i] === '1' ? 0 : 1}))};
-  }
-
-  const api = {fromCamera, ARENA, RIDES, MAPS, MODS, heightAt, dentAt, create, step, setInput, awards, kickoff, snapshot, restore};
+  const api = {BALLS, FACES, DIRS, fromCamera, ARENA, RIDES, MAPS, MODS, heightAt, dentAt, create, step, setInput, awards, kickoff};
   if (typeof module !== 'undefined') module.exports = api;
   else root.WobbleSim = api;
 })(this);

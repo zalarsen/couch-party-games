@@ -8,10 +8,14 @@
   const palette = ['#65e7cb', '#ff90bd', '#ffda74', '#7abaff', '#b4ee78', '#ffab73', '#be99ff', '#f5f0e3'];
   const cpuNames = ['PIP', 'ROOK', 'SABLE', 'MOTH'];
   const sounds = window.keepoutAudio();
+  const HAZARDS = {jet: 'Fire jets', saw: 'Buzzsaws', bolt: 'Lightning', gust: 'Crosswinds', crumble: 'Crumbling stones', ice: 'Ice'};
+  const hazardsOf = c => [...new Set([...c.hazards.map(h => h.type), ...(c.tiles.length ? ['crumble'] : []), ...(c.solids.some(s => s.ice) ? ['ice'] : [])])];
+  // How hard the climb is for the raiders, in words and stars.
+  const rating = c => `${sim.LEVELS[c.level]} ${'★'.repeat(c.level)}${'☆'.repeat(4 - c.level)}`;
 
   const settings = [
     {key: 'defender', label: 'Defender', options: [['random', 'Drawn at random'], ['cpu', 'CPU (everyone raids)']]},
-    {key: 'map', label: 'Map', options: [['random', 'Random'], ...sim.MAPS.map((m, i) => [i, m.course.name])]},
+    {key: 'map', label: 'Map', options: [['random', 'Random'], ...sim.MAPS.map((m, i) => [i, `${m.course.name} · ${sim.LEVELS[m.course.level]}`])]},
     {key: 'crew', label: 'CPU raiders', options: [[3, 'Fill to three'], [1, 'Only if needed'], [5, 'Fill to five']]},
   ];
   for (const setting of settings) setting.at = 0;
@@ -92,41 +96,66 @@
       const button = $('#options').children[i];
       button.classList.toggle('focus', i === row);
       button.querySelector('strong').textContent = setting.options[setting.at][1];
-      if (setting.key === 'map') preview(button.querySelector('canvas'), setting.options[setting.at][0]);
     });
+    const pick = chosen('map');
+    [...$('#maps').children].forEach((card, i) => card.setAttribute('aria-pressed', String(settings[1].at === i)));
+    const course = pick === 'random' ? null : sim.MAPS[pick].course;
+    $('#about').textContent = course ? `${course.blurb} Raiders: ${rating(course)}` : 'A different fortress every round.';
+    // The chosen fortress turns slowly behind the menu.
+    if (course && !game) sim.setCourse(pick);
   }
-  // A tiny top-down picture of the chosen fortress ("?" for a random one).
+  // A small top-down picture of a fortress ("?" for a random one).
   function preview(canvas, pick) {
     const c = canvas.getContext('2d'), k = canvas.width / 44;
-    c.clearRect(0, 0, canvas.width, canvas.height);
-    c.fillStyle = '#0b0d14'; c.fillRect(0, 0, canvas.width, canvas.height);
-    if (pick === 'random') {
-      c.fillStyle = '#f2c45a'; c.font = `800 ${canvas.height * .7}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.fillText('?', canvas.width / 2, canvas.height / 2 + 2);
+    const course = pick === 'random' ? null : sim.MAPS[pick].course;
+    const [back, ground, trim] = course ? sim.SKINS[course.theme] : ['#2a2350', '#7a72a8', '#ffd166'];
+    const fade = c.createLinearGradient(0, 0, 0, canvas.height);
+    fade.addColorStop(0, back); fade.addColorStop(1, '#07060f');
+    c.fillStyle = fade; c.fillRect(0, 0, canvas.width, canvas.height);
+    if (!course) {
+      c.fillStyle = trim; c.font = `900 ${canvas.height * .7}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('?', canvas.width / 2, canvas.height / 2 + 4);
       return;
     }
-    const course = sim.MAPS[pick].course, at = (x, z) => [(x + 22) * k, (z + 13) * k];
-    for (const o of [...course.solids].sort((a, b) => a.y - b.y)) {
-      const [x, z] = at(o.x0, o.z0);
-      c.fillStyle = `hsl(225 14% ${28 + o.y * 6}%)`; c.fillRect(x, z, (o.x1 - o.x0) * k, (o.z1 - o.z0) * k);
+    const at = (x, z) => [(x + 22) * k, (z + 13) * k];
+    const block = (o, color, lip) => {
+      const [x, z] = at(o.x0, o.z0), w = (o.x1 - o.x0) * k, h = (o.z1 - o.z0) * k;
+      c.fillStyle = color; c.fillRect(x, z, w, h);
+      c.fillStyle = lip; c.fillRect(x, z + h - 2, w, 2);
+    };
+    const shade = y => `color-mix(in srgb, ${ground} ${Math.min(100, 62 + y * 7)}%, #000)`;
+    for (const o of [...course.solids].sort((a, b) => a.y - b.y)) block(o, o.ice ? '#d8f6ff' : shade(o.y), trim);
+    for (const o of course.tiles) block({...o, x0: o.x0 + .2, x1: o.x1 - .2}, shade(o.y), '#000a');
+    for (const o of course.movers) block(o, '#a8744a', '#55e6ff');
+    for (const h of course.hazards) {
+      c.strokeStyle = c.fillStyle = h.type === 'bolt' ? '#d8b4ff' : h.type === 'gust' ? '#e8fbff' : '#ff6a3d';
+      c.lineWidth = 2;
+      if (h.type === 'gust') {
+        const [x, z] = at((h.x0 + h.x1) / 2, (h.z0 + h.z1) / 2);
+        c.font = `900 ${5 * k}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(h.dir > 0 ? '⇊' : '⇈', x, z);
+      } else { const [x, z] = at(h.x, h.z); c.beginPath(); c.arc(x, z, h.r * k, 0, Math.PI * 2); h.type === 'saw' ? c.fill() : c.stroke(); }
     }
-    for (const o of course.movers) { const [x, z] = at(o.x0, o.z0); c.fillStyle = '#9a6a3c'; c.fillRect(x, z, (o.x1 - o.x0) * k, (o.z1 - o.z0) * k); }
-    const [x, z] = at(course.crystal.x, course.crystal.z);
-    c.fillStyle = '#6fe6ff'; c.beginPath(); c.moveTo(x, z - 5); c.lineTo(x + 3.5, z); c.lineTo(x, z + 5); c.lineTo(x - 3.5, z); c.fill();
+    const [x, z] = at(course.crystal.x, course.crystal.z), u = canvas.width / 130;
+    c.fillStyle = '#6fe6ff'; c.beginPath(); c.moveTo(x, z - 6 * u); c.lineTo(x + 4 * u, z); c.lineTo(x, z + 6 * u); c.lineTo(x - 4 * u, z); c.fill();
     const [gx, gz] = at(course.spawn.x, course.spawn.z);
-    c.fillStyle = '#7dffb0'; c.fillRect(gx - 2, gz - 2, 4, 4);
+    c.fillStyle = '#7dffb0'; c.beginPath(); c.arc(gx, gz, 3 * u, 0, Math.PI * 2); c.fill();
   }
   for (const [i, setting] of settings.entries()) {
     const button = gameElement('button');
     button.append(gameElement('span', {text: setting.label}), gameElement('strong'));
-    if (setting.key === 'map') {
-      const thumb = gameElement('canvas');
-      thumb.width = 132; thumb.height = 78;
-      thumb.setAttribute('aria-hidden', 'true');
-      button.append(thumb);
-    }
     button.addEventListener('click', () => { row = i; change(setting, 1); });
     $('#options').append(button);
+  }
+  for (const [i, [pick]] of settings[1].options.entries()) {
+    const card = gameElement('button', {className: 'map'}), thumb = gameElement('canvas'), course = pick === 'random' ? null : sim.MAPS[pick].course;
+    thumb.width = 264; thumb.height = 156;
+    thumb.setAttribute('aria-hidden', 'true');
+    preview(thumb, pick);
+    card.append(thumb, gameElement('strong', {text: course?.name ?? 'Random'}),
+      gameElement('span', {text: course ? rating(course) : 'Surprise me', className: `level l${course?.level ?? 0}`}),
+      gameElement('small', {text: course ? hazardsOf(course).map(h => HAZARDS[h]).join(' · ') || 'No hazards' : 'Any of the six'}));
+    card.addEventListener('click', () => { settings[1].at = i; row = 1; sounds.play('click'); renderOptions(); });
+    $('#maps').append(card);
   }
   renderOptions();
 
@@ -214,7 +243,10 @@
     for (const id of ['#menu', '#results', '#paused']) $(id).hidden = true;
     $('#hud').hidden = false;
     say('');
-    card('The lot falls on…', `${defenderName()} defends!`, keeper ? 'Everyone else: raid the keep and smash the crystal.' : 'Raiders: smash the crystal.');
+    const course = sim.COURSE;
+    updateGameText($('#where'), `${course.name} · ${rating(course)}`);
+    $('#where').className = `level l${course.level}`;
+    card(`${course.name} · ${rating(course)}`, `${defenderName()} defends!`, `${course.blurb} ${keeper ? 'Everyone else: raid the keep and smash the crystal.' : 'Raiders: smash the crystal.'}`);
     sounds.play('wave');
     sounds.music('build');
   }
@@ -265,6 +297,9 @@
         case 'build': case 'upgrade': case 'sell':
           if (!e.hidden) sounds.play(e.type);   // hidden traps stay silent
           break;
+        case 'jet': if (game.phase === 'raid') sounds.play('fire'); break;
+        case 'bolt': if (game.phase === 'raid') sounds.play('meteor'); break;
+        case 'crumble': sounds.play('boulder'); break;
         case 'wreck': sounds.play('snap'); say('A raider wrecked a gold mine!', 1.8); break;
         case 'meteorCall': sounds.play('meteorCall'); break;
         case 'meteor': sounds.play('meteor'); break;
@@ -388,6 +423,9 @@
     updateGameText($('#phase'), `Wave ${game.wave + 1}/${sim.WAVES} · ${game.phase === 'raid' ? 'Raid' : 'Build'}`);
     updateGameText($('#gold'), `${defenderName()} · ${Math.floor(game.defender.gold)} gold`);
     updateGameText($('#hp'), '◆'.repeat(Math.max(0, game.hp)) + '◇'.repeat(Math.max(0, game.maxHp - game.hp)));
+    const total = game.phase === 'raid' ? sim.RAID : game.phase === 'build' ? sim.BUILD[game.wave] : 3;
+    $('#clock').style.setProperty('--left', Math.max(0, Math.min(1, game.left / total)));
+    $('#hud').dataset.phase = game.phase;
     const show = gamepadDefender && (game.phase === 'build' || game.phase === 'raid');
     $('#help').hidden = !show;
     if (show) {
@@ -421,7 +459,12 @@
     // Everything that never changes during a round is sent once (and again if the phone asks), so a slow connection
     // only carries what moved.
     const needsMap = sentMap.get(index) !== mapKey;
-    const fixed = {solids: flat(sim.COURSE.solids), crystal: [sim.COURSE.crystal.x, sim.COURSE.crystal.y, sim.COURSE.crystal.z]};
+    const course = sim.COURSE;
+    const fixed = {solids: flat(course.solids), crystal: [course.crystal.x, course.crystal.y, course.crystal.z],
+      place: course.name, level: course.level, rating: rating(course), skin: sim.SKINS[course.theme],
+      tiles: flat(course.tiles), ice: course.solids.flatMap((s, i) => s.ice ? [i] : []),
+      // Gusts are stretches of ledge; everything else is a spot.
+      hazards: course.hazards.map(h => h.type === 'gust' ? [h.type, h.x0, h.x1, h.z0, h.z1, h.dir] : [h.type, h.x, h.z, h.r])};
     if (defends) {
       fixed.pads = sim.COURSE.pads.map(p => [p.id, p.type, p.x, p.y, p.z]);
       fixed.shop = Object.entries(sim.TOWERS).map(([id, t]) => [id, t.name, t.pad, t.cost, t.text]);
@@ -431,6 +474,9 @@
     const shared = {...base, m: mapKey, ...(needsMap && {map: fixed}),
       left: Math.max(0, Math.ceil(game.left)), wave: game.wave + 1, waves: sim.WAVES, hp: game.hp, maxHp: game.maxHp,
       movers: flat(game.movers),
+      // Each hazard's state: 0 quiet, 1 warning, 2 live; a saw sends where it is instead. Then the fallen stones.
+      hz: game.hazards.map(h => h.type === 'saw' ? round(h.z) : ['idle', 'warn', 'on'].indexOf(h.stage)),
+      gone: game.tiles.flatMap((t, i) => t.gone ? [i] : []),
       runners: game.runners.filter(r => r.down <= 0 && r !== runner).map(r => spot(r, seatOf(r.id).color)),
       note: performance.now() < noteUntil && defends ? note : ''};
     if (defends) {
@@ -527,7 +573,10 @@
       }
     }
 
-    if (mode === 'menu') lobbyRoster(pads);
+    if (mode === 'menu') {
+      lobbyRoster(pads);
+      if (chosen('map') === 'random') sim.setCourse(Math.floor(now / 9000) % sim.MAPS.length);
+    }
     if (mode === 'play') {
       // A defender who drops out is covered by the CPU until they return.
       const keeper = indexOf(game.defender.id);

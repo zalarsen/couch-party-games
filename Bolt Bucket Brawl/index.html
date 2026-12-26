@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bolt Bucket Brawl | Couch Party Games</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./style.css">
+<script src="../game-runtime.js" defer></script>
+<script src="/joinstick-host.js" data-game="bots" defer></script>
+<script src="./sim.js" defer></script>
+<script src="./art.js" defer></script>
+<script src="./audio.js" defer></script>
+<script src="./game.js" defer></script>
+</head>
+<body>
+<canvas id="stage" width="1600" height="900" aria-label="Two teams bolt junk onto robots, then the robots crash into each other"></canvas>
+
+<section id="menu" class="panel" aria-labelledby="menu-title">
+  <h1 id="menu-title"><span>BOLT BUCKET</span> BRAWL</h1>
+  <p>Grab junk. Bolt it to your bot. Crash. <b>First to three wins.</b></p>
+  <div class="teams">
+    <ul id="team0" aria-label="Team Mustard"></ul>
+    <ul id="team1" aria-label="Team Grape"></ul>
+  </div>
+  <p class="small">Push left or right to switch team. An empty team is run by a CPU.</p>
+  <div id="invite" hidden><img id="qr" alt="QR code to join with your phone"><p>Join code <strong id="code"></strong></p></div>
+  <button id="start" type="button">Start</button>
+  <details>
+    <summary>How to play</summary>
+    <ul>
+      <li><b>Grab</b> a part from the party box, then <b>bolt</b> it onto your bot. X turns it, B throws it away.</li>
+      <li>Wheels set your grip, weight sets your punch, and rockets push from wherever you bolt them.</li>
+      <li>Anvils, chickens, bombs and the wrench can go on <b>either</b> bot.</li>
+      <li>In the fight the bots charge on their own. Your <b>stick</b> steers wheels you placed; <b>A</b> fires your gadgets.</li>
+      <li>Kill the enemy's <b>core</b> (the eyeballs), or have more bot left after 30 seconds.</li>
+      <li>Keys: arrows, Space, X, B, P.</li>
+    </ul>
+  </details>
+</section>
+
+<section id="paused" class="panel" aria-labelledby="paused-title" hidden>
+  <h2 id="paused-title">Paused</h2>
+  <button id="resume" type="button">Resume</button>
+  <button id="quit" type="button">Quit to menu</button>
+</section>
+
+<section id="results" class="panel" aria-labelledby="winner" hidden>
+  <h2 id="winner"></h2>
+  <p id="series"></p>
+  <button id="again" type="button">Play again</button>
+  <button id="lobby" type="button">Back to lobby</button>
+</section>
+
+<nav><button id="sound" type="button" aria-pressed="true">Sound: on</button> <a href="/">← All games</a></nav>
+</body>
+</html>

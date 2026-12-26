@@ -6,14 +6,64 @@ let n = 1;
 const random = () => (n = (n * 9301 + 49297) % 233280) / 233280;
 const skip = (state, phase) => { while (state.phase !== phase && state.phase !== 'over') sim.step(state, {}); };
 
-// With nothing in the way, CPU runners climb the whole fortress without falling and break the crystal.
-for (const map of sim.MAPS.keys()) {
-  const state = sim.create([], {random, map});
+// Every layout is walkable: with its hazards switched off, CPU runners climb it without a fall and break the crystal.
+for (const [map, {course}] of sim.MAPS.entries()) {
+  for (let seed = 0; seed < 8; seed++) {
+    sim.setCourse(map);
+    sim.COURSE.hazards = [];
+    const state = sim.create([], {random});
+    state.defender.cpu = false;
+    let falls = 0;
+    while (state.phase !== 'over') falls += sim.step(state).filter(e => e.type === 'ko').length;
+    assert.strictEqual(falls, 0, 'runners can walk ' + course.name);
+    assert.strictEqual(state.winner, 'runners', course.name);
+  }
+  // Everything that should stand on a ledge does, and fits on the phone's map.
+  const stands = p => [...course.solids, ...course.tiles].some(s => p.x >= s.x0 && p.x <= s.x1 && p.z >= s.z0 && p.z <= s.z1 && s.y === p.y);
+  for (const pad of course.pads) if (pad.type !== 'side') assert(stands(pad), `${course.name} ${pad.type} pad ${pad.x},${pad.z}`);
+  for (const p of [...course.checkpoints, course.crystal, ...course.hazards.filter(h => h.type !== 'gust')]) assert(stands(p), `${course.name} ${p.x},${p.z}`);
+  for (const s of course.solids) assert(s.x0 >= -22 && s.x1 <= 22 && s.z0 >= -13 && s.z1 <= 13, course.name);
+  assert(sim.LEVELS[course.level] && course.blurb && course.theme);
+}
+// With hazards on, the climb is harder but still possible on every map.
+for (const [map, {course}] of sim.MAPS.entries()) {
+  let hits = 0, hurt = 0;
+  for (let seed = 0; seed < 8; seed++) {
+    const state = sim.create([], {random, map});
+    state.defender.cpu = false;
+    for (let guard = 0; state.phase !== 'over' && guard < 60 * 300; guard++) for (const e of sim.step(state)) {
+      if (e.type === 'strike') hits++;
+      if (e.type === 'hurt' || (e.type === 'ko' && e.cause === 'fall')) hurt++;
+    }
+  }
+  console.log(course.name, 'strikes', hits, 'knocks', hurt);
+  assert(hits >= 8, 'runners still reach the crystal on ' + course.name);
+}
+// Every hazard type hurts or shoves, and a crumbling stone drops and returns.
+for (const type of ['jet', 'bolt', 'saw', 'gust']) {
+  const map = sim.MAPS.findIndex(m => m.course.hazards.some(h => h.type === type));
+  const state = sim.create([{id: 'a'}], {random, cpuRunners: 1, map});
   state.defender.cpu = false;
-  let falls = 0;
-  while (state.phase !== 'over') falls += sim.step(state).filter(e => e.type === 'ko').length;
-  assert.strictEqual(falls, 0, 'runners can do ' + sim.COURSE.name);
-  assert.strictEqual(state.winner, 'runners');
+  skip(state, 'raid');
+  const r = state.runners[0], h = sim.COURSE.hazards.find(x => x.type === type);
+  const x = type === 'gust' ? (h.x0 + h.x1) / 2 : h.x, z = type === 'gust' ? (h.z0 + h.z1) / 2 : h.z;
+  let affected = false;
+  for (let i = 0; i < 60 * 12 && !affected; i++) {
+    Object.assign(r, {x, y: h.y, z: type === 'saw' ? sim.hazardAt(h, state.time + sim.TICK).z : z, safe: 0, vx: 0, vy: 0, vz: 0});
+    const events = sim.step(state, {a: {x: 0, y: 0}});
+    affected = events.some(e => e.type === 'hurt' && e.cause === type) || (type === 'gust' && r.vz * h.dir > .1);
+  }
+  assert(affected, type + ' does its job');
+}
+{
+  const state = sim.create([{id: 'a'}], {random, cpuRunners: 1, map: sim.MAPS.findIndex(m => m.course.tiles.length)});
+  skip(state, 'raid');
+  const r = state.runners[0], t = state.tiles[0];
+  Object.assign(r, {x: (t.x0 + t.x1) / 2, y: t.y, z: (t.z0 + t.z1) / 2, vx: 0, vz: 0, ground: t});
+  for (let i = 0; i < 70; i++) sim.step(state, {a: {x: 0, y: 0}});
+  assert(t.gone > 0 && r.y < t.y, 'the stone drops');
+  for (let i = 0; i < 200; i++) sim.step(state, {a: {x: 0, y: 0}});
+  assert(!t.gone, 'and comes back');
 }
 sim.setCourse(0);
 

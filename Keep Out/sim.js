@@ -24,99 +24,296 @@
     mine: {name: 'Gold Mine', pad: 'mine', cost: 90, text: 'Pays gold every second. Raiders can wreck it.'},
   };
 
-  // ---------- the fortress ----------
+  // ---------- the maps ----------
   const box = (x0, x1, z0, z1, y, extra) => ({x0, x1, z0, z1, y, ...extra});
   const mover = (x, w, z0, z1, y, axis, amp, period, phase = 0) => box(x - w / 2, x + w / 2, z0, z1, y, {move: {axis, amp, period, phase}});
-  const BASE = {
-    name: 'Skyfort', sky: '#141033', sx: 1, sz: 1, gate: {x: -14, z: 6.5},
-    // A checkpoint is reached on a ledge at this height, and (optionally) on this side of the fortress.
-    cp: [null, {y0: 2.3, y1: 2.5}, {y0: 4.7, y1: 9, z0: -99, z1: -3}],
-    solids: [
-      // bottom tier, left to right
-      box(-21, -9, 4, 9, 0), box(-4, 5, 4, 9, 0), box(10, 21, 4, 9, 0),
-      // stairs up on the right
-      box(15, 21, 2.5, 4, 1.2),
-      // middle tier, right to left
-      box(10, 21, -2.5, 2.5, 2.4), box(-4, 5, -2.5, 2.5, 2.4), box(-21, -9, -2.5, 2.5, 2.4),
-      // stairs up on the left
-      box(-21, -15, -4, -2.5, 3.6),
-      // top tier, left to right, then the keep
-      box(-21, -10, -9, -4, 4.8), box(-6, 2, -9, -4, 4.8), box(5.5, 8, -9, -4, 4.8), box(12, 21, -10, -3, 6),
-      // risky ledges that hold shields
-      box(-8, -6, 11, 12.5, 1.2), box(1, 3, -.9, .9, 5), box(-8.8, -7.2, -11.5, -10, 6),
-      // plots for gold mines (kept last, so the CPU routes still index the solids above)
-      box(-1.5, .9, 10.3, 12.1, 0), box(0, 2.2, 2.5, 4, 2.4), box(-4.5, -1.5, -11.5, -9, 4.8),
-    ],
-    movers: [
-      mover(-6.5, 2.4, 5, 8, 0, 'x', 1.3, 4), mover(7.5, 2.4, 5, 8, 0, 'x', 1.3, 3.6, .5),
-      mover(7.5, 2.4, -1.5, 1.5, 2.4, 'x', 1.3, 3.8, .25), mover(-6.5, 2.4, -1.5, 1.5, 2.4, 'x', 1.3, 3.2, .75),
-      mover(-8, 2.4, -8, -5, 4.8, 'x', .8, 3), mover(10, 2.4, -8, -5, 5.4, 'y', .6, 3.4),
-    ],
-    spawn: {x: -18.5, y: 0, z: 6.5},
-    checkpoints: [{x: -18.5, y: 0, z: 6.5}, {x: 17.5, y: 2.4, z: 0}, {x: -17.5, y: 4.8, z: -6.5}],
-    crystal: {x: 17.5, y: 6, z: -6.5},
-    shields: [{x: -7, y: 1.2, z: 11.7}, {x: 2, y: 5, z: 0}, {x: -8, y: 6, z: -10.7}],
-    pads: [
-      // floor traps, on the path itself
-      ['floor', -12, 0, 6.5], ['floor', -2, 0, 6.5], ['floor', 3, 0, 6.5], ['floor', 13, 0, 6.5],
-      ['floor', 13, 2.4, 0], ['floor', 2, 2.4, 0], ['floor', -2, 2.4, 0], ['floor', -12, 2.4, 0],
-      ['floor', -13, 4.8, -6.5], ['floor', -4, 4.8, -6.5], ['floor', 0, 4.8, -6.5], ['floor', 14, 6, -6.5],
-      // perches beside the path; dir is which way they face along z
-      ['side', -13, .5, 10.5, -1], ['side', 1, .5, 10.5, -1], ['side', 14, .5, 10.5, -1],
-      ['side', 13, 2.9, -3.3, 1], ['side', 0, 2.9, -3.3, 1], ['side', -12, 2.9, -3.3, 1],
-      ['side', -12, 5.3, -10.5, 1], ['side', -2, 5.3, -10.5, 1], ['side', 7, 5.3, -10.5, 1],
-      // chutes at the far end of a tier; dir is which way along x they roll
-      ['drop', 19.8, 0, 6.5, -1], ['drop', -19.8, 2.4, 0, 1], ['drop', 1.6, 4.8, -6.5, -1],
-      // gold mine plots: one past the edge of the bottom path, two on the rims of higher tiers
-      ['mine', -.3, 0, 11.2], ['mine', 1.1, 2.4, 3.3], ['mine', -3, 4.8, -10.3],
-    ].map(([type, x, y, z, dir = 0], id) => ({id, type, x, y, z, dir})),
-  };
+  const ice = {ice: true};
+  // Hazards run on the clock, so everyone can learn the rhythm. Every one of them warns first.
+  const jet = (x, y, z, period, phase) => ({type: 'jet', x, y, z, r: 1.1, period, phase, warn: 1.1, on: .7});
+  const bolt = (x, y, z, period, phase) => ({type: 'bolt', x, y, z, r: 1.4, period, phase, warn: 1.3, on: .25});
+  const saw = (x, y, z, amp, period, phase = 0) => ({type: 'saw', x, y, z, r: .75, amp, period, phase});
+  // A crosswind over a stretch of ledge; dir is which way along z it pushes.
+  const gust = (x0, x1, z0, z1, y, dir, period, phase) => ({type: 'gust', x0, x1, z0, z1, y, dir, period, phase, warn: 1.2, on: 2});
 
-  // The route a CPU runner follows. {to} is a walk, {jump} a leap from the previous point,
-  // {ride} waits for a mover, hops on, and hops off to the point.
-  const BASE_ROUTE = [
-    {to: [-10, 6.5]}, {ride: 0, from: -9, to: [-2.5, 6.5]}, {to: [4, 6.5]}, {ride: 1, from: 5, to: [11.5, 6.5]},
-    {to: [18, 6.2]}, {jump: [18, 3.2]}, {jump: [18, 1]}, {to: [16, 0]},
-    {to: [11, 0]}, {ride: 2, from: 10, to: [3.5, 0]}, {to: [-3, 0]}, {ride: 3, from: -4, to: [-10.5, 0]},
-    {to: [-18, -1.2]}, {jump: [-18, -3.3]}, {jump: [-18, -5]}, {to: [-16, -6.5]},
-    {to: [-10.7, -6.5]}, {ride: 4, from: -10, to: [-5, -6.5]}, {to: [1.4, -6.5]}, {jump: [6.3, -6.5], from: 2},
-    {to: [7.4, -6.5]}, {ride: 5, from: 8, to: [13, -6.5]}, {to: [17.5, -6.5]},
+  // CPU route: {to} is a walk, {jump} a leap (taking off once past x = from), {ride} waits for a mover.
+  const go = (x, z) => ({to: [x, z]}), leap = (x, z, from) => ({jump: [x, z], from}), ride = (i, from, x, z) => ({ride: i, from, to: [x, z]});
+
+  // pads: [type, x, y, z, dir]. side dir is which way they face along z; drop dir is which way along x they roll.
+  // checkpoints: the start, then somewhere on the middle tier, then somewhere on the top tier.
+  function build(map) {
+    const course = {tiles: [], hazards: [], ...map,
+      pads: map.pads.map(([type, x, y, z, dir = 0], id) => ({id, type, x, y, z, dir})),
+      gate: {x: map.spawn.x + 4.5 * map.face, z: map.spawn.z},
+      checkpoints: [map.spawn, ...map.checkpoints],
+      cp: [null, {y0: 2.3, y1: 2.5}, {y0: 4.7, y1: 9, z0: -99, z1: -3}]};
+    delete course.route;
+    // Which route steps start from each ledge, so a CPU knocked somewhere else can pick the route up from there.
+    const home = p => course.solids.findIndex(s => p[0] >= s.x0 && p[0] <= s.x1 && p[1] >= s.z0 && p[1] <= s.z1);
+    const legs = [];
+    map.route.forEach((node, i) => {
+      const from = i ? map.route[i - 1].to ?? map.route[i - 1].jump : [map.spawn.x, map.spawn.z], solid = home(from);
+      if (solid >= 0) legs[solid] = [legs[solid]?.[0] ?? i, i];   // a step that starts on a crumbling stone has no ledge
+    });
+    const checkpointRoute = course.checkpoints.map(c => legs[home([c.x, c.z])]?.[0] ?? 0);
+    return {course, route: map.route, legs, checkpointRoute};
+  }
+  const P = (x, y, z) => ({x, y, z});
+
+  const MAPS = [
+    build({
+      name: 'Skyfort', theme: 'sky', level: 1, blurb: 'Open ramparts. No hazards, just the defender.', face: 1,
+      spawn: P(-18.5, 0, 6.5), checkpoints: [P(17.5, 2.4, 0), P(-17.5, 4.8, -6.5)], crystal: P(17.5, 6, -6.5),
+      shields: [P(-7, 1.2, 11.7), P(2, 5, 0), P(-8, 6, -10.7)],
+      solids: [
+        box(-21, -9, 4, 9, 0), box(-4, 5, 4, 9, 0), box(10, 21, 4, 9, 0),
+        box(15, 21, 2.5, 4, 1.2),
+        box(10, 21, -2.5, 2.5, 2.4), box(-4, 5, -2.5, 2.5, 2.4), box(-21, -9, -2.5, 2.5, 2.4),
+        box(-21, -15, -4, -2.5, 3.6),
+        box(-21, -10, -9, -4, 4.8), box(-6, 2, -9, -4, 4.8), box(5.5, 8, -9, -4, 4.8), box(12, 21, -10, -3, 6),
+        box(-8, -6, 11, 12.5, 1.2), box(1, 3, -.9, .9, 5), box(-8.8, -7.2, -11.5, -10, 6),
+        box(-1.5, .9, 10.3, 12.1, 0), box(0, 2.2, 2.5, 4, 2.4), box(-4.5, -1.5, -11.5, -9, 4.8),
+      ],
+      movers: [
+        mover(-6.5, 2.4, 5, 8, 0, 'x', 1.3, 4), mover(7.5, 2.4, 5, 8, 0, 'x', 1.3, 3.6, .5),
+        mover(7.5, 2.4, -1.5, 1.5, 2.4, 'x', 1.3, 3.8, .25), mover(-6.5, 2.4, -1.5, 1.5, 2.4, 'x', 1.3, 3.2, .75),
+        mover(-8, 2.4, -8, -5, 4.8, 'x', .8, 3), mover(10, 2.4, -8, -5, 5.4, 'y', .6, 3.4),
+      ],
+      pads: [
+        ['floor', -12, 0, 6.5], ['floor', -2, 0, 6.5], ['floor', 3, 0, 6.5], ['floor', 13, 0, 6.5],
+        ['floor', 13, 2.4, 0], ['floor', 2, 2.4, 0], ['floor', -2, 2.4, 0], ['floor', -12, 2.4, 0],
+        ['floor', -13, 4.8, -6.5], ['floor', -4, 4.8, -6.5], ['floor', 0, 4.8, -6.5], ['floor', 14, 6, -6.5],
+        ['side', -13, .5, 10.5, -1], ['side', 1, .5, 10.5, -1], ['side', 14, .5, 10.5, -1],
+        ['side', 13, 2.9, -3.3, 1], ['side', 0, 2.9, -3.3, 1], ['side', -12, 2.9, -3.3, 1],
+        ['side', -12, 5.3, -10.5, 1], ['side', -2, 5.3, -10.5, 1], ['side', 7, 5.3, -10.5, 1],
+        ['drop', 19.8, 0, 6.5, -1], ['drop', -19.8, 2.4, 0, 1], ['drop', 1.6, 4.8, -6.5, -1],
+        ['mine', -.3, 0, 11.2], ['mine', 1.1, 2.4, 3.3], ['mine', -3, 4.8, -10.3],
+      ],
+      route: [
+        go(-10, 6.5), ride(0, -9, -2.5, 6.5), go(4, 6.5), ride(1, 5, 11.5, 6.5),
+        go(18, 6.2), leap(18, 3.2), leap(18, 1), go(16, 0),
+        go(11, 0), ride(2, 10, 3.5, 0), go(-3, 0), ride(3, -4, -10.5, 0),
+        go(-18, -1.2), leap(-18, -3.3), leap(-18, -5), go(-16, -6.5),
+        go(-10.7, -6.5), ride(4, -10, -5, -6.5), go(1.4, -6.5), leap(6.3, -6.5, 2),
+        go(7.4, -6.5), ride(5, 8, 13, -6.5), go(17.5, -6.5),
+      ],
+    }),
+
+    build({
+      name: 'Sunken Grove', theme: 'grove', level: 2, blurb: 'Old stone bridges that crumble underfoot.', face: 1,
+      spawn: P(-18.5, 0, 6.5), checkpoints: [P(17.5, 2.4, 0), P(-17.5, 4.8, -6.5)], crystal: P(17.5, 6, -6.5),
+      shields: [P(1, 1.2, 11.7), P(1, 5, 0), P(0, 6, -10.7)],
+      solids: [
+        box(-21, -12, 4, 9, 0), box(-3, 5, 4, 9, 0), box(11, 21, 4, 9, 0),
+        box(15, 21, 2.5, 4, 1.2),
+        box(11, 21, -2.5, 2.5, 2.4), box(-3, 5, -2.5, 2.5, 2.4), box(-21, -9, -2.5, 2.5, 2.4),
+        box(-21, -15, -4, -2.5, 3.6),
+        box(-21, -10, -9, -4, 4.8), box(-4, 4, -9, -4, 4.8), box(12, 21, -10, -3, 6),
+        box(0, 2, 11, 12.5, 1.2), box(0, 2, -.9, .9, 5), box(-.8, .8, -11.5, -10, 6),
+        box(-17, -14.6, 10.3, 12.1, 0), box(-2, .2, 2.5, 4, 2.4), box(-18, -15, -11.5, -9, 4.8),
+      ],
+      tiles: [
+        box(-12, -9, 5, 8, 0), box(-9, -6, 5, 8, 0), box(-6, -3, 5, 8, 0), box(5, 8, 5, 8, 0), box(8, 11, 5, 8, 0),
+        box(8, 11, -1.5, 1.5, 2.4), box(5, 8, -1.5, 1.5, 2.4), box(-6, -3, -1.5, 1.5, 2.4), box(-9, -6, -1.5, 1.5, 2.4),
+        box(-10, -7, -8, -5, 4.8), box(-7, -4, -8, -5, 4.8), box(4, 7.2, -8, -5, 4.8), box(7.2, 9.6, -8, -5, 4.8),
+      ],
+      movers: [mover(10.8, 2.4, -8, -5, 5.4, 'y', .6, 3.4)],
+      pads: [
+        ['floor', -14, 0, 6.5], ['floor', -.5, 0, 6.5], ['floor', 2.5, 0, 6.5], ['floor', 14, 0, 6.5],
+        ['floor', 13.5, 2.4, 0], ['floor', 2.5, 2.4, 0], ['floor', -.5, 2.4, 0], ['floor', -12, 2.4, 0],
+        ['floor', -13, 4.8, -6.5], ['floor', -1.5, 4.8, -6.5], ['floor', 2, 4.8, -6.5], ['floor', 14, 6, -6.5],
+        ['side', -7.5, .5, 10.5, -1], ['side', 3, .5, 10.5, -1], ['side', 9.5, .5, 10.5, -1],
+        ['side', 9.5, 2.9, -3.3, 1], ['side', 1, 2.9, -3.3, 1], ['side', -7.5, 2.9, -3.3, 1],
+        ['side', -7, 5.3, -10.5, 1], ['side', 3, 5.3, -10.5, 1], ['side', 7, 5.3, -10.5, 1],
+        ['drop', 19.8, 0, 6.5, -1], ['drop', -19.8, 2.4, 0, 1], ['drop', 2.8, 4.8, -6.5, -1],
+        ['mine', -15.8, 0, 11.2], ['mine', -.9, 2.4, 3.3], ['mine', -16.5, 4.8, -10.3],
+      ],
+      route: [
+        go(-13, 6.5), go(0, 6.5), go(12.5, 6.5),
+        go(18, 6.2), leap(18, 3.2), leap(18, 1), go(16, 0),
+        go(12, 0), go(1, 0), go(-10.5, 0),
+        go(-18, -1.2), leap(-18, -3.3), leap(-18, -5), go(-16, -6.5),
+        go(-11, -6.5), go(0, -6.5), go(9, -6.5), ride(0, 9.6, 14, -6.5), go(17.5, -6.5),
+      ],
+    }),
+
+    build({
+      name: 'Frostpeak', theme: 'frost', level: 2, blurb: 'Glare ice and howling crosswinds.', face: 1,
+      spawn: P(-18.5, 0, 6.5), checkpoints: [P(5, 2.4, 0), P(17.5, 4.8, -6.5)], crystal: P(-17.5, 6, -6.5),
+      shields: [P(-6, 1.2, 11.7), P(7, 5, 0), P(-5, 6, -10.7)],
+      solids: [
+        box(-21, -12, 4, 9, 0), box(-9, -3, 4.5, 8.5, 0, ice), box(0, 10, 4, 9, 0),
+        box(4, 9, 2.5, 4, 1.2),
+        box(3, 11, -2.5, 2.5, 2.4), box(14, 21, -2.5, 2.5, 2.4, ice),
+        box(15, 21, -4, -2.5, 3.6),
+        box(11, 21, -9, -4, 4.8), box(1, 8, -8.5, -4.5, 4.8, ice), box(-9, -2, -9, -4, 4.8), box(-21, -12, -10, -3, 6),
+        box(-7, -5, 11, 12.5, 1.2), box(6, 8, -.9, .9, 5), box(-5.8, -4.2, -11.5, -10, 6),
+        box(14, 16.4, 10.3, 12.1, 0), box(12, 14.2, 2.5, 4, 2.4), box(14, 17, -11.5, -9, 4.8),
+        box(9, 11.5, 2.5, 4, 2.4),
+      ],
+      movers: [mover(-10.5, 2.4, -8, -5, 5.4, 'y', .6, 3.4)],
+      hazards: [
+        gust(-9, -3, 4.5, 8.5, 0, 1, 6, 0), gust(1, 8, -8.5, -4.5, 4.8, -1, 6, .5), gust(15, 21, -2.5, 2.5, 2.4, 1, 7, .25),
+      ],
+      pads: [
+        ['floor', -13.5, 0, 6.5], ['floor', -6, 0, 6.5], ['floor', 2.5, 0, 6.5], ['floor', 8, 0, 6.5],
+        ['floor', 6.5, 2.4, 0], ['floor', 9, 2.4, 0], ['floor', 16.5, 2.4, 0],
+        ['floor', 14, 4.8, -6.5], ['floor', 4.5, 4.8, -6.5], ['floor', -5.5, 4.8, -6.5], ['floor', -14, 6, -6.5],
+        ['side', -15, .5, 10.5, -1], ['side', -2, .5, 10.5, -1], ['side', 5, .5, 10.5, -1],
+        ['side', 7, 2.9, -3.3, 1], ['side', 17.5, 2.9, -3.3, 1], ['side', 1, 2.9, 3.6, -1],
+        ['side', 13, 5.3, -10.5, 1], ['side', 4.5, 5.3, -10.5, 1], ['side', -8, 5.3, -10.5, 1],
+        ['drop', 9.3, 0, 6.5, -1], ['drop', 19.8, 2.4, 0, -1], ['drop', 19.8, 4.8, -6.5, -1],
+        ['mine', 15.2, 0, 11.2], ['mine', 13.1, 2.4, 3.3], ['mine', 15.5, 4.8, -10.3],
+      ],
+      route: [
+        go(-13.5, 6.5), leap(-7.5, 6.5, -12), go(-4.5, 6.5), leap(1.5, 6.5, -3),
+        go(6.5, 6.2), leap(6.5, 3.2), leap(6.5, 1), go(9, 0),
+        leap(15.5, 0, 11), go(18, -1.2), leap(18, -3.3), leap(18, -5),
+        go(16, -6.5), go(12.5, -6.5), leap(6, -6.5, 11), go(2.5, -6.5),
+        leap(-3.5, -6.5, 1), go(-8.4, -6.5), ride(0, -9, -13, -6.5), go(-17.5, -6.5),
+      ],
+    }),
+
+    build({
+      name: 'Emberforge', theme: 'ember', level: 3, blurb: 'Stepping stones over lava, with fire jets.', face: -1,
+      spawn: P(18.5, 0, 6.5), checkpoints: [P(-17.5, 2.4, 0), P(17.5, 4.8, -6.5)], crystal: P(-17.5, 6, -6.5),
+      shields: [P(1.5, 1.2, 11.7), P(2, 5, 0), P(5, 6, -10.7)],
+      solids: [
+        box(9, 21, 4, 9, 0), box(3, 6, 5, 8, 0), box(-3, 0, 5, 8, 0), box(-21, -6, 4, 9, 0),
+        box(-21, -15, 2.5, 4, 1.2),
+        box(-21, -9, -2.5, 2.5, 2.4), box(-2, 6, -2.5, 2.5, 2.4), box(9, 21, -2.5, 2.5, 2.4),
+        box(15, 21, -4, -2.5, 3.6),
+        box(11, 21, -9, -4, 4.8), box(1, 8, -9, -4, 4.8), box(-9, -5, -9, -4, 4.8), box(-21, -12, -10, -3, 6),
+        box(.5, 2.5, 11, 12.5, 1.2), box(1, 3, -.9, .9, 5), box(4.2, 5.8, -11.5, -10, 6),
+        box(-14, -11.6, 10.3, 12.1, 0), box(-13, -10.8, 2.5, 4, 2.4), box(14, 17, -11.5, -9, 4.8),
+      ],
+      movers: [
+        mover(-5.5, 2.4, -1.5, 1.5, 2.4, 'x', 1.6, 3.6), mover(-2, 2.4, -8, -5, 4.8, 'x', 1.6, 3.4, .5),
+        mover(-10.5, 2.4, -8, -5, 5.4, 'y', .6, 3.4),
+      ],
+      hazards: [
+        jet(13, 0, 6.5, 3.6, 0), jet(-11, 0, 6.5, 3.2, .5), jet(-14, 0, 6.5, 3.2, 0), jet(2, 2.4, 0, 3.4, .3),
+        jet(14, 2.4, 0, 3, .7), jet(5, 4.8, -6.5, 3.4, .15),
+      ],
+      pads: [
+        ['floor', 11, 0, 6.5], ['floor', -1.5, 0, 6.5], ['floor', -8.5, 0, 6.5], ['floor', -16.5, 0, 6.5],
+        ['floor', -11.5, 2.4, 0], ['floor', 0, 2.4, 0], ['floor', 4, 2.4, 0], ['floor', 11.5, 2.4, 0],
+        ['floor', 13.5, 4.8, -6.5], ['floor', 3, 4.8, -6.5], ['floor', -7, 4.8, -6.5], ['floor', -14, 6, -6.5],
+        ['side', 15, .5, 10.5, -1], ['side', 4.5, .5, 10.5, -1], ['side', -9, .5, 10.5, -1],
+        ['side', -13, 2.9, -3.3, 1], ['side', 2, 2.9, -3.3, 1], ['side', 11.5, 2.9, -3.3, 1],
+        ['side', 13, 5.3, -10.5, 1], ['side', 1.5, 5.3, -10.5, 1], ['side', -8, 5.3, -10.5, 1],
+        ['drop', -19.8, 0, 6.5, 1], ['drop', 19.8, 2.4, 0, -1], ['drop', 7.4, 4.8, -6.5, -1],
+        ['mine', -12.8, 0, 11.2], ['mine', -11.9, 2.4, 3.3], ['mine', 15.5, 4.8, -10.3],
+      ],
+      route: [
+        go(11, 6.5), leap(4.5, 6.5, 9), leap(-1.5, 6.5, 3), leap(-8, 6.5, -3),
+        go(-18, 6.2), leap(-18, 3.2), leap(-18, 1), go(-16, 0),
+        go(-10, 0), ride(0, -9, -.5, 0), go(4, 0), leap(10.5, 0, 6),
+        go(18, -1.2), leap(18, -3.3), leap(18, -5), go(16, -6.5),
+        go(12, -6.5), leap(6.5, -6.5, 11), go(2.2, -6.5), ride(1, 1, -6.5, -6.5),
+        go(-8.4, -6.5), ride(2, -9, -13, -6.5), go(-17.5, -6.5),
+      ],
+    }),
+
+    build({
+      name: 'Clockworks', theme: 'brass', level: 3, blurb: 'Buzzsaws sweep the walkways. Jump them.', face: 1,
+      spawn: P(-18.5, 0, 6.5), checkpoints: [P(17.5, 2.4, 0), P(-17.5, 4.8, -6.5)], crystal: P(17.5, 6, -6.5),
+      shields: [P(2, 1.2, 11.7), P(0, 5, -1), P(-2, 6, -10.7)],
+      solids: [
+        box(-21, -8, 4, 9, 0), box(-3, 9, 4, 9, 0), box(14, 21, 4, 9, 0),
+        box(15, 21, 2.5, 4, 1.2),
+        box(10, 21, -2.5, 2.5, 2.4), box(-6, 6, -2.5, 2.5, 2.4), box(-21, -10, -2.5, 2.5, 2.4),
+        box(-21, -15, -4, -2.5, 3.6),
+        box(-21, -12, -9, -4, 4.8), box(-8, 8, -9, -4, 4.8), box(12, 21, -10, -3, 6),
+        box(1, 3, 11, 12.5, 1.2), box(-1, 1, -1.9, -.1, 5), box(-2.8, -1.2, -11.5, -10, 6),
+        box(-13, -10.6, 10.3, 12.1, 0), box(-4, -1.8, 2.5, 4, 2.4), box(3, 6, -11.5, -9, 4.8),
+      ],
+      movers: [
+        mover(-5.5, 2.4, 5, 8, 0, 'x', 1.3, 3.2), mover(11.5, 2.4, 5, 8, 0, 'x', 1.3, 2.9, .5),
+        mover(8, 2.4, -1.5, 1.5, 2.4, 'x', .8, 2.8, .25), mover(-8, 2.4, -1.5, 1.5, 2.4, 'x', .8, 2.6, .75),
+        mover(-10, 2.4, -8, -5, 4.8, 'x', .8, 2.4), mover(10, 2.4, -8, -5, 5.4, 'y', .6, 3),
+      ],
+      hazards: [
+        saw(1, 0, 6.5, 2.1, 4.2), saw(5.5, 0, 6.5, 2.1, 4.2, .5), saw(2.5, 2.4, 0, 2.1, 3.8),
+        saw(-2.5, 2.4, 0, 2.1, 3.8, .5), saw(-3, 4.8, -6.5, 2.1, 3.4), saw(3, 4.8, -6.5, 2.1, 3.4, .5),
+      ],
+      pads: [
+        ['floor', -12, 0, 6.5], ['floor', -1.5, 0, 6.5], ['floor', 7.5, 0, 6.5], ['floor', 15.5, 0, 6.5],
+        ['floor', 13, 2.4, 0], ['floor', 0, 2.4, 0], ['floor', -5, 2.4, 0], ['floor', -13, 2.4, 0],
+        ['floor', -13.5, 4.8, -6.5], ['floor', 0, 4.8, -6.5], ['floor', 6, 4.8, -6.5], ['floor', 14, 6, -6.5],
+        ['side', -13, .5, 10.5, -1], ['side', 5, .5, 10.5, -1], ['side', 16, .5, 10.5, -1],
+        ['side', 13, 2.9, -3.3, 1], ['side', 4, 2.9, -3.3, 1], ['side', -13, 2.9, -3.3, 1],
+        ['side', -15, 5.3, -10.5, 1], ['side', -5, 5.3, -10.5, 1], ['side', 6.5, 5.3, -11.8, 1],
+        ['drop', 19.8, 0, 6.5, -1], ['drop', -19.8, 2.4, 0, 1], ['drop', 7.2, 4.8, -6.5, -1],
+        ['mine', -11.8, 0, 11.2], ['mine', -2.9, 2.4, 3.3], ['mine', 4.5, 4.8, -10.3],
+      ],
+      route: [
+        go(-9, 6.5), ride(0, -8, -1.5, 6.5), go(8, 6.5), ride(1, 9, 15.5, 6.5),
+        go(18, 6.2), leap(18, 3.2), leap(18, 1), go(16, 0),
+        go(11, 0), ride(2, 10, 4.5, 0), go(-5, 0), ride(3, -6, -11.5, 0),
+        go(-18, -1.2), leap(-18, -3.3), leap(-18, -5), go(-16, -6.5),
+        go(-12.7, -6.5), ride(4, -12, -6.5, -6.5), go(7.4, -6.5), ride(5, 8, 13, -6.5), go(17.5, -6.5),
+      ],
+    }),
+
+    build({
+      name: 'Storm Spire', theme: 'storm', level: 4, blurb: 'Narrow beams, lightning and gales. Good luck.', face: -1,
+      spawn: P(18.5, 0, 6.5), checkpoints: [P(-17.5, 2.4, 0), P(17.5, 4.8, -6.5)], crystal: P(-15, 6, -6.5),
+      shields: [P(-7, 1.2, 11.2), P(-1, 5, -3.2), P(-3, 6, -10.2)],
+      solids: [
+        box(12, 21, 5, 8, 0), box(3, 9, 5, 8, 0), box(-12, -3, 5, 8, 0), box(-21, -15, 5, 8, 0),
+        box(-21, -16, 1.5, 5, 1.2),
+        box(-21, -14, -1.5, 1.5, 2.4), box(-11, -4, -1.5, 1.5, 2.4), box(2, 9, -1.5, 1.5, 2.4), box(12, 21, -1.5, 1.5, 2.4),
+        box(16, 21, -5, -1.5, 3.6),
+        box(12, 21, -8, -5, 4.8), box(3, 9, -8, -5, 4.8), box(-6, 0, -8, -5, 4.8), box(-18, -9, -10, -3, 6),
+        box(-8, -6, 10.5, 12, 1.2), box(-2, 0, -4.1, -2.3, 5), box(-3.8, -2.2, -11, -9.5, 6),
+        box(5, 7.4, 9.3, 11.1, 0), box(5, 7.2, 1.5, 3, 2.4), box(4.5, 7.5, -10.8, -8.3, 4.8),
+      ],
+      movers: [
+        mover(0, 2.4, 5.2, 7.8, 0, 'x', 1.4, 3.2), mover(-1, 2.4, -1.3, 1.3, 2.4, 'x', 1.8, 3.4, .5),
+        mover(-7.5, 2.4, -7.8, -5.2, 5.4, 'y', .6, 3),
+      ],
+      hazards: [
+        bolt(16, 0, 6.5, 4, 0), bolt(6, 0, 6.5, 3.6, .4), bolt(-7.5, 0, 6.5, 3.4, .7), bolt(-7.5, 2.4, 0, 3.6, .1),
+        bolt(5.5, 2.4, 0, 3.2, .6), bolt(6, 4.8, -6.5, 3.4, .3), bolt(-3, 4.8, -6.5, 3, .8),
+        gust(-11, -4, -1.5, 1.5, 2.4, 1, 8, .2), gust(-12, -3, 5, 8, 0, -1, 8, .7),
+      ],
+      pads: [
+        ['floor', 14, 0, 6.5], ['floor', 4.5, 0, 6.5], ['floor', -5, 0, 6.5], ['floor', -10.5, 0, 6.5],
+        ['floor', -15.5, 2.4, 0], ['floor', -5.5, 2.4, 0], ['floor', 3.5, 2.4, 0], ['floor', 15, 2.4, 0],
+        ['floor', 14.5, 4.8, -6.5], ['floor', 4, 4.8, -6.5], ['floor', -1.5, 4.8, -6.5], ['floor', -12, 6, -6.5],
+        ['side', 8, .5, 9.5, -1], ['side', -5, .5, 9.5, -1], ['side', -11, .5, 9.5, -1],
+        ['side', 14, 2.9, 3.6, -1], ['side', 3, 2.9, -3.3, 1], ['side', -9, 2.9, -3.3, 1],
+        ['side', 14, 5.3, -10, 1], ['side', 8, 5.3, -10.5, 1], ['side', -5, 5.3, -10, 1],
+        ['drop', -19.8, 0, 6.5, 1], ['drop', 19.8, 2.4, 0, -1], ['drop', 8.4, 4.8, -6.5, -1],
+        ['mine', 6.2, 0, 10.2], ['mine', 6.1, 2.4, 2.3], ['mine', 6, 4.8, -9.6],
+      ],
+      route: [
+        go(14, 6.5), leap(7, 6.5, 12), go(4.5, 6.5), ride(0, 3, -4.5, 6.5),
+        go(-10.5, 6.5), leap(-16.5, 6.5, -12), go(-18, 6), leap(-18, 3), leap(-18, 0),
+        go(-15.5, 0), leap(-9.5, 0, -14), go(-5.5, 0), ride(1, -4, 3.5, 0),
+        go(7.5, 0), leap(13.5, 0, 9), go(18, -.5), leap(18, -3.2), leap(18, -5.8),
+        go(14, -6.5), leap(7.5, -6.5, 12), go(4.5, -6.5), leap(-1.5, -6.5, 3),
+        go(-5, -6.5), ride(2, -6, -10.5, -6.5), go(-15, -6.5),
+      ],
+    }),
   ];
+  const LEVELS = ['', 'Easy', 'Medium', 'Hard', 'Brutal'];
+  // Each theme's colours on the flat maps (menu thumbnails and phones): background, ledge, trim.
+  const SKINS = {
+    sky: ['#1b1646', '#8f88b8', '#ffd166'], grove: ['#0d2b26', '#7d9466', '#b6ff6a'], frost: ['#14304f', '#a9cfe8', '#e6fbff'],
+    ember: ['#2a0c0c', '#7b5b5b', '#ff8a2a'], brass: ['#231a10', '#a08456', '#ffd27a'], storm: ['#10131f', '#66708f', '#c9a2ff'],
+  };
   // The map in play. These objects are shared with the drawing code, so a new map is swapped in place.
   const COURSE = {}, ROUTE = [];
-  // A variant is the same fortress turned around, with its own sky and mover tempo.
-  function variant(name, sky, sx, sz, tempo) {
-    const flipX = (a, b) => sx < 0 ? [-b, -a] : [a, b], flipZ = (a, b) => sz < 0 ? [-b, -a] : [a, b];
-    const box = o => { const [x0, x1] = flipX(o.x0, o.x1), [z0, z1] = flipZ(o.z0, o.z1); return {...o, x0, x1, z0, z1}; };
-    const at = c => ({...c, x: c.x * sx, z: c.z * sz});
-    const course = {...BASE, name, sky, sx, sz,
-      solids: BASE.solids.map(box),
-      movers: BASE.movers.map(m => ({...box(m), move: {...m.move, period: m.move.period * tempo}})),
-      pads: BASE.pads.map(p => ({...at(p), dir: p.type === 'side' ? p.dir * sz : p.type === 'drop' ? p.dir * sx : 0})),
-      checkpoints: BASE.checkpoints.map(at), shields: BASE.shields.map(at), crystal: at(BASE.crystal), spawn: at(BASE.spawn),
-      gate: {x: BASE.gate.x * sx, z: BASE.gate.z * sz},
-      cp: BASE.cp.map(c => c && ({y0: c.y0, y1: c.y1, ...(c.z1 !== undefined && Object.fromEntries(['z0', 'z1'].map((k, i) => [k, flipZ(c.z0, c.z1)[i]])))}))};
-    const route = BASE_ROUTE.map(n => {
-      const out = {...n};
-      if (n.to) out.to = [n.to[0] * sx, n.to[1] * sz];
-      if (n.jump) out.jump = [n.jump[0] * sx, n.jump[1] * sz];
-      if (n.from !== undefined) out.from = n.from * sx;
-      return out;
-    });
-    return {course, route};
-  }
-  const MAPS = [variant('Skyfort', '#141033', 1, 1, 1), variant('Mirror Keep', '#2c1233', -1, 1, .8), variant('Southside', '#0c2a33', 1, -1, .9)];
+  let current = MAPS[0];
   function setCourse(index) {
-    const map = MAPS[index] ?? MAPS[0];
+    current = MAPS[index] ?? MAPS[0];
     for (const key of Object.keys(COURSE)) delete COURSE[key];
-    Object.assign(COURSE, map.course);
-    ROUTE.splice(0, ROUTE.length, ...map.route);
+    Object.assign(COURSE, current.course);
+    ROUTE.splice(0, ROUTE.length, ...current.route);
     return COURSE;
   }
   setCourse(0);
-  const checkpointRoute = [0, 8, 16];
-  // The first and last route node that make sense while standing on each of the first solids.
-  const LEGS = [[0, 1], [2, 3], [4, 5], [6, 6], [7, 9], [10, 11], [12, 13], [14, 14], [15, 17], [18, 19], [20, 21], [22, 23]];
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const emit = (state, type, extra) => state.events.push({type, ...extra});
@@ -127,14 +324,23 @@
     const o = Math.sin((time / m.move.period + m.move.phase) * Math.PI * 2) * m.move.amp, axis = m.move.axis;
     return {x0: m.x0 + (axis === 'x' ? o : 0), x1: m.x1 + (axis === 'x' ? o : 0), z0: m.z0, z1: m.z1, y: m.y + (axis === 'y' ? o : 0)};
   }
-  const solidsAt = state => [...COURSE.solids, ...state.movers];
+  const solidsAt = state => [...COURSE.solids, ...state.movers, ...state.tiles.filter(t => !t.gone)];
   const inside = (s, x, z, margin) => x > s.x0 - margin && x < s.x1 + margin && z > s.z0 - margin && z < s.z1 + margin;
+
+  // Where a hazard is and whether it is warning or live.
+  function hazardAt(h, time) {
+    const u = (time / h.period + h.phase) % 1;
+    if (h.type === 'saw') return {...h, z: h.z + Math.sin(u * Math.PI * 2) * h.amp, stage: 'on'};
+    const left = (1 - u) * h.period;   // the live part ends each cycle
+    return {...h, stage: left <= h.on ? 'on' : left <= h.on + h.warn ? 'warn' : 'idle'};
+  }
 
   function create(players, {random = Math.random, defender, cpuRunners = 3, map} = {}) {
     if (map !== undefined) setCourse(map);
     // players: [{id, cpu}]. The defender is one of their ids; everyone else runs.
     const state = {random, tick: 0, time: 0, phase: 'intro', left: INTRO, wave: 0, events: [], towers: [], balls: [], meteors: [],
-      movers: COURSE.movers.map(m => moverAt(m, 0)), shields: COURSE.shields.map(s => ({...s, back: 0})), runners: [], winner: null};
+      movers: COURSE.movers.map(m => moverAt(m, 0)),
+      tiles: COURSE.tiles.map(t => ({...t, stood: 0, gone: 0})), hazards: COURSE.hazards.map(h => hazardAt(h, 0)), shields: COURSE.shields.map(s => ({...s, back: 0})), runners: [], winner: null};
     state.defender = {id: defender ?? 'cpu-defender', cpu: !players.some(p => p.id === defender && !p.cpu), gold: 0,
       cooldown: 0, think: 1, stats: {kos: 0, spent: 0, interest: 0, built: 0, mined: 0, wrecked: 0}};
     for (const p of players) if (p.id !== defender) addRunner(state, p);
@@ -220,7 +426,7 @@
   function respawn(state, r) {
     const c = COURSE.checkpoints[r.check];
     Object.assign(r, {x: c.x + (state.random() - .5), y: c.y, z: c.z + (state.random() - .5) * 2, vx: 0, vy: 0, vz: 0, ground: null,
-      hp: 3, safe: 1.5, stun: 0, diving: false, node: checkpointRoute[r.check], wait: 0});
+      hp: 3, safe: 1.5, stun: 0, diving: false, node: current.checkpointRoute[r.check], wait: 0});
   }
   function knockOut(state, r, cause) {
     if (r.down > 0) return;
@@ -258,14 +464,16 @@
     r.held = {jump: Boolean(input.jump), dive: Boolean(input.dive)};
     if (pressed.jump) r.buffer = .12;
     const ice = r.ground && state.towers.some(t => t.kind === 'ice' && Math.abs(t.y - r.y) < .3 && dist(t, r) < 1.8 + t.level * .5);
+    const frozen = r.ground?.ice;   // a map's own ice is slippery but steerable
     let x = clamp(input.x || 0, -1, 1), z = clamp(input.y || 0, -1, 1);
     const length = Math.hypot(x, z);
     if (length > 1) { x /= length; z /= length; }
     if (r.stun <= 0 && !r.diving) {
-      const grip = ice ? .025 : r.ground ? .3 : .1;
+      const grip = ice ? .025 : frozen ? .06 : r.ground ? .3 : .1;
+      const slide = frozen ? .03 : r.ground ? .3 : .02;
       if (length > .15 || !ice) {
-        r.vx += (x * SPEED - r.vx) * (length > .15 ? grip : r.ground ? .3 : .02);
-        r.vz += (z * SPEED - r.vz) * (length > .15 ? grip : r.ground ? .3 : .02);
+        r.vx += (x * SPEED - r.vx) * (length > .15 ? grip : slide);
+        r.vz += (z * SPEED - r.vz) * (length > .15 ? grip : slide);
       }
       if (length > .15) r.dir = Math.atan2(x, z);
     }
@@ -342,7 +550,7 @@
     r.z = clamp(r.z, -13, 13);
     // The gate keeps everyone at the start while the defender builds.
     const gate = COURSE.gate;
-    if (state.phase === 'build' && state.wave === 0 && (r.x - gate.x) * COURSE.sx > 0 && r.y < 2) { r.x = gate.x; r.vx = 0; }
+    if (state.phase === 'build' && state.wave === 0 && (r.x - gate.x) * COURSE.face > 0 && r.y < 2) { r.x = gate.x; r.vx = 0; }
     // Later breaks hold them at their checkpoint, or they could stroll to the crystal while nothing fires.
     if (state.phase === 'build' && state.wave > 0) {
       const c = COURSE.checkpoints[r.check];
@@ -464,6 +672,38 @@
     }
   }
 
+  function stepHazards(state) {
+    state.hazards = COURSE.hazards.map((h, i) => {
+      const next = hazardAt(h, state.time);
+      if (next.stage === 'on' && state.hazards[i].stage !== 'on') emit(state, h.type, {x: h.x, y: h.y, z: h.z});
+      return next;
+    });
+    for (const h of state.hazards) {
+      if (h.stage !== 'on') continue;
+      for (const r of live(state)) {
+        if (h.type === 'gust') {
+          if (r.x > h.x0 && r.x < h.x1 && r.z > h.z0 - .5 && r.z < h.z1 + .5 && r.y > h.y - .5 && r.y < h.y + 3) r.vz += h.dir * (r.ground ? 22 : 12) * TICK;
+          continue;
+        }
+        const reach = h.r + RADIUS * .5, height = h.type === 'saw' ? .9 : 2.6;
+        if (dist(r, h) > reach || r.y < h.y - .5 || r.y > h.y + height) continue;
+        // Knocked back the way they came, never far enough to be a certain fall.
+        const d = dist(r, h) || 1;
+        hurt(state, r, h.type === 'bolt' ? 2 : 1, (r.x - h.x) / d * 3, 7, (r.z - h.z) / d * 3, h.type);
+      }
+    }
+  }
+
+  // A crumbling stone shakes once stood on, drops, and comes back.
+  function stepTiles(state) {
+    for (const t of state.tiles) {
+      if (t.gone) { t.gone = Math.max(0, t.gone - TICK); continue; }
+      if (!t.stood && !state.runners.some(r => r.down <= 0 && r.ground === t)) continue;
+      t.stood += TICK;
+      if (t.stood >= .9) { t.stood = 0; t.gone = 3; emit(state, 'crumble', {x: (t.x0 + t.x1) / 2, y: t.y, z: (t.z0 + t.z1) / 2}); }
+    }
+  }
+
   function stepBall(state, b, solids) {
     b.life -= TICK;
     const falling = b.vy;
@@ -500,12 +740,27 @@
     return out;
   }
 
+  function danger(state, r, to) {
+    const dx = to[0] - r.x, dz = to[1] - r.z, d = Math.hypot(dx, dz) || 1;
+    const ahead = step => ({x: r.x + dx / d * Math.min(step, d), z: r.z + dz / d * Math.min(step, d)});
+    const near = ahead(1.2);
+    for (const h of state.hazards) {
+      if (Math.abs(r.y - h.y) > 1) continue;
+      if (h.type === 'gust') {
+        const within = p => p.x > h.x0 && p.x < h.x1 && p.z > h.z0 && p.z < h.z1;
+        if (h.stage !== 'idle' && within(near) && !within(r)) return true;
+      } else if (h.type !== 'saw' && h.stage !== 'idle' && dist(near, h) < h.r + .5 && dist(r, h) > h.r + .4) return true;
+    }
+    const under = ahead(.9);
+    return state.tiles.some(t => t !== r.ground && Math.abs(r.y - t.y) < .3 && (t.gone > 0 || t.stood > .35) && inside(t, under.x, under.z, 0));
+  }
+
   function decide(state, r) {
     const none = {x: 0, y: 0, jump: false, dive: false};
     if (r.down > 0 || r.stun > 0) return none;
     if (state.phase !== 'raid') return none;
     // Knocked or fallen somewhere else: pick the route up again from where they landed.
-    const leg = LEGS[COURSE.solids.indexOf(r.ground)];
+    const leg = current.legs[COURSE.solids.indexOf(r.ground)];
     if (leg && (r.node < leg[0] || r.node > leg[1])) { r.node = leg[0]; r.wait = 0; }
     const node = ROUTE[Math.min(r.node, ROUTE.length - 1)];
     const advance = () => { r.node++; r.wait = 0; };
@@ -513,6 +768,9 @@
       const dx = tx - r.x, dz = tz - r.z, d = Math.hypot(dx, dz);
       return {x: d > .25 ? dx / d : dx, y: d > .25 ? dz / d : dz, jump, dive: false};
     };
+    // Stand and wait rather than walk into a warning, a gale or a hole.
+    const next = node.to ?? node.jump;
+    if (r.ground && danger(state, r, next)) return none;
     if (node.ride !== undefined) {
       const m = state.movers[node.ride], way = Math.sign(node.to[0] - node.from);
       const middle = (m.x0 + m.x1) / 2, mz = (m.z0 + m.z1) / 2;
@@ -543,6 +801,12 @@
       return head(point[0], tz, takeoff);
     }
     const move = head(point[0], tz);
+    // Hop a saw that is about to cross their path.
+    if (r.ground && COURSE.hazards.some(h => {
+      if (h.type !== 'saw' || Math.abs(r.y - h.y) > 1) return false;
+      const soon = hazardAt(h, state.time + .3), ax = r.x + move.x * 2, az = r.z + move.y * 2;
+      return Math.hypot(soon.x - ax, soon.z - az) < 1.3;
+    })) move.jump = true;
     // Hop a trap they know about (someone sprang it, or it is their intel), if they spot it in time.
     if (r.ground && state.towers.some(t => TOWERS[t.kind].hidden && (t.seen || t.pad === r.intel) && !t.armed &&
       Math.abs(t.y - r.y) < .3 && dist(t, r) > 1.3 && dist(t, r) < 2.3 && (t.x - r.x) * move.x + (t.z - r.z) * move.y > 0) &&
@@ -565,7 +829,7 @@
     const runners = live(state);
     // Meteor a cluster, or anyone close to the crystal, leading their run.
     const open = runners.filter(r => r.ground && !r.safe && dist(r, COURSE.checkpoints[r.check]) > SANCTUARY + 1);
-    const hot = open.find(r => r.check === 2 && r.x * COURSE.sx > 2) ?? open.find(r => open.filter(o => dist(o, r) < 2.5).length > 1);
+    const hot = open.find(r => r.check === 2 && dist(r, COURSE.crystal) < 16) ?? open.find(r => open.filter(o => dist(o, r) < 2.5).length > 1);
     if (hot && state.random() < .5 && command(state, {type: 'meteor', x: hot.x + hot.vx * .8, y: hot.y, z: hot.z + hot.vz * .8})) return;
     // Otherwise build where the runners are still to go. Keep a meteor in hand during raids and a
     // little for interest between them; after the last break there is nothing to save for.
@@ -624,6 +888,8 @@
     }
     if (state.phase === 'raid' && state.tick % 60 === 0) d.gold += INCOME + state.wave;
     if (d.cpu && (state.phase === 'build' || state.phase === 'raid')) thinkDefender(state);
+    stepTiles(state);
+    stepHazards(state);
     const solids = solidsAt(state);
     for (const r of state.runners) stepRunner(state, r, inputs[r.id] ?? think(state, r), solids);
     if (state.phase === 'over') return state.events;
@@ -638,7 +904,7 @@
     return state.events;
   }
 
-  const api = {effect, INCOME, INTEREST, INTEREST_CAP, MINE, MAPS, setCourse, mineRate, create, addRunner, step, think, command, upgradeCost, towerAt, crystalHp, moverAt, COURSE, ROUTE, TOWERS, METEOR,
+  const api = {SKINS, LEVELS, hazardAt, effect, INCOME, INTEREST, INTEREST_CAP, MINE, MAPS, setCourse, mineRate, create, addRunner, step, think, command, upgradeCost, towerAt, crystalHp, moverAt, COURSE, ROUTE, TOWERS, METEOR,
     TICK, RADIUS, WAVES, RAID, BUILD, SELL, FALL};
   if (typeof module !== 'undefined') module.exports = api;
   else window.keepout = api;

@@ -9,11 +9,11 @@
     bots: {label: 'CPUs', values: [0, 1, 2], names: ['Sleepy', 'Keen', 'Ferocious']},
     view: {label: 'Camera', values: ['party', 'split'], names: ['Shared TV', 'Split screen']},
     gravity: {label: 'Gravity', values: ['normal', 'moon'], names: ['Earth', 'Moon']},
-    ball: {label: 'Ball', values: ['normal', 'giant'], names: ['Jelly', 'CHONK']},
+    ball: {label: 'Mode', values: Object.keys(Sim.BALLS), names: ['Liquid goo', 'Cannonball', 'Soap bar', 'Beach ball', 'Super ball', 'CHONK goo', 'Bubblegum', 'Jumping bean']},
     map: {label: 'Pitch', values: ['random', ...Object.keys(Sim.MAPS)], names: ['Surprise', ...Object.values(Sim.MAPS).map(m => m.name)]},
     chaos: {label: 'Chaos', values: ['some', 'lots', 'off'], names: ['Some', 'MAYHEM', 'Off']},
   };
-  const settings = {size: 2, minutes: 3, bots: 1, view: 'party', gravity: 'normal', ball: 'normal', map: 'random', chaos: 'some', sound: true, music: true};
+  const settings = {size: 2, minutes: 3, bots: 1, view: 'party', gravity: 'normal', ball: 'jelly', map: 'random', chaos: 'some', sound: true, music: true};
   try {
     const saved = JSON.parse(localStorage.getItem('wobble-bowl')) ?? {};
     for (const [key, choice] of Object.entries(CHOICES)) if (choice.values.includes(saved[key])) settings[key] = saved[key];
@@ -358,6 +358,10 @@
       else if (e.type === 'trip') haptic(e.id, 120);
       else if (e.type === 'mod') say(e.name + '!', 2.2);
       else if (e.type === 'touch') haptic(e.id, 35);
+      else if (e.type === 'gulp') { say('GLOOP!', .7); haptic(e.id, 300); }
+      else if (e.type === 'spit') haptic(e.id, 150);
+      else if (e.type === 'stick') { say('STUCK!', .6); haptic(e.id, 120); }
+      else if (e.type === 'fling') haptic(e.id, 60);
       else if (e.type === 'go') say('GO!', .8);
       else if (e.type === 'overtime') say('Golden goal!', 2);
     }

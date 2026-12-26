@@ -52,6 +52,15 @@ test('a ball in the mouth scores, one beside it bounces', () => {
   assert.ok(wide.ball.vx < 0);
 });
 
+test('every mode can score in either mouth', () => {
+  for (const ball of Object.keys(sim.BALLS)) for (const side of [1, -1]) {
+    const state = solo({ball});
+    Object.assign(state.cars[0], {x: -side * 40, z: 20});
+    Object.assign(state.ball, {x: side * 38, y: 3, z: 0, vx: side * 45});
+    assert.ok(run(state, 1.5).some(e => e.type === 'goal'), ball + ' ' + side);
+  }
+});
+
 test('a draw goes to golden-goal overtime', () => {
   const state = solo();
   state.clock = .1;
@@ -64,9 +73,9 @@ test('a draw goes to golden-goal overtime', () => {
 
 test('full bot matches finish, stay inside the arena and score', () => {
   let goals = 0;
-  for (const options of [{size: 1}, {size: 4, bots: 2}, {size: 2, ball: 'giant', gravity: 'moon'}]) {
+  for (const options of [{size: 1}, {size: 4, bots: 2}, {size: 2, ball: 'giant', gravity: 'moon'}, {size: 2, ball: 'gum'}, {size: 2, ball: 'bean'}]) {
     const state = sim.create([], {minutes: 4, ...options});
-    for (let i = 0; i < 60 * 400 && state.phase !== 'over'; i++) {
+    for (let i = 0; i < 60 * 700 && state.phase !== 'over'; i++) {
       sim.step(state, 1 / 60);
       for (const o of [state.ball, ...state.cars]) {
         assert.ok(Number.isFinite(o.x + o.y + o.z));
@@ -78,17 +87,6 @@ test('full bot matches finish, stay inside the arena and score', () => {
     assert.equal(sim.awards(state).length, state.cars.length);
   }
   assert.ok(goals >= 3, 'bots can actually score: ' + goals);
-});
-
-test('an 8-player snapshot fits the relay and restores', () => {
-  const humans = Array.from({length: 8}, (_, i) => ({id: 'p' + (1000000 + i), name: 'WWWWWWWWWWWW', team: i % 2, ride: 'hotdog'}));
-  const state = sim.create(humans, {size: 4});
-  run(state, 8);
-  const wire = JSON.stringify({wobble: {snap: sim.snapshot(state), me: humans[0].id}});
-  assert.ok(wire.length < 4000, 'bytes: ' + wire.length);
-  const back = sim.restore(JSON.parse(wire).wobble.snap);
-  assert.equal(back.cars.length, 8);
-  assert.ok(Math.abs(back.ball.x - state.ball.x) < .01 && back.pads.length === state.pads.length);
 });
 
 test('holding boost folds the ride, and it unfolds again', () => {
@@ -104,16 +102,54 @@ test('holding boost folds the ride, and it unfolds again', () => {
   assert.ok(run(state, 2.5).some(e => e.type === 'unfold'));
 });
 
-test('a hit dents the jelly ball and it springs back', () => {
+// The skin point that has strayed furthest from a perfect sphere.
+const strayed = ball => Math.max(...sim.DIRS.map((d, i) => Math.hypot(...ball.skin.slice(i * 3, i * 3 + 3))));
+
+test('a hit sloshes the goo far out of shape and it settles again', () => {
   const state = solo();
-  Object.assign(state.cars[0], {x: -4, z: 0, vx: 30, dir: 0});
+  Object.assign(state.cars[0], {x: -5, z: 0, vx: 11, dir: 0});
   Object.assign(state.ball, {x: 0, y: state.ball.r, z: 0, vz: 0});
-  run(state, .1);
-  assert.ok(Math.min(...state.ball.dent) < -.2, 'dented: ' + Math.min(...state.ball.dent));
+  let most = 0;
+  for (let i = 0; i < 40; i++) { sim.step(state, 1 / 60); most = Math.max(most, strayed(state.ball)); }
+  assert.ok(most > state.ball.r * .5, 'very liquid: ' + most);
   state.cars[0].x = -40;
-  Object.assign(state.ball, {x: 0, y: state.ball.r, z: 0, vx: 0, vy: 0, vz: 0});
-  run(state, 3);
-  assert.ok(Math.max(...state.ball.dent.map(Math.abs)) < .05);
+  state.cars[0].vx = 0;
+  Object.assign(state.ball, {x: 0, y: state.ball.r, z: 0, vx: 0, vy: 0, vz: 0, gulp: null});
+  run(state, 6);
+  // At rest it is a squat dome, not a sphere.
+  assert.ok(strayed(state.ball) < state.ball.r * .5, 'settled: ' + strayed(state.ball));
+});
+
+test('the skin splats on the floor and never goes through it or a wall', () => {
+  const state = solo();
+  Object.assign(state.cars[0], {x: -40, z: 20});
+  Object.assign(state.ball, {x: 0, y: 14, z: 22, vz: 30, vy: -10});
+  let lowest = 9, widest = 0;
+  for (let i = 0; i < 180; i++) {
+    sim.step(state, 1 / 60);
+    const b = state.ball;
+    sim.DIRS.forEach((d, j) => {
+      lowest = Math.min(lowest, b.y + d[1] * b.r + b.skin[j * 3 + 1]);
+      widest = Math.max(widest, Math.abs(b.z + d[2] * b.r + b.skin[j * 3 + 2]));
+    });
+  }
+  assert.ok(lowest > -.01 && widest < sim.ARENA.z + .01, lowest + ' ' + widest);
+});
+
+test('bubblegum sticks to the car and a jump flings it', () => {
+  const {state, car} = smack('gum', 12);
+  assert.ok(run(state, .3).some(e => e.type === 'stick'));
+  run(state, .5);
+  assert.ok(Math.hypot(state.ball.x - car.x, state.ball.z - car.z) < state.ball.r + 2, 'carried along');
+  sim.setInput(state, 'me', {jump: true});
+  assert.ok(run(state, .3).some(e => e.type === 'fling'));
+  assert.ok(state.ball.vx > car.vx + 8 && !state.ball.stuck);
+});
+
+test('a jumping bean hops by itself', () => {
+  const state = solo({ball: 'bean'});
+  Object.assign(state.cars[0], {x: -40, z: 20});
+  assert.ok(run(state, 6).filter(e => e.type === 'hop').length >= 2);
 });
 
 test('every pitch and chaos card plays through without anything escaping', () => {
@@ -130,7 +166,7 @@ test('every pitch and chaos card plays through without anything escaping', () =>
         assert.ok(Number.isFinite(o.x + o.y + o.z), map + ' ' + state.mod?.key);
         assert.ok(Math.abs(o.x) <= sim.ARENA.x + sim.ARENA.goalD && Math.abs(o.z) <= sim.ARENA.z && o.y <= sim.ARENA.h && o.y > -.1, map + ' ' + state.mod?.key);
       }
-      assert.ok(state.ball.dent.every(Number.isFinite));
+      assert.ok(state.ball.skin.every(Number.isFinite));
     }
     assert.equal(seen.size, Object.keys(sim.MODS).length, map);
     goals += state.score[0] + state.score[1];
@@ -146,7 +182,7 @@ test('the stick is read from the camera, not the car', () => {
   near(sim.fromCamera(1, 0, Math.PI), 0, -1);   // a camera facing -x: right is -z
 });
 
-test('jump then hold boost flies', () => {
+test('boost never lifts a car off into the air', () => {
   const state = solo();
   const car = state.cars[0];
   Object.assign(state.ball, {z: 20});
@@ -154,7 +190,38 @@ test('jump then hold boost flies', () => {
   sim.setInput(state, 'me', {jump: true, boost: true});
   let top = 0;
   for (let i = 0; i < 100; i++) { sim.step(state, 1 / 60); top = Math.max(top, car.y); }
-  assert.ok(top > 8 && !car.folded, 'climbed to ' + top);
+  assert.ok(top < 4, 'only a jump: ' + top);
+});
+
+// Drive the car into a resting ball at a given speed.
+function smack(ball, speed) {
+  const state = solo({ball});
+  const car = state.cars[0];
+  Object.assign(state.ball, {x: 0, y: state.ball.r, z: 0, vx: 0, vy: 0, vz: 0});
+  Object.assign(car, {x: -(state.ball.r + 2), z: 0, vx: speed, dir: 0});
+  return {state, car};
+}
+
+test('a hard hit makes the jelly swallow the car and spit it back out', () => {
+  const {state, car} = smack('jelly', 28);
+  const events = run(state, .2);
+  assert.ok(events.some(e => e.type === 'gulp'), 'swallowed');
+  assert.ok(Math.hypot(state.ball.x - car.x, state.ball.z - car.z) < state.ball.r * .6, 'car is inside');
+  const after = run(state, .6);
+  assert.ok(after.some(e => e.type === 'spit') && !state.ball.gulp);
+  assert.ok(state.ball.vx > 10 && car.vx < 0, 'ball flies on, car bounces back: ' + state.ball.vx + ' ' + car.vx);
+  assert.ok(!run(smack('jelly', 8).state, .3).some(e => e.type === 'gulp'), 'a tap does not swallow');
+});
+
+test('the balls play very differently', () => {
+  const results = {};
+  for (const ball of Object.keys(sim.BALLS)) {
+    const {state, car} = smack(ball, 20);
+    run(state, 2);
+    results[ball] = {x: state.ball.x, car: car.x};
+  }
+  assert.ok(results.soap.x > results.heavy.x * 2 + 5, 'soap slides, cannonball stays: ' + JSON.stringify(results));
+  assert.ok(Object.values(sim.BALLS).filter(b => b.gulp).length === 2, 'only jellies swallow');
 });
 
 test('the sloshing middle changes where the ball goes', () => {

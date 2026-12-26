@@ -307,8 +307,24 @@ window.couchGames = [
     "cover": "covers/wobble.svg",
     "coverAlt": "A toaster and a rubber duck racing a giant googly-eyed jelly ball toward a toothy goal",
     "coverSize": [960, 450],
-    "files": ["sim.js", "audio.js", "art.js", "game.js", "style.css"],
+    "files": ["sim.js", "audio.js", "art.js", "game.js", "style.css", "run-amok.mp3"],
     "controller": {"title": "Wobble Bowl", "move": "Drive", "actions": [[0, "Jump"], [1, "Boost"], [2, "Drift"], [3, "Honk"], [5, "Ball cam"], [9, "Pause"]],
       "hint": "Double tap Jump to flip into the ball."}
+  },
+  {
+    "key": "bots",
+    "title": "Bolt Bucket Brawl",
+    "folder": "Bolt Bucket Brawl",
+    "genre": "Junk robot battles",
+    "players": "1–8 players",
+    "details": "Teams · Build, then crash · CPUs fill teams",
+    "pad": "1–8 · Build and smash",
+    "accent": "#ff9f43",
+    "cover": "covers/bots.svg",
+    "coverAlt": "A mustard robot with a spike and a grape robot with a boxing glove crashing into each other",
+    "coverSize": [960, 450],
+    "files": ["sim.js", "art.js", "audio.js", "game.js", "style.css"],
+    "controller": {"title": "Bolt Bucket Brawl", "move": "Cursor", "actions": [[0, "Grab / Fire"], [2, "Turn"], [1, "Toss"], [9, "Pause"]],
+      "hint": "Build a bot, then press Grab / Fire to use your gadgets."}
   }
 ];

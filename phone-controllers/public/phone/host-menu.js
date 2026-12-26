@@ -16,7 +16,7 @@ export function installHostMenu({send, neutral, buzz, lobby}) {
     .hm-list button { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; }
     .hm-list button b { color: #a9f0bf; text-align: right; }
     .hm-list button[aria-pressed="true"] { border-color: #a9f0bf; background: #1f3a37; }
-    .hm-list button.primary { background: #ffd166; border-color: #ffd166; color: #10131c; justify-content: center; text-align: center; grid-column: 1 / -1; font-size: 1.25rem; }
+    .hm-list button.primary { background: #ffd166; border-color: #ffd166; color: #10131c; justify-content: center; text-align: center; grid-column: 1 / -1; font-size: 1.25rem; position: sticky; bottom: 0; }
     .hm-list button:active, .hm-foot button:active { transform: scale(.97); }
     .hm-foot { display: flex; gap: 10px; padding: 10px 16px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid #2c3350; }
     .hm-foot button { flex: 1; }
@@ -49,7 +49,8 @@ export function installHostMenu({send, neutral, buzz, lobby}) {
   open.hidden = chip.hidden = sheet.hidden = cover.hidden = true;
   // The way back into the menu lives in the top bar, never floating over the controls.
   (document.querySelector('.utilities') ?? document.body).prepend(open);
-  document.body.append(chip, sheet, cover);
+  // Inside the pad's frame, so on a phone held upright they turn sideways with the controls.
+  (document.querySelector('.controller-viewport') ?? document.body).append(chip, sheet, cover);
 
   let menu = null, hidden = lobby, drawn = '', wasOpen = false;
 

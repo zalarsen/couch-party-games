@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 450">
+<rect width="960" height="450" fill="#2b2350"/><rect y="360" width="960" height="90" fill="#4a3f35"/>
+<g fill="#ffd23f"><rect x="150" y="240" width="90" height="90" rx="10"/><rect x="240" y="240" width="90" height="90" rx="10"/><path d="M330 255l110 30-110 30z" fill="#f4f4f8"/></g>
+<g fill="#b98cff"><rect x="630" y="240" width="90" height="90" rx="10"/><rect x="720" y="240" width="90" height="90" rx="10"/><rect x="590" y="262" width="40" height="46" fill="#777b8c"/><circle cx="560" cy="285" r="42" fill="#e63946"/></g>
+<g fill="#2b2b33" stroke="#777b8c" stroke-width="14"><circle cx="175" cy="332" r="34"/><circle cx="305" cy="332" r="34"/><circle cx="655" cy="332" r="34"/><circle cx="785" cy="332" r="34"/></g>
+<g fill="#fff"><circle cx="260" cy="272" r="18"/><circle cx="305" cy="272" r="18"/><circle cx="655" cy="272" r="18"/><circle cx="700" cy="272" r="18"/></g>
+<g fill="#111"><circle cx="266" cy="275" r="8"/><circle cx="311" cy="275" r="8"/><circle cx="649" cy="275" r="8"/><circle cx="694" cy="275" r="8"/></g>
+<path d="M480 130l22 75 70-35-35 68 75 22-75 22 30 62-65-30-22 66-20-70-68 36 36-68-70-20 70-20-34-68 68 36z" fill="#ff9f43"/>
+<text x="480" y="90" font-family="system-ui,sans-serif" font-size="62" font-weight="900" text-anchor="middle" fill="#ffd23f">BOLT BUCKET BRAWL</text>
+</svg>

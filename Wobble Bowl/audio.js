@@ -1,8 +1,13 @@
 'use strict';
-// All sound is synthesised here with playGameTone (game-runtime.js): no audio files.
+// Sound effects are synthesised here with playGameTone (game-runtime.js); the music is one file.
 (root => {
   function create(settings) {
-    let context, noise, engine, engineGain, music, beat = 0, nextBeat = 0;
+    let context, noise, engine, engineGain;
+    // "Run Amok" by Kevin MacLeod (incompetech.com), CC BY 4.0. Credit is shown on the setup screen.
+    const track = new Audio('./run-amok.mp3');
+    track.loop = true;
+    track.preload = 'auto';
+    track.volume = .35;
     // Browsers only start audio after a click or key press on this screen.
     function unlock() {
       const Context = window.AudioContext || window.webkitAudioContext;
@@ -20,11 +25,6 @@
         engineGain.gain.value = 0;
         engine.connect(filter).connect(engineGain).connect(context.destination);
         engine.start();
-        // Music has its own bus, squeezed a little so the drums punch without clipping.
-        music = context.createGain();
-        music.gain.value = .55;
-        const squeeze = context.createDynamicsCompressor();
-        music.connect(squeeze).connect(context.destination);
       }
       context.resume().catch(() => {});
     }
@@ -70,75 +70,16 @@
         [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, .2, 'square', .09, .5 + i * .12));
       },
       over: () => [784, 659, 523, 1047].forEach((f, i) => tone(f, .3, 'triangle', .14, i * .18)),
+      gulp: () => { tone(260, .4, 'sine', .25, 0, 50); hiss(.3, .16, 900, 150); },
+      stick: () => { tone(420, .18, 'sine', .22, 0, 120); hiss(.12, .12, 1400, 300); },
+      fling: () => tone(140, .3, 'sine', .25, 0, 700),
+      hop: () => tone(220, .18, 'square', .08, 0, 440),
+      spit: () => { tone(80, .25, 'sine', .28, 0, 620); hiss(.18, .18, 300, 2600); },
       honk: e => {
         const base = [196, 247, 294, 165, 330, 220][e.voice % 6];
         for (const delay of [0, .17]) { tone(base, .14, 'sawtooth', .11, delay); tone(base * 1.26, .14, 'square', .06, delay); }
       },
     };
-    // ---------- music: a bouncy four-chord party tune, 32 bars round ----------
-    const BPM = 124, SIXTEENTH = 60 / BPM / 4;
-    const hz = note => 440 * 2 ** ((note - 69) / 12);
-    // C, A minor, F, G: root note and chord.
-    const CHORDS = [[36, [60, 64, 67]], [33, [57, 60, 64]], [41, [57, 60, 65]], [43, [59, 62, 67]]];
-    // Two tunes of 16 eighth notes each (0 is a rest); they swap every eight bars.
-    const HOOKS = [
-      [76, 0, 79, 76, 0, 74, 72, 0, 72, 74, 76, 0, 79, 0, 81, 79],
-      [84, 0, 83, 79, 0, 76, 79, 0, 81, 0, 79, 76, 74, 0, 76, 0],
-    ];
-    function note(midi, at, length, type, volume, cutoff, slide = 0) {
-      const osc = context.createOscillator(), filter = context.createBiquadFilter(), gain = context.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(hz(midi + slide), at);
-      if (slide) osc.frequency.exponentialRampToValueAtTime(hz(midi), at + .05);
-      filter.frequency.value = cutoff;
-      gain.gain.setValueAtTime(.001, at);
-      gain.gain.exponentialRampToValueAtTime(volume, at + .012);
-      gain.gain.exponentialRampToValueAtTime(.001, at + length);
-      osc.connect(filter).connect(gain).connect(music);
-      osc.start(at);
-      osc.stop(at + length + .02);
-    }
-    function drum(at, length, volume, type, frequency) {
-      const source = context.createBufferSource(), filter = context.createBiquadFilter(), gain = context.createGain();
-      source.buffer = noise;
-      filter.type = type; filter.frequency.value = frequency;
-      gain.gain.setValueAtTime(volume, at);
-      gain.gain.exponentialRampToValueAtTime(.001, at + length);
-      source.connect(filter).connect(gain).connect(music);
-      source.start(at, Math.random() * .5);
-      source.stop(at + length);
-    }
-    function kick(at) {
-      const osc = context.createOscillator(), gain = context.createGain();
-      osc.frequency.setValueAtTime(150, at);
-      osc.frequency.exponentialRampToValueAtTime(45, at + .12);
-      gain.gain.setValueAtTime(.32, at);
-      gain.gain.exponentialRampToValueAtTime(.001, at + .16);
-      osc.connect(gain).connect(music);
-      osc.start(at);
-      osc.stop(at + .18);
-    }
-    function step(n, at) {
-      const tick = n % 16, bar = Math.floor(n / 16) % 32;
-      const [root, chord] = CHORDS[bar % 4];
-      // The first four bars are a lighter intro: no kick or tune yet.
-      const full = bar >= 4;
-      if (full && tick % 4 === 0) kick(at);
-      if (tick === 4 || tick === 12) drum(at, .13, .2, 'bandpass', 1800);
-      if (tick % 2 === 0) drum(at, tick % 4 === 2 ? .09 : .035, tick % 4 === 2 ? .085 : .05, 'highpass', 7500);
-      if (bar % 8 === 7 && tick >= 12) drum(at, .09, .12, 'bandpass', 900 + (tick - 12) * 500); // fill
-      // Octave-hopping bass.
-      if ([0, 3, 6, 8, 11, 14].includes(tick)) note(root + (tick % 8 === 6 ? 12 : 0), at, SIXTEENTH * 2.2, 'sawtooth', .16, 520);
-      // Off-beat chord stabs.
-      if (tick % 4 === 2) for (const n of chord) note(n, at, SIXTEENTH * 1.3, 'square', .028, 2200);
-      if (full && tick % 2 === 0) {
-        const lead = HOOKS[Math.floor(bar / 8) % 2][((bar % 2) * 8) + tick / 2];
-        if (lead) {
-          note(lead, at, SIXTEENTH * 2.6, 'triangle', .11, 5000, -2);
-          note(lead + 12, at, SIXTEENTH * 1.4, 'sine', .03, 8000);
-        }
-      }
-    }
     return {
       unlock,
       get running() { return context?.state === 'running'; },
@@ -150,12 +91,8 @@
         const now = context.currentTime;
         engine.frequency.setTargetAtTime(48 + speed * 70, now, .08);
         engineGain.gain.setTargetAtTime(settings.sound && playing ? .012 + speed * .025 : 0, now, .1);
-        if (!settings.music || !settings.sound) return;
-        if (nextBeat < now) nextBeat = now + .05;
-        while (nextBeat < now + .2) {
-          step(beat++, nextBeat);
-          nextBeat += SIXTEENTH;
-        }
+        if (!settings.music || !settings.sound) track.pause();
+        else if (track.paused) track.play().catch(() => {});
       },
     };
   }

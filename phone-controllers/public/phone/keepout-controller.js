@@ -4,7 +4,12 @@ export function installKeepoutPhone({actions, send}) {
   const game = 'body[data-game="keepout"]', def = `${game}[data-keepout="defender"]`, run = `${game}[data-keepout="runner"]`;
   const style = document.createElement('style');
   style.textContent = `
-    ${game} { --base: #12141d; --panel: #262a3a; --edge: #646c8a; --accent: #f2c45a; }
+    ${game} { --base: #150f30; --panel: #2e2460; --edge: #7d6fc4; --accent: #ffd166; }
+    #keepout .ko-side strong { padding: 4px 8px; border-radius: 10px; background: linear-gradient(#3a2c70, #221a4a); border: 1px solid #d9a44199; }
+    #keepout .ko-level { font-size: .72rem; font-weight: 900; }
+    .ko-level.l1 { color: #7dffb0 !important; } .ko-level.l2 { color: #ffd166 !important; } .ko-level.l3 { color: #ff9a4d !important; } .ko-level.l4 { color: #ff6b8a !important; }
+    #keepout .ko-card { background: linear-gradient(#43357d, #251c50); border: 1px solid #d9a44188; border-radius: 12px; box-shadow: 0 3px 0 #0b0720, inset 0 1px 0 #ffffff26; }
+    #keepout .ko-meteor { background: linear-gradient(#7a2f2a, #47141c); border: 1px solid #ff9a62aa; border-radius: 99px; box-shadow: 0 3px 0 #0b0720; }
     ${game} #controls { grid-template-columns: .8fr 1.5fr .9fr; }
     ${game} #actions { grid-area: 1 / 3; --face-size: clamp(46px, min(11cqw, calc(var(--play-height) / 2.7)), 96px); }
     ${def} #controls { grid-template-columns: minmax(0, 1fr); }
@@ -25,7 +30,7 @@ export function installKeepoutPhone({actions, send}) {
     #keepout [hidden] { display: none !important; }
     .ko-map { position: relative; width: min(100%, calc((var(--play-height) - 56px) * 44 / 26)); aspect-ratio: 44 / 26; }
     ${def} .ko-map { width: min(100%, calc(var(--play-height) * 44 / 26)); }
-    .ko-map canvas { display: block; width: 100%; height: 100%; border-radius: 8px; touch-action: none; }
+    .ko-map canvas { display: block; width: 100%; height: 100%; border-radius: 12px; touch-action: none; box-shadow: 0 0 0 2px #d9a441, 0 0 0 5px #0b0720, 0 8px 18px #000a; }
     .ko-map.ko-armed { outline: 3px solid #ff7a45; }
     .ko-warn { position: absolute; width: 30px; height: 30px; margin: -15px; border: 3px solid #ff3d5a; border-radius: 50%;
       color: #fff; background: #ff3d5a99; font: 900 18px/24px system-ui; pointer-events: none; animation: ko-pulse .8s ease-in-out infinite alternate; }
@@ -34,8 +39,8 @@ export function installKeepoutPhone({actions, send}) {
     .ko-side { display: grid; gap: 4px; width: 100%; min-width: 0; align-content: start; align-self: start; }  /* cards must not move under a thumb */
     .ko-info { display: grid; gap: 2px; width: 100%; }
     #keepout strong { font-size: .9rem; } #keepout span { font-size: .74rem; line-height: 1.15; color: var(--muted); }
-    .ko-bar { height: 7px; width: 100%; border-radius: 4px; background: #ffffff22; overflow: hidden; }
-    .ko-bar i { display: block; height: 100%; background: #6fe6ff; }
+    .ko-bar { height: 9px; width: 100%; border-radius: 9px; background: #0b0720; border: 1px solid #6ff3ff55; overflow: hidden; }
+    .ko-bar i { display: block; height: 100%; background: linear-gradient(#c8fbff, #35c9ee); box-shadow: 0 0 8px #6fe6ff; }
     .ko-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(62px, 1fr)); gap: 4px; }
     .ko-card { display: grid; grid-template-rows: auto auto auto; justify-items: center; align-content: center; gap: 1px; min-height: 58px; }
     .ko-card i { font-style: normal; font-size: 1.35rem; line-height: 1.1; }
@@ -70,7 +75,7 @@ export function installKeepoutPhone({actions, send}) {
   const mapBox = el('div', 'ko-map', root), canvas = el('canvas', '', mapBox), warn = el('div', 'ko-warn', mapBox);
   const side = el('div', 'ko-side', root);
   const message = el('div', 'ko-message', root);
-  const head = el('strong', '', side), sub = el('span', '', side), bar = el('div', 'ko-bar', side), fill = el('i', '', bar);
+  const head = el('strong', '', side), level = el('span', 'ko-level', side), sub = el('span', '', side), bar = el('div', 'ko-bar', side), fill = el('i', '', bar);
   const where = el('span', 'ko-where', side), legend = el('div', 'ko-legend', side);
   const shopBox = el('div', 'ko-cards', side), manage = el('div', 'ko-cards', side);
   const tip = el('span', '', side);
@@ -157,16 +162,25 @@ export function installKeepoutPhone({actions, send}) {
     write('•'.repeat(tower[2]), px, py + 15, 16, '#141b22');
   }
 
+  const block = (x0, x1, z0, z1, color, lip) => {
+    const [px, py] = point(x0, z0), w = (x1 - x0) * 20, h = (z1 - z0) * 20;
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.roundRect(px, py, w, h, 7); ctx.fill();
+    ctx.fillStyle = lip; ctx.fillRect(px + 3, py + h - 6, w - 6, 5);
+  };
   function map() {
-    ctx.fillStyle = '#0b0d14';
+    const [back, ground, trim] = info.skin ?? ['#1b1646', '#8f88b8', '#ffd166'];
+    const fade = ctx.createLinearGradient(0, 0, 0, 520);
+    fade.addColorStop(0, back);
+    fade.addColorStop(1, '#07060f');
+    ctx.fillStyle = fade;
     ctx.fillRect(0, 0, 880, 520);
-    const blocks = [...info.solids.map(s => [s, false]), ...info.movers.map(s => [s, true])].sort((a, b) => a[0][4] - b[0][4]);
-    for (const [[x0, x1, z0, z1, y], moving] of blocks) {
-      const [px, py] = point(x0, z0), w = (x1 - x0) * 20, h = (z1 - z0) * 20;
-      ctx.fillStyle = moving ? '#7a5a3c' : `hsl(225 14% ${24 + y * 6}%)`;
-      ctx.fillRect(px, py, w, h);
-      ctx.lineWidth = 2; ctx.strokeStyle = moving ? '#d9a066' : '#ffffff33'; ctx.strokeRect(px + 1, py + 1, w - 2, h - 2);
-    }
+    const shade = y => `color-mix(in srgb, ${ground} ${Math.min(100, 55 + y * 7)}%, #000)`;
+    const solids = info.solids.map((s, i) => [s, info.ice?.includes(i) ? '#cfefff' : shade(s[4]), trim]);
+    const stones = (info.tiles ?? []).filter((t, i) => !info.gone?.includes(i)).map(([x0, x1, z0, z1, y]) => [[x0 + .15, x1 - .15, z0, z1, y], shade(y), '#0009']);
+    const movers = info.movers.map(s => [s, '#a8744a', '#55e6ff']);
+    for (const [[x0, x1, z0, z1], color, lip] of [...solids, ...stones, ...movers].sort((a, b) => a[0][4] - b[0][4])) block(x0, x1, z0, z1, color, lip);
+    (info.hazards ?? []).forEach(hazard);
     const [cx, cy] = point(info.crystal[0], info.crystal[2]);
     ctx.beginPath(); ctx.moveTo(cx, cy - 26); ctx.lineTo(cx + 17, cy); ctx.lineTo(cx, cy + 26); ctx.lineTo(cx - 17, cy); ctx.closePath();
     ctx.fillStyle = '#6fe6ff'; ctx.fill();
@@ -180,6 +194,27 @@ export function installKeepoutPhone({actions, send}) {
       disc(px, py, 22, '#ffffff66'); disc(px, py, 15, '#fff'); disc(px, py, 11, info.color);
       write('YOU', px, py - 30, 20);
     }
+  }
+
+  // Quiet hazards are faint, warning ones flash a ring, live ones are solid.
+  function hazard([type, a, b, c, d, dir], i) {
+    const state = info.hz?.[i] ?? 0;
+    if (type === 'gust') {
+      const [px, py] = point(a, c), w = (b - a) * 20, h = (d - c) * 20;
+      if (state) { ctx.fillStyle = state === 2 ? '#e8fbff55' : '#e8fbff25'; ctx.fillRect(px, py, w, h); }
+      for (let x = px + 25; x < px + w; x += 45) write(dir > 0 ? '⇊' : '⇈', x, py + h / 2, 30, state ? '#fff' : '#ffffff66');
+      return;
+    }
+    if (type === 'saw') {   // its state is where it is now
+      const [px, py] = point(a, info.hz?.[i] ?? b);
+      disc(px, py, c * 24, '#ff5a3d'); disc(px, py, c * 14, '#eef2ff');
+      return;
+    }
+    const [px, py] = point(a, b), color = type === 'bolt' ? '#c9a2ff' : '#ff8a2a';
+    ctx.beginPath(); ctx.arc(px, py, c * 20, 0, Math.PI * 2);
+    ctx.lineWidth = state ? 6 : 3; ctx.strokeStyle = state ? color : color + '77'; ctx.stroke();
+    if (state === 2) disc(px, py, c * 20, color);
+    write(type === 'bolt' ? '⚡' : '🔥', px, py, state === 2 ? 30 : 20);
   }
 
   function dim(number, on) {
@@ -247,6 +282,7 @@ export function installKeepoutPhone({actions, send}) {
     text(meteor, armed ? '☄️ TAP THE MAP to strike' : info.meteorWait > 0 ? `☄️ Meteor in ${Math.ceil(info.meteorWait)}s` : `☄️ Meteor · ${info.meteorCost}g`);
     mapBox.classList.toggle('ko-armed', armed);
 
+    difficulty();
     text(head, `${info.gold}g · Wave ${info.wave}/${info.waves} · ${info.phase} ${Math.ceil(info.left)}s`);
     text(sub, `Crystal ${info.hp}/${info.maxHp} · +${info.income}g/s in raids · save for +${info.interest}g interest`);
     const kind = tower && cards.get(tower[1]);
@@ -255,8 +291,14 @@ export function installKeepoutPhone({actions, send}) {
     canvas.setAttribute('aria-label', 'Your fortress map');
   }
 
+  function difficulty() {
+    level.className = `ko-level l${info.level ?? 1}`;
+    text(level, info.place ? `${info.place} · ${info.rating}` : '');
+  }
+
   function runner() {
-    shopBox.hidden = manage.hidden = meteor.hidden = true;
+    shopBox.hidden = manage.hidden = meteor.hidden = legend.hidden = where.hidden = true;   // left over from a defending round
+    difficulty();
     const health = Math.max(0, info.health);
     text(head, `${'♥'.repeat(health)}${'♡'.repeat(Math.max(0, 3 - health))}${info.shield ? ' · SHIELD' : ''} · Wave ${info.wave}/${info.waves} · ${Math.ceil(info.left)}s`);
     text(sub, `Crystal ${info.hp}/${info.maxHp}`);

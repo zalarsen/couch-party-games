@@ -1,12 +1,13 @@
 # Wobble Bowl
 
-Silly car soccer for 1–8: toasters, tubs, ducks, hot dogs, shoes, cheese wedges, cats, dogs, frogs and pigs shove a jelly ball into two hungry goals.
+Silly car soccer for 1–8: toasters, tubs, ducks, hot dogs, shoes, cheese wedges, cats, dogs, hamsters, frogs and pigs shove a jelly ball into two hungry goals.
 
 | File | What it holds |
 | --- | --- |
 | `sim.js` | Rules, soft physics, pitches, chaos cards and CPU drivers. No DOM. `ARENA`, speeds and forces are the knobs to play with. |
 | `art.js` | three.js scene, rides, cameras, effects. |
-| `audio.js` | Synthesised sound and music. |
+| `audio.js` | Synthesised sound effects, and the music player. |
+| `run-amok.mp3` | Music: "Run Amok" by Kevin MacLeod (incompetech.com), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Keep the credit if you keep the track. |
 | `game.js` | Controllers, menus, HUD. |
 
 ## Phones and the TV
@@ -17,7 +18,10 @@ Test: `node --test "Wobble Bowl/tests/sim.test.js"`
 
 ## Softness
 
-- The ball is twelve sprung points (`dent` in `sim.js`). Hits push them in, the far side bulges, and cars collide with the dented shape.
 - Each ride has loose springs for `squish`, `stretch`, `lean` and `fold`. `art.js` bends every vertex with them (`bend()`), so a new ride only needs parts with enough segments to bend.
 - Collisions are deliberately mushy: things sink into each other and part over a few steps.
 - Boosting builds `strain`; at 1 the ride folds. Pitches are height functions in `MAPS`; chaos cards are `MODS`.
+
+- Modes are the `BALLS` table in `sim.js`. The ball is a skin of 162 sprung points round a middle that does the
+  travelling: `jiggle()` moves the skin, `splat()` flattens it on floor and walls, `wrapRound()` folds it round cars.
+  `gulp` swallows fast cars, `sticky` glues to them, `hops` jumps by itself.

@@ -24,7 +24,7 @@ def build(output, relay):
     version_inputs = [ROOT / "joinstick-host.js", source / "index.html", source / "profiles.js",
                       source / "pad.js", ROOT / "Oscar Cafe/index.html"]
     version_inputs += [ROOT / "Oscar Cafe" / name for name in PAGES["Oscar Cafe"].split()]
-    version_inputs += [ROOT / game / name for game in ("Control Room", "Live on Air", "Paradox", "Masquerade", "Keep Out", "Bankrupt Buddies", "Chain Gang", "Feud Night", "Krillion", "Synergize", "Wobble Bowl") for name in PAGES[game].split()]
+    version_inputs += [ROOT / game / name for game in ("Control Room", "Live on Air", "Paradox", "Masquerade", "Keep Out", "Bankrupt Buddies", "Chain Gang", "Feud Night", "Krillion", "Synergize", "Wobble Bowl", "Bolt Bucket Brawl") for name in PAGES[game].split()]
     version_inputs += [source / "paradox-controller.js", source / "masquerade-controller.js", source / "keepout-controller.js", source / "bankrupt-controller.js",
                        source / "synergize-controller.js", source / "synergize-controller.css", source / "answer-controller.js", source / "control-controller.js", source / "wobble-controller.js", source / "host-menu.js"]
     version_inputs += [source / "track-controller.js"] + [ROOT / "Blitz Track" / name for name in PAGES["Blitz Track"].split()]
@@ -64,10 +64,10 @@ def build(output, relay):
                 html = html.replace(f'"{asset}"', f'"{asset}?v={revision}"')
         if folder in ("Masquerade", "Keep Out", "Control Room"):
             html = html.replace('href="../Paradox/style.css"', f'href="../Paradox/style.css?v={revision}"')
-        if folder in ("Control Room", "Paradox", "Masquerade", "Keep Out", "Bankrupt Buddies", "Chain Gang", "Feud Night", "Krillion", "Synergize", "Wobble Bowl"):
+        if folder in ("Control Room", "Paradox", "Masquerade", "Keep Out", "Bankrupt Buddies", "Chain Gang", "Feud Night", "Krillion", "Synergize", "Wobble Bowl", "Bolt Bucket Brawl"):
             for name in ("maps", "sim", "audio", "art", "cards", "match"):
                 html = html.replace(f'src="./{name}.js"', f'src="./{name}.js?v={revision}"')
-        if folder in ("Control Room", "Live on Air", "Paradox", "Masquerade", "Keep Out", "Bankrupt Buddies", "Chain Gang", "Feud Night", "Krillion", "Synergize", "Wobble Bowl"):
+        if folder in ("Control Room", "Live on Air", "Paradox", "Masquerade", "Keep Out", "Bankrupt Buddies", "Chain Gang", "Feud Night", "Krillion", "Synergize", "Wobble Bowl", "Bolt Bucket Brawl"):
             html = html.replace('src="./game.js"', f'src="./game.js?v={revision}"')
             html = html.replace('href="./style.css"', f'href="./style.css?v={revision}"')
         (destination / "index.html").write_text(html)

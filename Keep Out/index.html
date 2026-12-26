@@ -19,10 +19,9 @@
 <canvas id="stage" aria-label="A floating stone fortress where raiders climb past towers toward a crystal"></canvas>
 <div id="labels" aria-hidden="true"></div>
 <div id="hud" hidden>
-  <p id="phase"></p>
+  <div class="pill"><p id="phase"></p><p id="where"></p></div>
   <p id="clock">0</p>
-  <p id="gold"></p>
-  <p id="hp" aria-label="Crystal health"></p>
+  <div class="pill"><p id="gold"></p><p id="hp" aria-label="Crystal health"></p></div>
 </div>
 <p id="help" hidden></p>
 <div id="card" class="panel" role="status" hidden><small id="kicker"></small><h2 id="card-title"></h2><p id="card-text"></p></div>
@@ -31,6 +30,8 @@
   <h1 id="menu-title">KEEP OUT!</h1>
   <p id="pitch">One of you is drawn to <b>defend the keep</b>. Everyone else has to jump, dive and climb through the towers to smash the crystal.</p>
   <div id="options" role="group" aria-label="Match settings"></div>
+  <div id="maps" role="group" aria-label="Choose a fortress"></div>
+  <p id="about"></p>
   <ul id="roster" aria-label="Joined players"></ul>
   <div id="invite" hidden><img id="qr" alt="QR code to join with your phone"><p>Join code <strong id="code"></strong></p></div>
   <button id="start" class="big" type="button">Draw the defender</button>
@@ -40,6 +41,7 @@
       <dt>Raiders</dt><dd>Stick to run, A to jump (hold for higher), X to dive further. Touch the crystal to crack it. Grab shield orbs on the risky ledges.</dd>
       <dt>Defender</dt><dd>On a phone, tap your map to build. On a pad or keyboard: stick picks a spot, A build or upgrade, Y change tower, X sell, B meteor, R ready.</dd>
       <dt>Gold</dt><dd>Knockouts pay a bounty. Gold you keep earns interest between waves.</dd>
+      <dt>Hazards</dt><dd>Some fortresses have fire jets, lightning, buzzsaws, gales, ice or crumbling stones. Each warns before it strikes. The stars show how hard the climb is.</dd>
       <dt>Secrets</dt><dd>Spikes and springs stay invisible until sprung. Each raider's phone knows where one is.</dd>
       <dt>Winning</dt><dd>Raiders win by shattering the crystal. The defender wins if it survives three waves.</dd>
     </dl>
