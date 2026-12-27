@@ -22,6 +22,10 @@ Test: `node --test "Wobble Bowl/tests/sim.test.js"`
 - Collisions are deliberately mushy: things sink into each other and part over a few steps.
 - Boosting builds `strain`; at 1 the ride folds. Pitches are height functions in `MAPS`; chaos cards are `MODS`.
 
-- Modes are the `BALLS` table in `sim.js`. The ball is a skin of 162 sprung points round a middle that does the
+- The goo balls (`goo: true`: Liquid goo and CHONK goo) have no hard middle. `ooze()` moves 162 loose points that keep a
+  fixed volume; the ball's place and speed are only their average. Cars shove the points they touch, bog down as they
+  sink in, and lose the speed the goo gains. Keep it that way: no `hit`, `bounce` or kick for goo, and no fake wobble in
+  `art.js`. Knobs: `hold` (lower is runnier), `mass`, `thick`, `bog`, `grip`.
+- Modes are the `BALLS` table in `sim.js`. The other balls are a skin of 162 sprung points round a middle that does the
   travelling: `jiggle()` moves the skin, `splat()` flattens it on floor and walls, `wrapRound()` folds it round cars.
-  `gulp` swallows fast cars, `sticky` glues to them, `hops` jumps by itself.
+  `sticky` glues to them, `hops` jumps by itself.

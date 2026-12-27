@@ -297,7 +297,47 @@
 
     // ---------- the jelly ball ----------
     const ballGroup = group(scene);
-    let ballMesh, ballRadius = 0, ballStyle = '';
+    let ballMesh, ballRadius = 0, ballStyle = '', sheet = null;
+    // Goo is drawn with one Loop subdivision of the sim's 162 points, so dents and bulges read as wet and
+    // rounded instead of faceted. Returns a function that fills the finer mesh from the points.
+    function smoother(geometry, colors) {
+      const count = sim.DIRS.length, near = sim.DIRS.map(() => new Set()), seen = new Map(), mids = [], index = [];
+      const mid = (a, b, c) => {
+        const key = Math.min(a, b) + ',' + Math.max(a, b);
+        if (!seen.has(key)) { seen.set(key, mids.length); mids.push([a, b, c, c]); near[a].add(b); near[b].add(a); } else mids[seen.get(key)][3] = c;
+        return count + seen.get(key);
+      };
+      for (const [a, b, c] of sim.FACES) { const ab = mid(a, b, c), bc = mid(b, c, a), ca = mid(c, a, b); index.push(a, ab, ca, b, bc, ab, c, ca, bc, ab, bc, ca); }
+      const rings = near.map(set => [...set]), total = count + mids.length;
+      const fill = (from, to) => {
+        for (let k = 0; k < 3; k++) {
+          for (let i = 0; i < count; i++) {
+            let sum = 0;
+            for (const j of rings[i]) sum += from[j * 3 + k];
+            to[i * 3 + k] = from[i * 3 + k] * .625 + sum / rings[i].length * .375;
+          }
+          mids.forEach(([a, b, c, d], i) => { to[(count + i) * 3 + k] = (from[a * 3 + k] + from[b * 3 + k]) * .375 + (from[c * 3 + k] + from[d * 3 + k]) * .125; });
+        }
+      };
+      const fine = new Float32Array(total * 3);
+      fill(colors, fine);
+      geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(total * 3), 3));
+      geometry.setAttribute('color', new THREE.BufferAttribute(fine, 3));
+      geometry.setIndex(index);
+      return {fill, points: new Float32Array(count * 3)};
+    }
+    // A bright rim where the surface turns away and a sky glint on top: the look of wet jelly.
+    function wet(material) {
+      material.onBeforeCompile = shader => {
+        shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+          float edge = pow(1. - abs(dot(normal, normalize(vViewPosition))), 2.5);
+          outgoingLight = outgoingLight * 1.08 + vec3(1., .85, .95) * edge * .55;
+          vec3 glint = reflect(-normalize(vViewPosition), normal);
+          outgoingLight += vec3(.55) * smoothstep(.72, .8, glint.y) * smoothstep(1., .9, glint.y);
+          diffuseColor.a = mix(diffuseColor.a, 1., edge);
+          #include <opaque_fragment>`);
+      };
+    }
     // Each kind of ball looks the part: stripes of colour, and how shiny or see-through it is.
     const STYLES = {
       jelly: [['#ff6f9f', '#ffd35c', '#7ee081', '#b58cff'], .08, .85],
@@ -325,9 +365,10 @@
       geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(sim.DIRS.length * 3), 3));
       geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       geometry.setIndex(sim.FACES.flat());
+      sheet = sim.BALLS[style]?.goo ? smoother(geometry, colors) : null;
       ballMesh = mesh(geometry, new THREE.MeshStandardMaterial({vertexColors: true, roughness, flatShading: style === 'beach', transparent: true, opacity}), ballGroup);
+      if (sheet) wet(ballMesh.material);
       ballMesh.frustumCulled = false;
-      ballMesh.userData.opacity = opacity;
     }
     const face = group(scene);
     for (const t of [-.7, .7]) {
@@ -427,6 +468,7 @@
         else if (e.type === 'mod') { shake = Math.max(shake, .9); for (const color of ['#ff6f9f', '#ffd35c', '#b58cff']) puff(0, 14, 0, color, 30, 45, 10, 1.6); }
         else if ((e.type === 'jump' || e.type === 'land' || e.type === 'flip') && car) puff(car.x, car.y + .3, car.z, '#fff1c9', 8, 9);
         else if (e.type === 'touch' && e.power > 14) puff(state.ball.x, state.ball.y, state.ball.z, '#ffffff', 14, 22);
+        else if (e.type === 'burp') puff(state.ball.x, state.ball.y + 2, state.ball.z, '#ffd6ea', 40, 26);
         else if (e.type === 'pad' && car) puff(car.x, 1, car.z, '#ff8fc0', e.big ? 26 : 8, 10);
       }
     }
@@ -488,12 +530,13 @@
         treat.position.y = Math.sin(time * 3 + i) * .18;
         treat.parent.position.y = sim.heightAt(state.map, pad.x, pad.z);
       });
-      // Goo: every vertex is a point of the sim's skin, plus a little ripple while it moves.
-      // Swallowing someone, it turns see-through so you can watch them in there.
-      const gulp = b.gulp ? Math.sin(Math.PI * Math.min(1, b.gulp.t / b.gulp.time) * .85 + .25) : 0;
-      ballMesh.material.opacity = b.gulp ? .5 : ballMesh.userData.opacity;
-      ballMesh.material.depthWrite = !b.gulp;
+      // Every vertex is a point of the sim's skin.
       const p = ballMesh.geometry.attributes.position, array = p.array;
+      // Goo is drawn exactly as it is simulated: no fake wobble or stretch on top.
+      if (sheet) {
+        sim.DIRS.forEach((d, i) => { for (let k = 0; k < 3; k++) sheet.points[i * 3 + k] = d[k] * b.r + b.skin[i * 3 + k]; });
+        sheet.fill(sheet.points, array);
+      } else {
       const pace = Math.hypot(b.vx, b.vy, b.vz), soft = Math.min(1, 40 / b.kind.stiff);
       const wobble = Math.min(.12, b.squish * .08 + pace * .002) * soft;
       // A moving ball draws out into a droplet along the way it is going.
@@ -509,13 +552,14 @@
         array[o + 1] = Math.max(sim.heightAt(state.map, b.x, b.z) - b.y, y * (1 - drawn * .25) + my * (pull + along * drawn * .25));
         array[o + 2] = z * (1 - drawn * .25) + mz * (pull + along * drawn * .25);
       });
+      }
       p.needsUpdate = true;
       ballMesh.geometry.computeVertexNormals();
       ballGroup.position.set(b.x, b.y, b.z);
       const speed = Math.hypot(b.vx, b.vy, b.vz);
-      mouthO.visible = speed > 24 || Boolean(b.gulp);
+      mouthO.visible = speed > 24 || b.squish > b.r * .3;
       const k = b.r / 2.4;
-      face.scale.setScalar(k * (1 + gulp * .5));
+      face.scale.setScalar(k);
       landing.visible = b.y > b.r + 1.5;
       landing.position.set(b.x, sim.heightAt(state.map, b.x, b.z) + .2, b.z);
       landing.scale.setScalar(b.r * (.6 + Math.min(.6, b.y / 25)));

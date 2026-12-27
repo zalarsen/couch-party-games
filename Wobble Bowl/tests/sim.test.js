@@ -114,10 +114,10 @@ test('a hit sloshes the goo far out of shape and it settles again', () => {
   assert.ok(most > state.ball.r * .5, 'very liquid: ' + most);
   state.cars[0].x = -40;
   state.cars[0].vx = 0;
-  Object.assign(state.ball, {x: 0, y: state.ball.r, z: 0, vx: 0, vy: 0, vz: 0, gulp: null});
+  Object.assign(state.ball, {x: 0, y: state.ball.r, z: 0, vx: 0, vy: 0, vz: 0});
   run(state, 6);
-  // At rest it is a squat dome, not a sphere.
-  assert.ok(strayed(state.ball) < state.ball.r * .5, 'settled: ' + strayed(state.ball));
+  const flow = Math.max(...state.ball.flow.map(Math.abs));
+  assert.ok(flow < 1, 'settled: ' + flow);
 });
 
 test('the skin splats on the floor and never goes through it or a wall', () => {
@@ -202,15 +202,52 @@ function smack(ball, speed) {
   return {state, car};
 }
 
-test('a hard hit makes the jelly swallow the car and spit it back out', () => {
-  const {state, car} = smack('jelly', 28);
-  const events = run(state, .2);
-  assert.ok(events.some(e => e.type === 'gulp'), 'swallowed');
-  assert.ok(Math.hypot(state.ball.x - car.x, state.ball.z - car.z) < state.ball.r * .6, 'car is inside');
-  const after = run(state, .6);
-  assert.ok(after.some(e => e.type === 'spit') && !state.ball.gulp);
-  assert.ok(state.ball.vx > 10 && car.vx < 0, 'ball flies on, car bounces back: ' + state.ball.vx + ' ' + car.vx);
-  assert.ok(!run(smack('jelly', 8).state, .3).some(e => e.type === 'gulp'), 'a tap does not swallow');
+// The blob as it really is: its box and its volume.
+const blob = b => {
+  const p = sim.DIRS.map((d, i) => d.map((n, k) => n * b.r + b.skin[i * 3 + k]));
+  const span = k => Math.max(...p.map(q => q[k])) - Math.min(...p.map(q => q[k]));
+  const volume = sim.FACES.reduce((sum, [i, j, k]) => { const [a, c, e] = [p[i], p[j], p[k]];
+    return sum + (a[0] * (c[1] * e[2] - c[2] * e[1]) + a[1] * (c[2] * e[0] - c[0] * e[2]) + a[2] * (c[0] * e[1] - c[1] * e[0])) / 6; }, 0);
+  return {long: span(0), high: span(1), volume};
+};
+
+test('goo slumps under its own weight', () => {
+  const state = solo();
+  Object.assign(state.cars[0], {x: -40, z: 20});
+  run(state, 5);
+  const {long, high} = blob(state.ball);
+  assert.ok(long > high * 1.5, long + ' wide, ' + high + ' high');
+});
+
+test('goo is pushed, never kicked: it dents, keeps pace with the car and slows it down', () => {
+  const {state, car} = smack('jelly', 18);
+  // Let it slump first, with the car out of the way.
+  Object.assign(car, {x: -40, vx: 0});
+  run(state, 4);
+  const full = blob(state.ball).volume;
+  Object.assign(car, {x: state.ball.x - 7, z: state.ball.z, vx: 18});
+  sim.setInput(state, 'me', {throttle: 1});
+  let fastest = 0, thinnest = 99, bogged = 99;
+  for (let i = 0; i < 90; i++) {
+    sim.step(state, 1 / 60);
+    const now = blob(state.ball);
+    fastest = Math.max(fastest, state.ball.vx); thinnest = Math.min(thinnest, now.long); bogged = Math.min(bogged, car.vx);
+    assert.ok(Math.abs(now.volume / full - 1) < .15, 'keeps its volume: ' + now.volume / full);
+  }
+  assert.ok(fastest < 18, 'never faster than the car that hit it: ' + fastest);
+  assert.ok(fastest > 9, 'but it does move: ' + fastest);
+  assert.ok(thinnest < state.ball.r * 2.1, 'squashes front to back: ' + thinnest);
+  assert.ok(bogged < 14, 'heavy to push: ' + bogged);
+  assert.ok(state.ball.x > car.x, 'the car does not drive through it');
+});
+
+test('jammed goo burps itself loose', () => {
+  const state = sim.create([{id: 'a', team: 0}, {id: 'b', team: 1}], {size: 1});
+  state.phase = 'play';
+  Object.assign(state.ball, {x: 0, z: 0, vz: 0});
+  Object.assign(state.cars[0], {x: -6, z: 0}); Object.assign(state.cars[1], {x: 6, z: 0});
+  sim.setInput(state, 'a', {throttle: 1}); sim.setInput(state, 'b', {throttle: 1});
+  assert.ok(run(state, 12).some(e => e.type === 'burp') || Math.hypot(state.ball.x, state.ball.z) > 3);
 });
 
 test('the balls play very differently', () => {
@@ -221,12 +258,11 @@ test('the balls play very differently', () => {
     results[ball] = {x: state.ball.x, car: car.x};
   }
   assert.ok(results.soap.x > results.heavy.x * 2 + 5, 'soap slides, cannonball stays: ' + JSON.stringify(results));
-  assert.ok(Object.values(sim.BALLS).filter(b => b.gulp).length === 2, 'only jellies swallow');
 });
 
 test('the sloshing middle changes where the ball goes', () => {
   const flight = shake => {
-    const state = solo();
+    const state = solo({ball: 'gum'});
     Object.assign(state.cars[0], {x: -40, z: 20});
     Object.assign(state.ball, {x: 0, y: 12, z: 0, vx: 10, vy: 0, vz: 0, uz: shake});
     run(state, .8);

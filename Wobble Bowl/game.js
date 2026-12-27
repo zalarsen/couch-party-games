@@ -358,8 +358,7 @@
       else if (e.type === 'trip') haptic(e.id, 120);
       else if (e.type === 'mod') say(e.name + '!', 2.2);
       else if (e.type === 'touch') haptic(e.id, 35);
-      else if (e.type === 'gulp') { say('GLOOP!', .7); haptic(e.id, 300); }
-      else if (e.type === 'spit') haptic(e.id, 150);
+      else if (e.type === 'burp') say('BUUURP!', .8);
       else if (e.type === 'stick') { say('STUCK!', .6); haptic(e.id, 120); }
       else if (e.type === 'fling') haptic(e.id, 60);
       else if (e.type === 'go') say('GO!', .8);

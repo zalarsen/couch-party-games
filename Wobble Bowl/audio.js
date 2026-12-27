@@ -70,11 +70,10 @@
         [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, .2, 'square', .09, .5 + i * .12));
       },
       over: () => [784, 659, 523, 1047].forEach((f, i) => tone(f, .3, 'triangle', .14, i * .18)),
-      gulp: () => { tone(260, .4, 'sine', .25, 0, 50); hiss(.3, .16, 900, 150); },
       stick: () => { tone(420, .18, 'sine', .22, 0, 120); hiss(.12, .12, 1400, 300); },
       fling: () => tone(140, .3, 'sine', .25, 0, 700),
       hop: () => tone(220, .18, 'square', .08, 0, 440),
-      spit: () => { tone(80, .25, 'sine', .28, 0, 620); hiss(.18, .18, 300, 2600); },
+      burp: () => { tone(80, .25, 'sine', .28, 0, 620); hiss(.18, .18, 300, 2600); },
       honk: e => {
         const base = [196, 247, 294, 165, 330, 220][e.voice % 6];
         for (const delay of [0, .17]) { tone(base, .14, 'sawtooth', .11, delay); tone(base * 1.26, .14, 'square', .06, delay); }
