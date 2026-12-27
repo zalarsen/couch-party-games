@@ -1,8 +1,9 @@
 name: Deploy to zacharylarsen.dev
 
 # The site lives in zacharylarsen-dev, whose deploy builds this repo's main branch.
-# Needs the SITE_DEPLOY_TOKEN secret: a fine-grained token for zalarsen/zacharylarsen-dev
-# with "Actions: Read and write".
+# With the SITE_DEPLOY_TOKEN secret (a fine-grained token for zalarsen/zacharylarsen-dev with
+# "Actions: Read and write") a push goes live in about 3 minutes. Without it nothing is lost:
+# games-watch.yml in that repo looks for new commits every hour in the daytime and deploys them.
 on:
   push:
     branches: [main]
@@ -19,8 +20,8 @@ jobs:
           TOKEN: ${{ secrets.SITE_DEPLOY_TOKEN }}
         run: |
           if [ -z "$TOKEN" ]; then
-            echo "::error::Add the SITE_DEPLOY_TOKEN secret, or run the deploy by hand in zacharylarsen-dev."
-            exit 1
+            echo "::notice::No SITE_DEPLOY_TOKEN secret, so the hourly watch in zacharylarsen-dev will publish this."
+            exit 0
           fi
           curl --fail-with-body -sS -X POST \
             -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \

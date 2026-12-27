@@ -57,6 +57,6 @@ Two phones in one browser share storage and steal each other's seat: load the se
 
 ## Publish
 
-Push to `main`. The repo has no `SITE_DEPLOY_TOKEN` secret, so then run `gh workflow run deploy.yml --ref main` in `zalarsen/zacharylarsen-dev`. HTML is cached for 30 days: check the live site with a `?v=` query. **Ask before pushing or deploying.**
+Push to `main`. `games-watch.yml` in `zalarsen/zacharylarsen-dev` checks hourly (8am to midnight Central) and deploys new commits; with a `SITE_DEPLOY_TOKEN` secret here a push deploys at once. To publish now, run `gh workflow run deploy.yml --ref main` in that repo. The deploy fails unless the live `couch-party-games/build.json` shows the new commit. HTML is cached for 30 days: check the live site with a `?v=` query. **Ask before pushing or deploying.**
 
 New phone module or launcher file? Add it to `build-site.py` (copy, `?v=` replacement, `version_inputs`) and, for launcher files, to `LAUNCHER_FILES` in `serve.py`.
