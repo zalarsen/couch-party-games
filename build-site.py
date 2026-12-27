@@ -21,15 +21,12 @@ NOINDEX = '<head>\n<meta name="robots" content="noindex">'
 def build(output, relay):
     output.mkdir(parents=True)
     source = ROOT / "phone-controllers/public/phone"
-    version_inputs = [ROOT / "joinstick-host.js", source / "index.html", source / "profiles.js",
-                      source / "pad.js", ROOT / "Oscar Cafe/index.html"]
-    version_inputs += [ROOT / "Oscar Cafe" / name for name in PAGES["Oscar Cafe"].split()]
-    version_inputs += [ROOT / game / name for game in ("Control Room", "Live on Air", "Paradox", "Masquerade", "Keep Out", "Bankrupt Buddies", "Chain Gang", "Feud Night", "Krillion", "Synergize", "Wobble Bowl", "Bolt Bucket Brawl") for name in PAGES[game].split()]
-    version_inputs += [source / "paradox-controller.js", source / "masquerade-controller.js", source / "keepout-controller.js", source / "bankrupt-controller.js",
-                       source / "synergize-controller.js", source / "synergize-controller.css", source / "answer-controller.js", source / "control-controller.js", source / "wobble-controller.js", source / "bots-controller.js", source / "host-menu.js"]
-    version_inputs += [source / "track-controller.js"] + [ROOT / "Blitz Track" / name for name in PAGES["Blitz Track"].split()]
-    version_inputs += [source / "flagship-controller.js", source / "flagship-controller.css", ROOT / "index.html", ROOT / "lobby.js",
-                       ROOT / "games.js", ROOT / "launcher.js"]
+    # Everything that is published counts, so any change to any game gives every page new addresses.
+    version_inputs = [Path(__file__), ROOT / "joinstick-host.js", ROOT / "index.html", ROOT / "games.js"]
+    version_inputs += [ROOT / name for name in LAUNCHER_FILES.split()]
+    version_inputs += [ROOT / folder / name for folder, assets in PAGES.items() for name in ["index.html", *assets.split()]]
+    version_inputs += [ROOT / game["cover"] for game in GAMES]
+    version_inputs += sorted(path for path in source.iterdir() if path.is_file())
     digest = hashlib.sha256(relay.encode())
     for path in version_inputs:
         digest.update(path.read_bytes())
@@ -70,6 +67,8 @@ def build(output, relay):
         if folder in ("Control Room", "Live on Air", "Paradox", "Masquerade", "Keep Out", "Bankrupt Buddies", "Chain Gang", "Feud Night", "Krillion", "Synergize", "Wobble Bowl", "Bolt Bucket Brawl"):
             html = html.replace('src="./game.js"', f'src="./game.js?v={revision}"')
             html = html.replace('href="./style.css"', f'href="./style.css?v={revision}"')
+        # Pages and files are cached for 30 days, so every script and stylesheet carries the build's version.
+        html = re.sub(r'\b(src|href)="((?!https?:|//|data:)[^"?]+\.(?:js|css))(?:\?v=[^"]*)?"', rf'\1="\2?v={revision}"', html)
         (destination / "index.html").write_text(html)
         for asset in assets.split():
             if folder == "Oscar Cafe" and asset == "game.js":
@@ -85,7 +84,7 @@ def build(output, relay):
             else:
                 copyfile(ROOT / folder / asset, destination / asset)
         # a page that loads a script missing from games.js "files" would 404 only on the published site
-        for name in re.findall(r'src="\./([\w.-]+\.js)', html) if folder else []:
+        for name in re.findall(r'src="(?:\./)?([\w.-]+\.js)', html) if folder else []:
             if not (destination / name).exists():
                 raise SystemExit(f"{folder}/index.html loads ./{name} but it is not in the games.js file list")
 
@@ -108,7 +107,7 @@ def build(output, relay):
         phone = output / "phone"
         phone.mkdir()
         html = (source / "index.html").read_text().replace("<head>", NOINDEX, 1)
-        (phone / "index.html").write_text(html.replace('src="./pad.js"', f'src="./{pad}"'))
+        (phone / "index.html").write_text(html.replace('src="./pad.js"', f'src="./{pad}"').replace('href="./pad.css"', f'href="./pad.css?v={revision}"'))
         copyfile(source / "pad.css", phone / "pad.css")
         copyfile(source / "profiles.js", phone / "profiles.js")
         copyfile(source / "direct-link.js", phone / "direct-link.js")
@@ -144,6 +143,8 @@ def build(output, relay):
                                  .replace("./synergize-controller.js", f"./synergize-controller.js?v={revision}")
                                  .replace("../Oscar%20Cafe/controller.js", f"../Oscar%20Cafe/controller.js?v={revision}"))
     (output / "joinstick-host.js").write_text(script)
+    # launcher.js compares this with its own version to notice that the browser kept an old page.
+    (output / "version.json").write_text(json.dumps({"revision": revision}) + "\n")
     (output / ".nojekyll").touch()
 
 

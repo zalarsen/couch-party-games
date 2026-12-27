@@ -8,6 +8,18 @@
   const nav = document.querySelector('#game-list');
   const version = window.couchGamesVersion;
   const withVersion = path => version ? `${path}?v=${version}` : path;
+  // Browsers keep this page for 30 days. If a newer build is live, fetch it and start again, once, and
+  // only straight after opening, so nobody is thrown out of a room.
+  if (version) (async () => {
+    const opened = Date.now();
+    try {
+      const {revision} = await (await fetch('./version.json?t=' + opened, {cache: 'no-store'})).json();
+      if (!revision || revision === version || Date.now() - opened > 5000 || sessionStorage.getItem('couch-refreshed') === revision) return;
+      sessionStorage.setItem('couch-refreshed', revision);
+      await fetch(location.href, {cache: 'reload'});
+      location.reload();
+    } catch {}
+  })();
   const pathOf = file => './' + file.split('/').map(encodeURIComponent).join('/');
 
   const params = new URLSearchParams(location.search);
