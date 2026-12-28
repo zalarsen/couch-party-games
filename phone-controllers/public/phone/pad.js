@@ -20,6 +20,11 @@ const games = {
       [0, 'Action'], [1, 'Right'], [2, 'Left'], [3, 'Honk'], [5, 'Meet'], [9, 'Start'],
     ], hint: 'Tap JOIN to grab a lane.',
   },
+  alpine: {
+    title: 'Blitz Alpine', actions: [
+      [0, 'Tuck'], [1, 'Right'], [2, 'Left'], [3, 'Yodel'], [5, 'CPUs'], [9, 'Start'],
+    ], hint: 'Tap JOIN to hit the slope.',
+  },
   bedrock: {
     title: 'Bedrock Rivals', move: 'Move', actions: [
       [0, 'Start'], [1, 'Dash'], [2, 'Bomb'], [7, 'Pause'],
@@ -103,6 +108,7 @@ let lastAim = [0, 0];
 let blitzBook, blitzMenu, blitzChoices, blitzPreview;
 let cafeController;
 let trackController;
+let alpineController;
 let flagshipController;
 let controlController;
 let paradoxController;
@@ -117,13 +123,14 @@ let bedrockController, heartbeatTimer;
 const heartbeats = {
   blitz: {interval: 400, message: {blitzActive: true}},
   track: {interval: 400, message: {trackPulse: true}},
+  alpine: {interval: 400, message: {alpinePulse: true}},
   bedrock: {interval: 400, message: {bedrock: {live: true}}},
   hoops: {interval: 450, message: {hoopsPulse: true}},
   cafe: {interval: 400, message: {cafePulse: true}},
   ringout: {interval: 500, message: {ringoutActive: true}},
 };
 const cancellations = {
-  cafe: {cafeCancel: true}, blitz: {blitzActive: false}, hoops: {hoopsCancel: true}, ringout: {cancel: true}, track: {trackCancel: true},
+  cafe: {cafeCancel: true}, blitz: {blitzActive: false}, hoops: {hoopsCancel: true}, ringout: {cancel: true}, track: {trackCancel: true}, alpine: {alpineCancel: true},
 };
 const departures = {blitz: {blitzLeave: true}, ringout: {leave: true}, bedrock: {bedrock: {leave: true}}};
 
@@ -935,7 +942,7 @@ async function connect() {
       updateLobbySelection();
     });
     const update = {blitz: updateBlitz, bedrock: updateBedrock, hoops: updateHoops,
-      track: info => trackController?.update(info), ringout: updateRingout, cafe: cafeController?.update,
+      track: info => trackController?.update(info), alpine: info => alpineController?.update(info), ringout: updateRingout, cafe: cafeController?.update,
        control: controlController?.update, air: flagshipController?.update,
        paradox: paradoxController?.update,
        masquerade: masqueradeController?.update,
@@ -1205,6 +1212,15 @@ if (validCode && (lobby || game)) {
     import('./track-controller.js').then(({installTrackPhone}) => {
       trackController = installTrackPhone({actions, setAction});
       trackController.update({screen: 'join', title: 'Blitz Track', note: 'Waiting for the TV…'});
+      connect();
+    }).catch(error => {
+      $('status').textContent = 'Controller update unavailable. Refresh to retry.';
+      console.error(error);
+    });
+  } else if (gameKey === 'alpine') {
+    import('./alpine-controller.js').then(({installAlpinePhone}) => {
+      alpineController = installAlpinePhone({actions, setAction});
+      alpineController.update({screen: 'join', title: 'Blitz Alpine', note: 'Waiting for the TV…'});
       connect();
     }).catch(error => {
       $('status').textContent = 'Controller update unavailable. Refresh to retry.';

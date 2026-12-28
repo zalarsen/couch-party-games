@@ -29,7 +29,7 @@
       const bit = buttonMap.indexOf(number);
       return buttonStates[bit < 0 ? 0 : (mask >> bit) & 1];
     })));
-  const heartbeatTimeout = {blitz: 1400, track: 1400, ringout: 1500, hoops: 1600, cafe: 1400, bedrock: 1250, air: 1500}[game] ?? 1500;
+  const heartbeatTimeout = {blitz: 1400, track: 1400, alpine: 1400, ringout: 1500, hoops: 1600, cafe: 1400, bedrock: 1250, air: 1500}[game] ?? 1500;
   const players = new Map();
   let nextId = 1_000_000;
   let describe, onBlitzCommand, bedrockMessage, ringoutMessage, cafeMessage, studioMessage;
@@ -61,6 +61,7 @@
         if (!down) player.canceled = false;
         break;
       case 'track':
+      case 'alpine':
         if (expired) {
           player.canceled = true;
           return;
@@ -101,7 +102,7 @@
     return {
       index: player.index, mapping: 'standard', connected: true, timestamp: now, buttons: buttonLayouts[mask],
       axes: suppressAxes ? [0, 0, 0, 0] : [input.x, input.y, ...(player.aim ?? [0, 0])],
-      ...(game === 'track' ? {inputCanceled} : {}),
+      ...(game === 'track' || game === 'alpine' ? {inputCanceled} : {}),
       ...(game === 'blitz' ? {joinstick: true, inputCanceled} : {}),
       ...(game === 'ringout' ? {phone: true, inputReset: suppressAxes} : {}),
       ...(game === 'hoops' ? {source: 'joinstick', resetInputs} : {}),
@@ -190,11 +191,11 @@
     const previous = rejoin && players.get(slot);
     const player = previous || addPlayer(slot);
     if (rejoin && (game === 'hoops' || (game === 'ringout' && previous))) player.reset = true;
-    if (rejoin && (game === 'track' || (game === 'blitz' && player.active !== undefined))) player.canceled = true;
+    if (rejoin && (game === 'track' || game === 'alpine' || (game === 'blitz' && player.active !== undefined))) player.canceled = true;
     player.aim = player.sentInfo = undefined;
   });
   room.on('leave', ({slot, reason}) => {
-    if ((game === 'ringout' || game === 'hoops' || game === 'track') && reason === 'kicked') {
+    if ((game === 'ringout' || game === 'hoops' || game === 'track' || game === 'alpine') && reason === 'kicked') {
       players.delete(slot);
       return;
     }
@@ -288,6 +289,10 @@
       case 'track':
         if (data.trackPulse === true) player.heartbeat = now;
         if (data.trackCancel === true) player.canceled = true;
+        break;
+      case 'alpine':
+        if (data.alpinePulse === true) player.heartbeat = now;
+        if (data.alpineCancel === true) player.canceled = true;
         break;
       case 'bedrock':
         if (!data.bedrock || !room.connected(slot)) break;

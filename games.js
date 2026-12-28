@@ -266,6 +266,20 @@ window.couchGames = [
     "files": ["audio.js", "art.js", "events.js", "game.js", "style.css"]
   },
   {
+    "key": "alpine",
+    "title": "Blitz Alpine",
+    "folder": "Blitz Alpine",
+    "genre": "Silly winter games",
+    "players": "1–8 players",
+    "details": "Free-for-all · Outrun the avalanche · CPUs fill the slope",
+    "pad": "1–8 · Outrun the avalanche",
+    "accent": "#8fe3ff",
+    "cover": "covers/alpine.svg",
+    "coverAlt": "Three skiers fleeing down a slope from a grinning avalanche",
+    "coverSize": [960, 450],
+    "files": ["sim.js", "audio.js", "art.js", "game.js", "style.css"]
+  },
+  {
     "key": "bedrock",
     "title": "Bedrock Rivals",
     "folder": "Bedrock",
