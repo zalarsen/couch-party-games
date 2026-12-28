@@ -15,6 +15,17 @@
   const TURN_TIME = 15, BUILD_TIME = 45, PER_ROW = 10, CARD = {w: 138, h: 152, gap: 12, y: 118};
   const MODES = {versus: [0, 1], squads: [0, 0, 1, 1], ffa: [0, 1, 2, 3], boss: [0, 1]};   // the side of each machine
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  // ?fan=5 on the game's or the lobby's address changes how hard Box Fans blow (0 to 25, normally 1).
+  const fanPower = (() => {
+    const addresses = [location.search];
+    try { if (window.parent !== window) addresses.push(window.parent.location.search); } catch {}
+    const value = addresses.map(search => new URLSearchParams(search).get('fan')).find(v => v !== null && v !== '');
+    return Number.isFinite(Number(value)) && value !== undefined ? Math.max(0, Math.min(25, Number(value))) : 1;
+  })();
+  // Parts switched out of the party box, remembered on this screen.
+  const PARTS = Object.keys(PIECES).filter(id => PIECES[id].weight);
+  const off = new Set();
+  try { for (const id of JSON.parse(localStorage.getItem('bots-parts-off') ?? '[]')) if (PARTS.includes(id)) off.add(id); } catch {}
 
   // Match settings. Each is a button in the menu, so Player 1's phone lists them too.
   const SETTINGS = [
@@ -22,6 +33,7 @@
     {key: 'arena', label: 'Arena', options: [['tour', 'World tour'], ...Object.entries(sim.ARENAS).map(([id, a]) => [id, a.name])]},
     {key: 'chaos', label: 'Chaos', options: [['some', 'Sometimes'], ['always', 'Every round'], ['off', 'Off']]},
     {key: 'target', label: 'First to', options: [[3, '3 wins'], [5, '5 wins'], [1, '1 win']]},
+    {key: 'parts', label: 'Parts', options: [[0, '']]},
   ];
   for (const setting of SETTINGS) setting.at = 0;
   const chosen = key => { const setting = SETTINGS.find(x => x.key === key); return setting.options[setting.at][0]; };
@@ -76,7 +88,7 @@
 
   // ---------- flow ----------
   function show(id) {
-    for (const panel of ['menu', 'paused', 'results']) $('#' + panel).hidden = panel !== id;
+    for (const panel of ['menu', 'paused', 'results', 'parts-menu']) $('#' + panel).hidden = panel !== id;
     document.activeElement?.blur();
   }
 
@@ -146,7 +158,7 @@
     for (let lap = 0; [...owed.values()].some(Boolean); lap++) {
       for (const p of lap % 2 ? [...pilots].reverse() : pilots) if (owed.get(p)) { queue.push(p); owed.set(p, owed.get(p) - 1); }
     }
-    deck = sim.deal(Math.min(PER_ROW * 3, queue.length + 4), Math.random, boss() ? stage : (round - 1) * .6);
+    deck = sim.deal(Math.min(PER_ROW * 3, queue.length + 4), Math.random, boss() ? stage : (round - 1) * .6, off);
     announce(boss() ? `BOSS ${stage + 1}: ${machines[1].name}` : `ROUND ${round}`);
     sounds.music('build');
     nextTurn();
@@ -222,8 +234,8 @@
   }
 
   function bolt(p) {
-    const {type, tier} = p.hand, machine = machines[p.bench];
-    if (!sim.place(machine.grid, p.x, p.y, type, p.dir, p.seat.id, p.key, tier)) { sounds.play('nope'); return buzz(p.seat.id, 80); }
+    const {type} = p.hand, machine = machines[p.bench];
+    if (!sim.place(machine.grid, p.x, p.y, type, p.dir, p.seat.id, p.key)) { sounds.play('nope'); return buzz(p.seat.id, 80); }
     const {x, y} = cellAt(p.bench, p.x, p.y);
     fx.sparks(x, y, 14, p.seat.color);
     fx.ring(x, y, 60, p.seat.color);
@@ -308,7 +320,7 @@
   function startFight() {
     for (const p of pilots) while (p.hand) autoBolt(p);   // anything still held gets bolted on in a hurry
     mode = 'fight';
-    fight = sim.createFight(machines.map(m => m.grid), {arena, chaos, sides: machines.map(m => m.side),
+    fight = sim.createFight(machines.map(m => m.grid), {arena, chaos, fan: fanPower, sides: machines.map(m => m.side),
       ...(boss() && {hp: [1, sim.BOSSES[stage].hp], core: [1, sim.BOSSES[stage].core]})});
     delay = 2.6;
     shake = freeze = slow = 0;
@@ -368,7 +380,7 @@
   function lens(seat) {
     const p = pilotOf(seat.id);
     const base = {color: seat.color, name: seat.name, side: p?.side ?? seat.team};
-    if (mode === 'menu') return {...base, phase: 'menu'};
+    if (mode === 'menu' || mode === 'parts') return {...base, phase: 'menu'};
     if (mode === 'results') return {...base, phase: 'over'};
     if (!p) return {...base, phase: 'watch'};
     if (mode === 'draft') {
@@ -445,6 +457,12 @@
         if (e.type === 'zapper') { fx.bolt(x, y, e.tx * S, e.ty * S); fx.sparks(e.tx * S, e.ty * S, 14, '#9ff0ff'); fx.word('ZZAP!', e.tx * S, e.ty * S - 30, '#9ff0ff', 34); }
         if (e.type === 'laser') { fx.beam(x, y, e.tx * S, e.ty * S); fx.sparks(x, y, 12, '#ff3d7f'); }
         if (e.type === 'boombox') { fx.ring(x, y, 5 * S, '#ffe066'); fx.ring(x, y, 3 * S, '#ff9ff3'); fx.word('BOOM BOOM!', x, y - 50, '#ffe066', 36); if (!quiet) shake = Math.max(shake, 14); }
+        if (e.type === 'duck') fx.word('QUACK!', e.tx * S, e.ty * S - 120, '#ffe066', 60);
+        if (e.type === 'raccoon') { fx.word('YOINK!', e.tx * S, e.ty * S - 30, '#c9bdf0', 40); fx.bolt(x, y, e.tx * S, e.ty * S); }
+        if (e.type === 'disco') { fx.word('DANCE!', x, y - 60, '#ff9ff3', 54); fx.confetti(40); }
+        if (e.type === 'flip') { fx.word('UPSIDE DOWN!', x, y - 60, '#ff7b7b', 44); if (!quiet) shake = Math.max(shake, 14); }
+        if (e.type === 'swap') { fx.ring(x, y, 120, '#7ef0ff'); fx.ring(e.tx * S, e.ty * S, 120, '#7ef0ff'); fx.word('SWAP!', (x + e.tx * S) / 2, y - 60, '#7ef0ff', 50); }
+        if (e.type === 'bees') fx.word('BZZZ!', e.tx * S, e.ty * S - 40, '#ffe066', 36);
         if (e.type === 'cannon') { fx.smoke(x, y, 8, 16); fx.sparks(x, y, 8, '#ffcf7a'); }
         if (e.type === 'spring') fx.smoke(x, GROUND - 6, 8);
         if (e.type === 'hammer' || e.type === 'glove') fx.smoke(x, y, 4);
@@ -490,6 +508,14 @@
         ctx.globalAlpha = body.main || body.anchor ? 1 : .8;
         for (const p of body.parts) drawFightPart(state, p, dt);
         ctx.globalAlpha = 1;
+        if (body.bees?.until > state.time) for (const [i, p] of body.parts.entries()) { const a = seconds * 9 + i * 2.4; circle(p.x * S + Math.cos(a) * S * .8, p.y * S + Math.sin(a * 1.3) * S * .8, 5, '#ffe066', 2.5); }
+        for (const p of body.parts) if (p.hole?.until > state.time) {
+          const hx = p.hole.x * S, hy = p.hole.y * S;
+          art.glow(hx, hy, S * 3.4, '#a874ff77');
+          circle(hx, hy, S * 1.1, '#05030a', 4);
+          ctx.lineWidth = 6;
+          for (let i = 0; i < 3; i++) { ctx.strokeStyle = ['#d5bcff', '#7ef0ff', '#ff9ff3'][i]; ctx.beginPath(); ctx.arc(hx, hy, S * (1.4 + i * .45), seconds * (7 - i) + i, seconds * (7 - i) + i + 3.4); ctx.stroke(); }
+        }
         if (body.shield > state.time) for (const p of body.parts) circle(p.x * S, p.y * S, S * .72, '#7ef0ff2e');
         if (body.stun > state.time && Math.random() < .25) { const p = pick(body.parts); fx.sparks(p.x * S, p.y * S, 2, '#9ff0ff'); }
       }
@@ -514,7 +540,7 @@
     art.part(p.type, x, y, S, state.sides[p.team], p.body.a, p.dir, {turns: PIECES[p.type].turns, spin: p.spin, thrust, burn: p.burn > state.time, hover: p.hover > state.time, since: state.time - p.swung,
       wear: p.type === 'ball' ? 0 : 1 - p.hp / p.max, hurt: p.hurt > state.time || p.hp < p.max * .35, dead: !main,
       look: Math.sign(sim.foe(state, p.team).x - p.x)});
-    if (p.tier && main && p.type !== 'ball' && p.type !== 'shot') art.gem(x, y, S, p.tier);
+    if (p.tier && main && p.type !== 'ball') art.gem(x, y, S, p.tier);
     if (!dt) return;
     if (thrust && Math.random() < .7) fx.smoke(x - Math.cos(p.dir * Math.PI / 2 + p.body.a) * S * .9, y - Math.sin(p.dir * Math.PI / 2 + p.body.a) * S * .9, 1, 11);
     if (p.hp < p.max * .4 && Math.random() < dt * 5) fx.smoke(x, y - 10, 1, 10, '#4a3f55');
@@ -725,12 +751,12 @@
   // Behind the menu, two random bots knock lumps off each other.
   function demoFight() {
     const bots = [sim.newGrid(0), sim.newGrid(1)];
-    for (const [i, {type, tier}] of sim.deal(18).entries()) {
+    for (const [i, {type}] of sim.deal(18).entries()) {
       const team = i % 2, options = [];
       for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (type !== 'wrench' && sim.canPlace(bots[team], x, y, type)) options.push([x, y]);
-      if (options.length) sim.place(bots[team], ...pick(options), type, team * 2, 'demo', 0, tier);
+      if (options.length) sim.place(bots[team], ...pick(options), type, team * 2, 'demo');
     }
-    return Object.assign(sim.createFight(bots, {arena: pick(Object.keys(sim.ARENAS))}), {linger: 3});
+    return Object.assign(sim.createFight(bots, {arena: pick(Object.keys(sim.ARENAS)), fan: fanPower}), {linger: 3});
   }
 
   // ---------- menu ----------
@@ -754,6 +780,7 @@
   }
 
   function change(setting) {
+    if (setting.key === 'parts') return openParts();
     setting.at = (setting.at + 1) % setting.options.length;
     sounds.play('turn');
     renderSettings();
@@ -761,7 +788,7 @@
   function renderSettings() {
     SETTINGS.forEach((setting, i) => {
       const button = $('#settings').children[i];
-      button.textContent = `${setting.label}: ${setting.options[setting.at][1]}`;
+      button.textContent = `${setting.label}: ${setting.key === 'parts' ? `${PARTS.length - off.size} of ${PARTS.length} on` : setting.options[setting.at][1]}`;
       button.classList.toggle('focus', i === row);
     });
     $('#teams').classList.toggle('coop', ['boss', 'ffa'].includes(chosen('mode')));
@@ -772,6 +799,83 @@
     $('#settings').append(button);
   }
   renderSettings();
+
+  // ---------- the parts screen ----------
+  // One rarity at a time, so it fits the TV and Player 1's phone menu.
+  let shownTier = 0, spot = 0;
+  const partButtons = () => [...document.querySelectorAll('#parts-menu button')];
+  function focusPart(n) {
+    const list = partButtons();
+    spot = (n + list.length) % list.length;
+    list.forEach((button, i) => button.classList.toggle('focus', i === spot));
+    list[spot].scrollIntoView({block: 'nearest'});
+  }
+  function saveParts() {
+    try { localStorage.setItem('bots-parts-off', JSON.stringify([...off])); } catch {}
+    renderParts();
+    renderSettings();
+  }
+  function renderParts() {
+    $('#tabs').querySelectorAll('button').forEach((button, i) => button.setAttribute('aria-pressed', i === shownTier));
+    for (const button of $('#partlist').children) {
+      button.hidden = PIECES[button.dataset.part].tier !== shownTier;
+      button.setAttribute('aria-pressed', !off.has(button.dataset.part));
+    }
+  }
+  function openParts() {
+    mode = 'parts';
+    show('parts-menu');
+    renderParts();
+    spot = 0;
+  }
+  function closeParts() { mode = 'menu'; show('menu'); }
+  // Moves between the buttons on screen, going by where they are drawn.
+  function steerParts(is, pressed) {
+    const list = partButtons();
+    const step = pressed('left') ? -1 : pressed('right') ? 1 : 0;
+    if (step) {
+      let next = spot;
+      do next = (next + step + list.length) % list.length; while (list[next].hidden);
+      focusPart(next);
+    } else if (pressed('up') || pressed('down')) {
+      const from = list[spot].getBoundingClientRect(), way = is.down ? 1 : -1;
+      const under = list.map((button, i) => ({i, box: button.getBoundingClientRect(), hidden: button.hidden}))
+        .filter(o => !o.hidden && (o.box.top - from.top) * way > 4)
+        .sort((a, b) => Math.abs(a.box.top - from.top) - Math.abs(b.box.top - from.top) || Math.abs(a.box.left - from.left) - Math.abs(b.box.left - from.left))[0];
+      if (under) focusPart(under.i);
+    } else if (pressed('a') || pressed('x')) list[spot].click();
+    else if (pressed('b')) closeParts();
+    if (step || pressed('up') || pressed('down')) sounds.play('move');
+  }
+  for (const [tier, {name}] of TIERS.entries()) {
+    const tab = gameElement('button', {text: name});
+    tab.style.setProperty('--tier', TIER_COLORS[tier]);
+    tab.addEventListener('click', () => { shownTier = tier; renderParts(); });
+    $('#tabs').append(tab);
+  }
+  const thumb = document.createElement('canvas');
+  thumb.width = thumb.height = 96;
+  const thumbArt = window.brawlArt(thumb.getContext('2d'));
+  for (const id of PARTS) {
+    const button = gameElement('button'), picture = document.createElement('img'), name = document.createElement('span');
+    thumb.getContext('2d').clearRect(0, 0, 96, 96);
+    thumbArt.part(id, PIECES[id].turns ? 36 : 48, 52, 62, -1, 0, 0, {turns: PIECES[id].turns});
+    picture.src = thumb.toDataURL();
+    picture.alt = '';
+    name.textContent = PIECES[id].name;
+    button.dataset.part = id;
+    button.title = PIECES[id].text;
+    button.style.setProperty('--tier', TIER_COLORS[PIECES[id].tier]);
+    button.append(picture, name);
+    button.addEventListener('click', () => { if (!off.delete(id)) off.add(id); sounds.play('turn'); saveParts(); });
+    $('#partlist').append(button);
+  }
+  $('#allparts').addEventListener('click', () => { off.clear(); saveParts(); });
+  $('#partsdone').addEventListener('click', closeParts);
+  if (fanPower !== 1) {
+    $('#fan').hidden = false;
+    $('#fan').textContent = `Fan power ×${fanPower}`;
+  }
 
   $('#start').addEventListener('click', start);
   $('#again').addEventListener('click', start);
@@ -790,7 +894,7 @@
   function latecomer(seat) {
     const side = game === 'ffa' ? [...players.keys()].indexOf(seat.id) % machines.length : boss() ? 0 : seat.team;
     const p = makePilot(seat, side, 0);
-    p.tray = sim.deal(3).slice(2);
+    p.tray = sim.deal(3, Math.random, 0, off).slice(2);
     pilots.push(p);
     if (mode === 'build') takeNext(p);
     return p;
@@ -815,6 +919,8 @@
         if (pressed('right')) seat.team = 1;
         if (pressed('a')) start();
         else if (pressed('b')) window.couchJoinstick?.backToLobby();
+      } else if (mode === 'parts') {
+        steerParts(is, pressed);
       } else if (mode === 'results') {
         if (delay <= 0 && pressed('a')) start();
         else if (delay <= 0 && pressed('b')) toMenu();
@@ -840,7 +946,7 @@
     const world = slow > 0 ? dt * .3 : dt;
     slow -= dt;
     const away = p => p.seat.cpu || !present.has(p.seat.id);
-    if (mode === 'menu') {
+    if (mode === 'menu' || mode === 'parts') {
       lobbyList();
       demo ??= demoFight();
       react(sim.step(demo, {demo: {x: 0, fire: Math.random() < dt}}, dt), true);
@@ -889,7 +995,7 @@
     if (moving) update(moving, controls, present);
     publish(now);
     if (!paused) sounds.tick(now);
-    fx.update(slow > 0 ? moving * .4 : moving, fight || demo && mode === 'menu' ? GROUND : 0);
+    fx.update(slow > 0 ? moving * .4 : moving, fight || demo && (mode === 'menu' || mode === 'parts') ? GROUND : 0);
 
     const k = canvas.width / 1600;
     ctx.setTransform(k, 0, 0, k, 0, 0);

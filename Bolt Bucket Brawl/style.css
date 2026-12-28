@@ -33,3 +33,13 @@ button:active { translate: 0 .2rem; box-shadow: 0 .05rem 0 #a5720c; }
 h1 { font-size: clamp(2.2rem, 6vh, 4.2rem); }
 .teams ul { min-height: 3.6rem; }
 #invite img { width: 6.5rem; }
+#settings button:nth-child(5) { grid-column: 1 / -1; }
+#parts-menu { width: min(94vw, 56rem); }
+#tabs { display: flex; justify-content: center; flex-wrap: wrap; gap: .4rem; margin: .5rem 0; }
+#tabs button, #partlist button { margin: 0; background: #3a2d5c; color: #fff6e0; box-shadow: 0 .2rem 0 #1a1220; border: 3px solid var(--tier); }
+#tabs button[aria-pressed="true"] { background: var(--tier); color: #1a1220; }
+#partlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: .5rem; }
+#partlist button { display: grid; justify-items: center; padding: .25rem; font-size: .8rem; line-height: 1.15; }
+#partlist img { width: 4rem; height: 4rem; }
+#partlist button[aria-pressed="false"] { border-color: #55496e; opacity: .4; filter: grayscale(1); }
+#parts-menu button.focus { outline: 3px solid #7ef0ff; outline-offset: 2px; }

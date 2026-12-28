@@ -3,7 +3,9 @@
 Two teams bolt junk onto robots, then the robots crash into each other. First to three rounds.
 
 - **Draft (15 s a turn):** take turns picking parts from a shared table, in snake order. The side that is behind picks first and gets one extra.
-- **Rarity:** Common, Rare, Epic and Legendary. Rarer parts are tougher and hit harder, and turn up more often as the match goes on.
+- **Rarity:** every part has one rarity (Common, Rare, Epic or Legendary). The odd ones are Legendary: Death Ray, Pocket Black Hole, Upside-Down Button, Swap-o-Tron, Duck Call and Trash Panda.
+- **Party box:** the Parts button in the menu switches any part in or out of the draft. The screen remembers it.
+- **Fan power:** add `?fan=5` to the game's or lobby's address (0 to 25, normally 1).
 - **Know your junk:** the highlighted part plays a short cartoon of what it does, with Tough, Punch and Weight bars. On a phone, tap a card to see it and tap again to take it.
 - **Build (45 s):** bolt your picks next to another part on a 7×5 bench. Y (or a tap on the phone) chooses which of A, B, X or Y fires each gadget.
 - **Modes:** Team Versus, Double Trouble (two bots a side), 4-Bot Free-for-All, or co-op Boss Rush (three bosses, three tries). First to 1, 3 or 5.

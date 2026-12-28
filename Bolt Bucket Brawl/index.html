@@ -25,6 +25,7 @@
     <ul id="team1" aria-label="Team Grape"></ul>
   </div>
   <p class="small">Left and right: switch team. Up, down and X: change settings. An empty team is run by a CPU.</p>
+  <p class="small" id="fan" hidden></p>
   <div id="invite" hidden><img id="qr" alt="QR code to join with your phone"><p>Join code <strong id="code"></strong></p></div>
   <button id="start" type="button">Start</button>
   <details>
@@ -40,6 +41,15 @@
       <li>Keys: arrows, Space (A), B, X, C (Y), P.</li>
     </ul>
   </details>
+</section>
+
+<section id="parts-menu" class="panel" aria-labelledby="parts-title" hidden>
+  <h2 id="parts-title">Party box</h2>
+  <div id="tabs" role="group" aria-label="Rarity"></div>
+  <div id="partlist" role="group" aria-label="Parts that can be drafted"></div>
+  <p class="small">Lit parts can turn up in the draft. A switches one, B goes back.</p>
+  <button id="allparts" type="button">All on</button>
+  <button id="partsdone" type="button">Done</button>
 </section>
 
 <section id="paused" class="panel" aria-labelledby="paused-title" hidden>

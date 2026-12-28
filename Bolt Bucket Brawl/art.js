@@ -385,6 +385,71 @@ window.brawlArt = ctx => {
       circle(0, 0, h * .8, '#2d2736', h * .14);
       circle(0, 0, h * .3, performance.now() / 250 % 1 < .5 ? '#ff5d5d' : '#7a1f2c', h * .1);
     },
+    bees(h, team) {
+      plate(h, [team.color, team.dark]);
+      for (const [y, w] of [[-.52, .42], [-.18, .66], [.18, .76], [.52, .6]]) box(-h * w, y * h - h * .2, h * w * 2, h * .4, h * .2, fade(0, y * h - h * .2, 0, y * h + h * .2, '#ffd76a', '#b5761c'), h * .07);
+      circle(0, h * .28, h * .2, INK);
+      for (let i = 0; i < 3; i++) { const a = performance.now() / 190 + i * 2.1, bx = Math.cos(a) * h * 1.05, by = Math.sin(a * 1.6) * h * .8; circle(bx, by, h * .14, '#ffe066', h * .07); circle(bx, by - h * .14, h * .08, '#fff'); }
+    },
+    disco(h, team) {
+      plate(h, ['#2d2736', '#15111d']);
+      const turn = performance.now() / 500;
+      glow(0, 0, h * 1.6, ['#ff5d7355', '#5fb3ff55', '#8ef06b55', '#ffe06655'][Math.floor(turn * 2) % 4]);
+      circle(0, 0, h * .72, fade(-h, -h, h, h, '#ffffff', '#8d97ab', '#e9edf7'), h * .09);
+      ctx.strokeStyle = '#5c667f'; ctx.lineWidth = h * .05;
+      for (const y of [-.34, 0, .34]) { ctx.beginPath(); ctx.moveTo(-h * .66, y * h); ctx.lineTo(h * .66, y * h); ctx.stroke(); }
+      for (let i = 0; i < 3; i++) { const x = ((turn + i / 3) % 1 - .5) * h * 1.3; ctx.beginPath(); ctx.moveTo(x, -h * .64); ctx.lineTo(x, h * .64); ctx.stroke(); }
+      circle(-h * .26, -h * .28, h * .1, '#fff');
+    },
+    blackhole(h, team) {
+      plate(h, [team.color, team.dark]);
+      const turn = performance.now() / 260;
+      glow(0, 0, h * 1.5, '#a874ffaa');
+      circle(0, 0, h * .66, '#05030a', h * .09);
+      ctx.lineWidth = h * .1;
+      for (let i = 0; i < 3; i++) { ctx.strokeStyle = ['#d5bcff', '#7ef0ff', '#ff9ff3'][i]; ctx.beginPath(); ctx.arc(0, 0, h * (.24 + i * .15), turn * (i + 1) % TAU, turn * (i + 1) % TAU + 2.2); ctx.stroke(); }
+    },
+    flip(h, team) {
+      plate(h, ['#e8ecf5', '#9aa4bd']);
+      circle(0, 0, h * .74, fade(0, -h, 0, h, '#ff7b7b', '#a8243a'), h * .11);
+      const bob = Math.sin(performance.now() / 220) * h * .08;
+      polygon([[0, -h * .5 + bob], [h * .4, -h * .05 + bob], [h * .16, -h * .05 + bob], [h * .16, h * .46 + bob], [-h * .16, h * .46 + bob], [-h * .16, -h * .05 + bob], [-h * .4, -h * .05 + bob]], '#fff6e0', h * .07);
+    },
+    swap(h, team) {
+      plate(h, ['#7ef0ff', '#1f8fb5']);
+      ctx.save(); ctx.rotate(performance.now() / 600 % TAU);
+      for (let i = 0; i < 2; i++) {
+        ctx.rotate(Math.PI);
+        ctx.strokeStyle = i ? team.color : '#fff6e0'; ctx.lineWidth = h * .22; ctx.beginPath(); ctx.arc(0, 0, h * .52, .5, 2.6); ctx.stroke();
+        polygon([[Math.cos(2.6) * h * .25, Math.sin(2.6) * h * .25], [Math.cos(2.6) * h * .85, Math.sin(2.6) * h * .85], [Math.cos(3.25) * h * .5, Math.sin(3.25) * h * .5]], i ? team.color : '#fff6e0', h * .06);
+      }
+      ctx.restore();
+    },
+    duck(h, team) {
+      plate(h, [team.color, team.dark]);
+      SHAPES.bigduck(h * .36);
+      for (let i = 0; i < 2; i++) { ctx.strokeStyle = '#fff6e0'; ctx.lineWidth = h * .08; ctx.beginPath(); ctx.arc(h * .55, -h * .2, h * (.22 + i * .2), -.8, .5); ctx.stroke(); }
+    },
+    bigduck(h) {
+      const r = h * 2.3;
+      ctx.beginPath(); ctx.ellipse(-r * .08, r * .28, r * .86, r * .62, 0, 0, TAU); ctx.fillStyle = fade(0, -r * .3, 0, r, '#fff08a', '#e0a21a'); ctx.fill(); ctx.lineWidth = h * .24; ctx.strokeStyle = INK; ctx.stroke();
+      polygon([[-r * .8, r * .1], [-r * 1.12, -r * .3], [-r * .55, -r * .05]], '#ffd23f', h * .2);
+      circle(r * .3, -r * .42, r * .46, fade(0, -r, 0, 0, '#fff08a', '#f0b72a'), h * .24);
+      polygon([[r * .66, -r * .48], [r * 1.14, -r * .34], [r * .66, -r * .2]], '#ff8c1a', h * .2);
+      circle(r * .42, -r * .52, r * .09, INK);
+      circle(r * .45, -r * .55, r * .03, '#fff');
+      ctx.beginPath(); ctx.ellipse(-r * .15, r * .26, r * .36, r * .22, .3, 0, TAU); ctx.strokeStyle = '#b5761c'; ctx.lineWidth = h * .18; ctx.stroke();
+    },
+    raccoon(h, team, info) {
+      const grab = (info.since ?? 9) < .35;
+      for (const side of [-1, 1]) polygon([[side * h * .25, -h * .5], [side * h * .85, -h * 1.05], [side * h * .95, -h * .2]], '#6c7590', h * .09);
+      circle(0, 0, h * .92, fade(0, -h, 0, h, '#aab4cc', '#5c667f'), h * .1);
+      for (const side of [-1, 1]) { ctx.beginPath(); ctx.ellipse(side * h * .4, -h * .14, h * .36, h * .24, side * .35, 0, TAU); ctx.fillStyle = '#231d2b'; ctx.fill(); circle(side * h * .34, -h * .16, h * .12, '#fff'); circle(side * h * .34, -h * .14, h * .06, INK); }
+      circle(0, h * .3, h * .36, '#e9edf7');
+      circle(0, h * .18, h * .14, INK);
+      if (grab) for (const side of [-1, 1]) circle(h * 1.15, side * h * .35, h * .24, '#231d2b', h * .08);
+      box(-h * .3, h * .66, h * .6, h * .16, h * .08, team.color, h * .06);
+    },
     shot(h) {
       ctx.beginPath(); ctx.ellipse(0, 0, h * 1.15, h * .9, 0, 0, TAU); ctx.fillStyle = fade(-h, -h, h, h, '#f0c27b', '#8a5a2b'); ctx.fill(); ctx.lineWidth = h * .18; ctx.strokeStyle = INK; ctx.stroke();
       for (const [x, y] of [[-.4, -.2], [.3, .2], [.45, -.35]]) circle(x * h, y * h, h * .1, '#6b4320');
@@ -718,7 +783,22 @@ window.brawlArt = ctx => {
       if (type === 'boombox') { dx += knock(.05) * w * .16; dy = -knock(.05) * h * .2; }
       if (type === 'harpoon' && on) dx = far - Math.min(1, Math.max(0, fired - .3)) * w * .25;
       if ((type === 'cannon' || type === 'mine') && on && fired > .5) { dx += knock(.5) * w * .14; spin = knock(.5); }
+      let sx = px;
+      const during = on ? Math.min(1, fired * 2.5) * Math.max(0, Math.min(1, (1.4 - fired) * 4)) : 0;
+      if (type === 'disco') { dy = -Math.abs(Math.sin(time * 9)) * s * during; spin = Math.sin(time * 14) * during; }
+      if (type === 'flip') { dy = -during * h * .42; spin = during * Math.PI; }
+      if (type === 'blackhole') { dx -= during * w * .12; dy = -during * h * .22; spin = during * fired * 9; }
+      if (type === 'swap' && on && fired > .25) { sx = far; dx = px; }
+      if (type === 'bees') dx += Math.sin(time * 30) * during * s * .12;
+      if (type === 'duck') { dy = on && fired > .5 ? s * .15 : 0; }
+      if (type === 'raccoon' && on) { dx = far - Math.min(1, fired * 2) * (far - px - s); dy = -Math.sin(Math.min(1, fired * 2) * Math.PI) * s; spin = fired * 8; }
       dummy(dx, dy, spin);
+      if (type === 'blackhole' && during) { const hx = far - w * .14, hy = mid - h * .3; circle(hx, hy, s * .55 * during, '#05030a'); ctx.strokeStyle = '#d5bcff'; ctx.lineWidth = s * .08; ctx.beginPath(); ctx.arc(hx, hy, s * .75 * during, time * 9 % TAU, time * 9 % TAU + 4); ctx.stroke(); }
+      if (type === 'disco' && during) ['#ff5d73', '#5fb3ff', '#8ef06b', '#ffe066'].forEach((c, i) => glow(x + Math.sin(time * 4 + i * 2) * w * .36, y - h * .2 + Math.cos(time * 5 + i) * h * .2, s, c + '66'));
+      if (type === 'flip' && during) text('▲ ▲', far, y - h * .3 + s, s * .5, '#ff7b7b');
+      if (type === 'bees' && during) for (let i = 0; i < 9; i++) { const u = Math.min(1, fired * 3), a = time * 8 + i * 1.7; circle(px + (dx - px) * u + Math.cos(a) * s * .8, mid + Math.sin(a * 1.4) * s * .7, s * .09, '#ffe066', 2); }
+      if (type === 'duck' && on) { const fall = Math.min(1, fired * 2); part('bigduck', far, y - h * .7 + fall * fall * (mid - y + h * .55), s * .8, 0); burst(far, mid, fired - .5); }
+      if (type === 'swap' && on && fired > .25) burst(sx, mid, fired - .25, '#7ef0ff'), burst(dx, mid, fired - .25, '#7ef0ff');
       if (type === 'zapper' || type === 'laser') {
         if (on && fired < .35) {
           ctx.strokeStyle = type === 'laser' ? '#ff3d7f' : '#9ff0ff'; ctx.lineWidth = s * (type === 'laser' ? .24 : .1); ctx.beginPath(); ctx.moveTo(px + s * .5, mid);
@@ -726,7 +806,7 @@ window.brawlArt = ctx => {
           ctx.stroke(); burst(dx, mid, fired, ctx.strokeStyle);
         }
       }
-      show(px, mid, {burn: on && fired < 1.1});
+      show(sx, mid, {burn: on && fired < 1.1});
       if (type === 'fan' || type === 'magnet') { ctx.strokeStyle = type === 'fan' ? '#ffffff88' : '#ff6b8188'; ctx.lineWidth = s * .08; for (let i = 0; i < 3; i++) { const u = (time * 1.6 + i / 3) % 1, lx = px + s + (type === 'fan' ? u : 1 - u) * (far - px - s * 2); ctx.beginPath(); ctx.moveTo(lx, mid - s * .3 + i * s * .3); ctx.lineTo(lx + s * .4, mid - s * .3 + i * s * .3); ctx.stroke(); } }
       if (type === 'harpoon' && on) cord(px + s * .5, mid, fired < .3 ? px + s * .5 + (dx - px - s) * fired / .3 : dx - s * .5, mid, s);
       if (type === 'cannon' && on && fired < .5) part('shot', px + s + (far - px - s * 1.5) * fired * 2, mid - Math.sin(fired * TAU) * s * .5, s, 0, fired * 12);

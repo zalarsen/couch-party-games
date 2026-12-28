@@ -78,10 +78,10 @@ test('a weapon-heavy bot beats a bare one from either side', () => {
 test('random bots with every gadget firing always finish cleanly', () => {
   for (let seed = 1; seed <= 25; seed++) {
     const random = seeded(seed), g = grids();
-    for (const [n, {type, tier}] of sim.deal(30, random, 3).entries()) {
+    for (const [n, {type}] of sim.deal(30, random, 3).entries()) {
       const grid = g[n % 2], open = [];
       for (let y = 0; y < sim.ROWS; y++) for (let x = 0; x < sim.COLS; x++) if (sim.canPlace(grid, x, y, type)) open.push([x, y]);
-      if (open.length) sim.place(grid, ...open[Math.floor(random() * open.length)], type, (n % 2) * 2, 'p', 0, tier);
+      if (open.length) sim.place(grid, ...open[Math.floor(random() * open.length)], type, (n % 2) * 2, 'p');
     }
     const state = fight(g, {p: {fire: true, x: 0}});
     assert.ok(state.over, `seed ${seed}`);
@@ -231,20 +231,56 @@ test('the new parts do what their cards say', () => {
   const charged = sim.createFight(g);
   sim.step(charged, {p: {x: 0, fire: true}}, 1 / 60);
   assert.ok(charged.parts.find(p => p.type === 'spring').ready < sim.PIECES.spring.fire * .8, 'battery');
-  for (const [type, spec] of Object.entries(sim.PIECES)) if (spec.weight) assert.ok(sim.stats(type, 3).use && sim.stats(type).bars.every(([, n]) => n >= 0 && n <= 5), type);
+  for (const [type, spec] of Object.entries(sim.PIECES)) if (spec.weight) assert.ok(sim.stats(type).use && sim.stats(type).bars.every(([, n]) => n >= 0 && n <= 5), type);
 });
 
-test('rarer parts are tougher and recharge faster', () => {
-  const g = grids();
-  sim.place(g[0], 3, 2, 'spring', 0, 'p', 0, 3);
-  const state = sim.createFight(g);
-  const spring = state.parts.find(p => p.type === 'spring');
-  assert.ok(spring.max > sim.PIECES.spring.hp * 2);
-  sim.step(state, {p: {x: 0, fire: true}}, 1 / 60);
-  assert.ok(spring.ready < sim.PIECES.spring.fire);
-  const dealt = sim.deal(4000, seeded(9));
-  assert.ok(dealt.every(card => card.type !== 'frame' || card.tier === 0));
-  const tiers = dealt.map(card => card.tier);
-  const count = tier => tiers.filter(t => t === tier).length;
+test('every part has one rarity, and switched-off parts never turn up', () => {
+  const cards = sim.deal(4000, seeded(9));
+  assert.ok(cards.every(card => card.tier === sim.PIECES[card.type].tier));
+  const count = tier => cards.filter(card => card.tier === tier).length;
   assert.ok(count(0) > count(1) && count(1) > count(2) && count(2) > count(3) && count(3) > 0);
+  for (const [id, spec] of Object.entries(sim.PIECES)) if (spec.weight) assert.ok(spec.tier >= 0 && spec.tier < sim.TIERS.length, id);
+  const off = new Set(['wheel', 'frame', 'laser', 'duck']);
+  assert.ok(sim.deal(2000, seeded(4), 3, off).every(card => !off.has(card.type)));
+  assert.ok(sim.deal(200, seeded(4), 0, new Set(Object.keys(sim.PIECES).filter(id => id !== 'chicken'))).every(card => card.type === 'chicken'));
+  assert.equal(sim.deal(5, seeded(4), 0, new Set(Object.keys(sim.PIECES))).length, 5);
+});
+
+test('the odd gadgets work', () => {
+  const run = (type, seconds) => {
+    const g = grids();
+    assert.ok(sim.place(g[0], 3, 2, type, 0, 'p'), type);
+    const state = sim.createFight(g, {random: seeded(2)});
+    sim.step(state, {}, 1 / 60);
+    for (const body of state.bodies) if (body.parts[0].team === 1) body.x = state.cores[0].x + 7;
+    sim.step(state, {}, 1 / 60);
+    const before = [state.cores[0].x, state.cores[1].x, state.parts.filter(p => p.team === 1).length];
+    sim.step(state, {p: {x: 0, fire: true}}, 1 / 60);
+    for (let i = 0; i < seconds * 60 && !state.over; i++) sim.step(state, {}, 1 / 60);
+    for (const p of state.parts) assert.ok(Number.isFinite(p.x + p.y + p.hp), `${type}: ${p.type}`);
+    return {state, before};
+  };
+  const swapped = run('swap', 0);
+  assert.ok(swapped.state.cores[0].x > swapped.state.cores[1].x, 'swap');
+  const robbed = run('raccoon', 0);
+  assert.ok(robbed.state.parts.filter(p => p.team === 1 && p.body.main).length < robbed.before[2], 'raccoon');
+  assert.ok(run('flip', 1).state.cores[1].y < sim.FLOOR - 3, 'flip');
+  assert.ok(run('duck', 0).state.parts.some(p => p.type === 'bigduck'), 'duck');
+  assert.ok(run('disco', 0).state.bodies.some(b => b.main && b.stun > 0), 'disco');
+  assert.ok(run('bees', 1).state.parts.some(p => p.team === 1 && p.hp < p.max), 'bees');
+  run('blackhole', 2);
+});
+
+test('fan power changes how hard a fan blows', () => {
+  const blown = fan => {
+    const g = grids();
+    sim.place(g[0], 5, 3, 'fan', 0, 'p');
+    const state = sim.createFight(g, {fan});
+    for (let i = 0; i < 30; i++) sim.step(state, {}, 1 / 60);
+    for (const body of state.bodies) if (body.parts[0].team === 1) body.x = state.cores[0].x + 6;
+    const from = state.cores[1].x;
+    for (let i = 0; i < 15; i++) sim.step(state, {}, 1 / 60);
+    return state.cores[1].x - from;
+  };
+  assert.ok(blown(8) > blown(1) + .3, `${blown(1)} ${blown(8)}`);
 });
