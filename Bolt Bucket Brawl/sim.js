@@ -139,6 +139,31 @@
   }
 
   // key: which controller button (0 A, 1 B, 2 X, 3 Y) fires the gadget.
+  // Knocks off up to n random parts, only ones that nothing else hangs from, so exactly that many go. The core stays.
+  function wear(grid, n, random = Math.random) {
+    const lost = [], count = g => g.filter(Boolean).length;
+    while (lost.length < n) {
+      const loose = grid.map((c, i) => i).filter(i => {
+        if (!grid[i] || grid[i].type === 'core') return false;
+        const rest = [...grid];
+        rest[i] = null;
+        prune(rest);
+        return count(rest) === count(grid) - 1;
+      });
+      if (!loose.length) break;
+      const i = loose[Math.floor(random() * loose.length)];
+      lost.push({x: i % COLS, y: Math.floor(i / COLS), type: grid[i].type});
+      grid[i] = null;
+    }
+    return lost;
+  }
+
+  // A bot moved to the other side of the arena turns round: left and right swap, up and down stay.
+  const mirror = grid => grid.map((c, i) => {
+    const other = grid[i - i % COLS + COLS - 1 - i % COLS];
+    return other && {...other, dir: other.dir % 2 ? other.dir : 2 - other.dir};
+  });
+
   function place(grid, x, y, type, dir = 0, owner = null, key = 0) {
     if (!canPlace(grid, x, y, type)) return false;
     if (type === 'wrench') { grid[at(x, y)] = null; prune(grid); }
@@ -826,7 +851,7 @@
     state.events.push({type: 'over', winner});
   }
 
-  const api = {stats, TIERS, ARENAS, CHAOS, BOSSES, bossGrid, COLS, ROWS, W, FLOOR, LIMIT, SUDDEN, PIECES, DIRS, newGrid, canPlace, place, prune, deal, createFight, step, health, attached, allied, foe};
+  const api = {stats, TIERS, ARENAS, CHAOS, BOSSES, bossGrid, COLS, ROWS, W, FLOOR, LIMIT, SUDDEN, PIECES, DIRS, newGrid, canPlace, place, prune, wear, mirror, deal, createFight, step, health, attached, allied, foe};
   if (typeof module !== 'undefined') module.exports = api;
   else window.brawl = api;
 })();

@@ -284,3 +284,27 @@ test('fan power changes how hard a fan blows', () => {
   };
   assert.ok(blown(8) > blown(1) + .3, `${blown(1)} ${blown(8)}`);
 });
+
+test('wear takes exactly that many parts, never the core or a link others hang from', () => {
+  for (let seed = 1; seed <= 25; seed++) {
+    const grid = sim.newGrid(0);
+    sim.place(grid, 5, 3, 'frame');
+    sim.place(grid, 6, 3, 'spike');
+    assert.equal(sim.wear(grid, 2, seeded(seed * 7919)).length, 2);
+    const left = [...grid];
+    sim.prune(left);
+    assert.deepEqual(left, grid);
+    assert.equal(grid.filter(Boolean).length, 5);
+    assert.ok(grid.some(c => c?.type === 'core'));
+  }
+});
+
+test('mirror swaps left and right and keeps up and down', () => {
+  const grid = sim.newGrid(0);
+  sim.place(grid, 5, 3, 'spike', 0);
+  sim.place(grid, 3, 2, 'spike', 3);
+  const turned = sim.mirror(grid);
+  assert.equal(turned[3 * sim.COLS + 1].dir, 2);
+  assert.equal(turned[2 * sim.COLS + 3].dir, 3);
+  assert.deepEqual(sim.mirror(turned), grid);
+});

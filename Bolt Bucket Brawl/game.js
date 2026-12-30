@@ -12,6 +12,7 @@
   const S = 50, GROUND = FLOOR * S;   // arena pixels to a cell
   const colors = ['#ff6b81', '#4fe0d0', '#ff9f43', '#5fb3ff', '#8ef06b', '#ff9ff3', '#ffe066', '#e8ecf5'];
   const NAMES = [['Sir', 'Lil', 'Captain', 'Old', 'Doctor', 'Big', 'Princess', 'Uncle'], ['Clanks', 'Rusty', 'Toaster', 'Wobbles', 'Crunch', 'Sprocket', 'Meatball', 'Kevin'], ['-a-Lot', ' Jr', ' 3000', ' the Dented', ' McBolt', ' of Doom', '', ' Supreme']];
+  const WRECK = {lead: .9, step: .35, tail: 1.1, drop: 140};   // seconds, and how far down the benches sit
   const TURN_TIME = 15, BUILD_TIME = 45, PER_ROW = 10, CARD = {w: 138, h: 152, gap: 12, y: 118};
   const MODES = {versus: [0, 1], squads: [0, 0, 1, 1], ffa: [0, 1, 2, 3], boss: [0, 1]};   // the side of each machine
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -41,7 +42,7 @@
   const keys = new Set(), held = new Map(), players = new Map();   // players: controller index -> seat
   let mode = 'menu', paused = false, keyboardJoined = false, last = performance.now();
   let game = 'versus', machines = [], wins, round, deck, pilots, queue, clock, fight, demo, delay, banner = '', bannerAt = 0;
-  let row = 0, stage, lives, arena, chaos, TARGET = 3, totals, tour = [];
+  let wreck, row = 0, stage, lives, arena, chaos, TARGET = 3, totals, tour = [];
   let shake = 0, wordAt = 0, flash = 0, freeze = 0, slow = 0, cam = {x: 800, zoom: 1}, seconds = 0, lastTick = 0;
 
   const pick = list => list[Math.floor(Math.random() * list.length)];
@@ -133,6 +134,13 @@
     fight = null;
     fx.clear();
     show();
+    // Free-for-all: everyone moves one spot along each round.
+    if (game === 'ffa' && round > 1) {
+      const facing = machines.map((m, i) => facesLeft(i));
+      const moved = machines.map((m, i) => ({m, was: facing[i]}));
+      moved.unshift(moved.pop());
+      machines = moved.map(({m, was}, i) => (was === facesLeft(i) ? m : {...m, grid: sim.mirror(m.grid)}));
+    }
     // The next arena is announced now, so you can draft for it.
     if (chosen('arena') !== 'tour') arena = chosen('arena');
     else {
@@ -159,9 +167,43 @@
       for (const p of lap % 2 ? [...pilots].reverse() : pilots) if (owed.get(p)) { queue.push(p); owed.set(p, owed.get(p) - 1); }
     }
     deck = sim.deal(Math.min(PER_ROW * 3, queue.length + 4), Math.random, boss() ? stage : (round - 1) * .6, off);
+    if (round > 2) startWreck();
+    else openDraft();
+  }
+
+  function openDraft() {
+    mode = 'draft';
     announce(boss() ? `BOSS ${stage + 1}: ${machines[1].name}` : `ROUND ${round}`);
     sounds.music('build');
     nextTurn();
+  }
+
+  // Before round 3 one part blows off every player bot, and two from then on, one at a time, so builds stay small.
+  function startWreck() {
+    const count = round === 3 ? 1 : 2;
+    const lost = machines.map((m, i) => boss() && i === 1 ? [] : sim.wear([...m.grid], count).map(part => ({...part, m: i})));
+    // Everybody's first part, then everybody's second.
+    wreck = {count, list: [0, 1].flatMap(n => lost.map(parts => parts[n]).filter(Boolean)), done: 0, time: 0};
+    mode = 'wreck';
+    announce('WEAR AND TEAR!');
+    sounds.music('off');
+    sounds.play('tick');
+  }
+
+  function stepWreck(dt) {
+    wreck.time += dt;
+    const {list} = wreck;
+    while (wreck.done < list.length && wreck.time >= WRECK.lead + (wreck.done + 1) * WRECK.step) {
+      const part = list[wreck.done++], machine = machines[part.m], {cell} = bench(part.m), at = cellAt(part.m, part.x, part.y), y = at.y + WRECK.drop;
+      machine.grid[part.y * COLS + part.x] = null;
+      fx.debris(at.x, y, TEAMS[machine.side].color, 18);
+      fx.sparks(at.x, y, 30, '#ffb347');
+      fx.smoke(at.x, y, 8, cell * .3);
+      fx.ring(at.x, y, cell * 1.3, '#ff8b8b');
+      shake = Math.max(shake, 14);
+      sounds.play('break');
+    }
+    if (wreck.time >= WRECK.lead + list.length * WRECK.step + WRECK.tail) openDraft();
   }
 
   const freeSlot = from => { for (let n = 0; n < deck.length; n++) { const i = (from + n) % deck.length; if (deck[i]) return i; } return -1; };
@@ -369,7 +411,7 @@
     awards();
     if (!boss() || champion === 0) fx.confetti(220);
     $('#winner').textContent = boss() ? (champion === 0 ? 'You scrapped every boss!' : `${machines[1].name} wins…`)
-      : game === 'ffa' ? `${machines[champion].name} is the last bot standing!` : `${TEAMS[champion].name} takes the trophy!`;
+      : game === 'ffa' ? `${sideName(champion)} is the last bot standing!` : `${TEAMS[champion].name} takes the trophy!`;
     $('#series').textContent = boss() ? `${wins[0]} of ${sim.BOSSES.length} bosses beaten, with ${lives} tries to spare.`
       : sides().map(side => `${sideName(side)}: ${wins[side]}`).join(' · ');
     $('#lobby').hidden = !window.couchJoinstick;
@@ -382,7 +424,7 @@
     const base = {color: seat.color, name: seat.name, side: p?.side ?? seat.team};
     if (mode === 'menu' || mode === 'parts') return {...base, phase: 'menu'};
     if (mode === 'results') return {...base, phase: 'over'};
-    if (!p) return {...base, phase: 'watch'};
+    if (!p || mode === 'wreck') return {...base, phase: 'watch'};
     if (mode === 'draft') {
       return {...base, phase: 'draft', turn: queue[0] === p, who: queue[0]?.seat.name ?? '', picks: p.left,
         cursor: p.slot, cards: deck.map(brief), tray: p.tray.map(brief)};
@@ -651,7 +693,14 @@
     text(use, 1320, 650, 18, '#7ef0ff', 'right');
   }
 
-  function miniBench(m, x, y, cell) {
+  // Where each machine's little bench sits under the draft.
+  const miniAt = m => {
+    const cell = machines.length > 2 ? 24 : 26, pitch = 1600 / machines.length;
+    return {x: pitch * m + (pitch - COLS * cell) / 2, y: 772, cell};
+  };
+
+  function miniBench(m) {
+    const {x, y, cell} = miniAt(m);
     const machine = machines[m], {color, dark} = TEAMS[machine.side];
     box(x - 8, y - 26, COLS * cell + 16, ROWS * cell + 34, 14, '#1a1220cc', 3);
     text(machine.name, x + COLS * cell / 2, y - 12, 14, color);
@@ -685,8 +734,7 @@
       const size = Math.min(34, (gap - 10) / Math.max(1, p.tray.length));
       p.tray.forEach((card, n) => chip(card, x + (n - (p.tray.length - 1) / 2) * size, 724, size - 3));
     });
-    const cell = machines.length > 2 ? 24 : 26, pitch = 1600 / machines.length;
-    machines.forEach((m, i) => miniBench(i, pitch * i + (pitch - COLS * cell) / 2, 772, cell));
+    machines.forEach((m, i) => miniBench(i));
     fx.draw();
   }
 
@@ -695,26 +743,58 @@
     return `${cells.reduce((n, c) => n + PIECES[c.type].mass, 0).toFixed(0)} kg  ·  ${cells.filter(c => c.type === 'wheel' || c.type === 'monster').length} wheels  ·  ${cells.filter(c => PIECES[c.type].kind === 'weapon').length} weapons`;
   }
 
+  function drawBench(m) {
+    const machine = machines[m];
+    const {x, y, cell} = bench(m), {color, dark} = TEAMS[machine.side], width = COLS * cell;
+    box(x - 14, y - 52, width + 28, ROWS * cell + 90, 20, '#1a1220cc', 4);
+    box(x - 14, y - 52, width + 28, 42, 20, dark);
+    text(machine.name, x - 2, y - 31, cell > 60 ? 22 : 15, '#fff6e0', 'left');
+    pips(machine.side, x + width - 6, y - 31, -(cell > 60 ? 28 : 18), cell > 60 ? 26 : 18);
+    for (let i = 0; i < COLS * ROWS; i++) box(x + (i % COLS) * cell + 2, y + Math.floor(i / COLS) * cell + 2, cell - 4, cell - 4, 9, (i + Math.floor(i / COLS)) % 2 ? '#2e2550' : '#332958');
+    machine.grid.forEach((c, i) => {
+      if (!c) return;
+      const at = cellAt(m, i % COLS, Math.floor(i / COLS));
+      art.part(c.type, at.x, at.y, cell * .94, machine.side, 0, c.dir, {turns: PIECES[c.type].turns, look: facesLeft(m) ? -1 : 1});
+      if (c.tier) art.gem(at.x, at.y, cell, c.tier);
+      if (isGadget(c.type) && players.has(c.owner)) art.button(c.key, at.x + cell * .3, at.y + cell * .3, cell * .17, players.get(c.owner).color);
+    });
+    text(boss() && m ? 'THE BOSS. Scout it. Sabotage it.' : stats(machine.grid), x + width / 2, y + ROWS * cell + 18, 14, color);
+    text(facesLeft(m) ? '◀ FRONT' : 'FRONT ▶', facesLeft(m) ? x : x + width, y + ROWS * cell + 50, 15, '#c9bdf0', facesLeft(m) ? 'left' : 'right');
+  }
+
+  function drawWreck() {
+    backdrop();
+    drawBanner(120);
+    const next = wreck.list[wreck.done];
+    ctx.save();
+    ctx.translate(0, WRECK.drop);
+    machines.forEach((m, i) => drawBench(i));
+    // A dashed hole where each lost part was, so you can see what went.
+    for (const [n, part] of wreck.list.entries()) {
+      if (n > wreck.done) break;
+      const {cell} = bench(part.m), {x, y} = cellAt(part.m, part.x, part.y), gone = n < wreck.done;
+      if (!gone && wreck.time < WRECK.lead) continue;
+      ctx.lineWidth = gone ? 3 : 6;
+      ctx.strokeStyle = '#ff5d5d';
+      ctx.setLineDash(gone ? [8, 6] : []);
+      const grow = gone || calm.matches ? 0 : Math.abs(Math.sin(wreck.time * 18)) * 6;
+      ctx.beginPath(); ctx.roundRect(x - cell / 2 - grow, y - cell / 2 - grow, cell + grow * 2, cell + grow * 2, 10); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+    machines.forEach((m, i) => {
+      const count = wreck.list.slice(0, wreck.done).filter(part => part.m === i).length;
+      const {x, y, cell} = bench(i);
+      if (count) text(`-${count}`, x + COLS * cell / 2, y + WRECK.drop + ROWS * cell + 82, 46, '#ff8b8b');
+    });
+    if (next || wreck.done) text(wreck.count === 1 ? 'Every bot loses one part' : 'Every bot loses two parts', 800, 200, 26, '#c9bdf0');
+    fx.draw();
+  }
+
   function drawBuild() {
     backdrop();
     header('BUILD!', clock, BUILD_TIME);
-    machines.forEach((machine, m) => {
-      const {x, y, cell} = bench(m), {color, dark} = TEAMS[machine.side], width = COLS * cell;
-      box(x - 14, y - 52, width + 28, ROWS * cell + 90, 20, '#1a1220cc', 4);
-      box(x - 14, y - 52, width + 28, 42, 20, dark);
-      text(machine.name, x - 2, y - 31, cell > 60 ? 22 : 15, '#fff6e0', 'left');
-      pips(machine.side, x + width - 6, y - 31, -(cell > 60 ? 28 : 18), cell > 60 ? 26 : 18);
-      for (let i = 0; i < COLS * ROWS; i++) box(x + (i % COLS) * cell + 2, y + Math.floor(i / COLS) * cell + 2, cell - 4, cell - 4, 9, (i + Math.floor(i / COLS)) % 2 ? '#2e2550' : '#332958');
-      machine.grid.forEach((c, i) => {
-        if (!c) return;
-        const at = cellAt(m, i % COLS, Math.floor(i / COLS));
-        art.part(c.type, at.x, at.y, cell * .94, machine.side, 0, c.dir, {turns: PIECES[c.type].turns, look: facesLeft(m) ? -1 : 1});
-        if (c.tier) art.gem(at.x, at.y, cell, c.tier);
-        if (isGadget(c.type) && players.has(c.owner)) art.button(c.key, at.x + cell * .3, at.y + cell * .3, cell * .17, players.get(c.owner).color);
-      });
-      text(boss() && m ? 'THE BOSS. Scout it. Sabotage it.' : stats(machine.grid), x + width / 2, y + ROWS * cell + 18, 14, color);
-      text(facesLeft(m) ? '◀ FRONT' : 'FRONT ▶', facesLeft(m) ? x : x + width, y + ROWS * cell + 50, 15, '#c9bdf0', facesLeft(m) ? 'left' : 'right');
-    });
+    machines.forEach((m, i) => drawBench(i));
 
     // One panel per builder: what is in hand, what is next and which button it will use.
     const perRow = Math.min(4, pilots.length), w = 384;
@@ -951,7 +1031,8 @@
       demo ??= demoFight();
       react(sim.step(demo, {demo: {x: 0, fire: Math.random() < dt}}, dt), true);
       if (demo.over && (demo.linger -= dt) <= 0) demo = null;
-    } else if (mode === 'draft') {
+    } else if (mode === 'wreck') stepWreck(dt);
+    else if (mode === 'draft') {
       clock -= dt;
       if (queue[0] && away(queue[0])) think(queue[0], dt);
       else if (clock <= 0) draft(bestCard());
@@ -1005,6 +1086,7 @@
     if (!calm.matches && shake > .5) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
     if (fight) drawFight(moving);
     else if (mode === 'draft') drawDraft();
+    else if (mode === 'wreck') drawWreck();
     else if (mode === 'build') drawBuild();
     else drawArena(demo, moving, false);
     ctx.restore();
