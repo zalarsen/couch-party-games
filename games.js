@@ -280,6 +280,22 @@ window.couchGames = [
     "files": ["sim.js", "audio.js", "art.js", "game.js", "style.css"]
   },
   {
+    "key": "bobby",
+    "title": "Blitz Bobby",
+    "folder": "Blitz Bobby",
+    "genre": "3D lava obby brawl",
+    "players": "1–32 players",
+    "details": "Versus · About 4 min",
+    "pad": "1–32 · Versus",
+    "accent": "#ff7a3d",
+    "cover": "covers/bobby.jpg",
+    "coverAlt": "Angry blocky climbers shoving each other off colored platforms above rising lava",
+    "coverSize": [960, 450],
+    "files": ["sim.js", "audio.js", "art.js", "game.js", "style.css"],
+    "controller": {"title": "Blitz Bobby", "move": "Run", "actions": [[0, "Jump"], [2, "Shove"], [1, "Tackle"], [9, "Pause"]],
+      "hint": "Climb above the lava. Shove everyone. Jump twice."}
+  },
+  {
     "key": "bedrock",
     "title": "Bedrock Rivals",
     "folder": "Bedrock",

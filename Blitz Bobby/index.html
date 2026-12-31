@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blitz Bobby | Couch Party Games</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./style.css">
+<script src="../game-runtime.js" defer></script>
+<script src="/joinstick-host.js" data-game="bobby" defer></script>
+<script src="../Paradox/three.min.js" defer></script>
+<script src="./sim.js" defer></script>
+<script src="./audio.js" defer></script>
+<script src="./art.js" defer></script>
+<script src="./game.js" defer></script>
+</head>
+<body>
+<canvas id="stage" aria-label="Blocky Bobbies shove each other while climbing platforms above rising lava"></canvas>
+<div id="tags" aria-hidden="true"></div>
+<div id="hud" hidden>
+  <div id="alive"><b id="alive-n">0</b><span>still dry</span></div>
+  <div id="mid"><span id="round-n">ROUND 1/3</span><b id="gap">LAVA WAKING</b></div>
+  <ol id="board" aria-label="Leaders"></ol>
+  <div id="meter" aria-label="Height of every Bobby"><span class="goal">👑</span><i id="tide"></i></div>
+  <ol id="log" aria-live="polite"></ol>
+  <p id="ghosts" hidden>👻 Out? Press <u>SHOVE</u> to lob a lava bomb at the leader</p>
+</div>
+<p id="lead" aria-live="polite"></p>
+<p id="big" aria-live="assertive"></p>
+
+<section id="menu" class="panel" aria-labelledby="menu-title">
+  <h1 id="menu-title">BLITZ <em>BOBBY</em></h1>
+  <p class="tagline">The floor is lava. So are your friends' manners.</p>
+  <div id="lobby-row">
+    <div id="invite" hidden><img id="qr" alt="QR code to join with your phone"><strong id="code"></strong></div>
+    <div id="field">
+      <p id="count"><b id="count-n">0</b> <span id="count-word">players</span> <em id="cpu-n"></em></p>
+      <ul id="roster" aria-label="Players"></ul>
+    </div>
+  </div>
+  <p id="hint"></p>
+  <div class="row">
+    <button id="rounds" type="button">Rounds: 3</button>
+    <button id="heat" type="button">Lava: Hot</button>
+    <button id="start" class="big" type="button">Start</button>
+  </div>
+  <details>
+    <summary>How to play</summary>
+    <dl>
+      <dt>Stick</dt><dd>Run. Climb to the crown.</dd>
+      <dt>Jump (A)</dt><dd>Tap again in the air for a second jump. Jump up through platforms.</dd>
+      <dt>Shove (X)</dt><dd>Launch whoever is in front of you.</dd>
+      <dt>Tackle (B)</dt><dd>A flying lunge. Works once in mid-air too.</dd>
+      <dt>Stomp</dt><dd>Land on a head to squash it and bounce higher.</dd>
+      <dt>Lava</dt><dd>The first dip blasts you back up. The second melts you.</dd>
+      <dt>Melted</dt><dd>Press Shove to bomb the leader.</dd>
+      <dt>Points</dt><dd>Round win 5, then 3 and 2, plus 2 for every Bobby you knock into the lava.</dd>
+      <dt>Keys</dt><dd>Arrows, Space, <kbd>.</kbd> shove, <kbd>/</kbd> tackle. Or WASD, F jump, G shove, H tackle.</dd>
+    </dl>
+  </details>
+</section>
+
+<section id="rules" class="panel" aria-labelledby="rules-title" hidden>
+  <h2 id="rules-title" class="sr">How to play</h2>
+  <ol>
+    <li><b>🌋</b><span>Climb or melt</span></li>
+    <li><b>🥊</b><span>Shove everyone</span></li>
+    <li><b>👑</b><span>Grab the crown</span></li>
+  </ol>
+  <button id="rules-go" class="big" type="button">Let's go <small id="rules-n">6</small></button>
+</section>
+
+<section id="recap" class="panel" aria-labelledby="results-title" hidden>
+  <h2 id="results-title">Round 1 results</h2>
+  <p id="results-win"></p>
+  <ol id="result-list"></ol>
+  <p>Next climb in <b id="next-n">9</b></p>
+</section>
+
+<section id="champ" class="panel" aria-labelledby="champ-title" hidden>
+  <h2 id="champ-title">🏆 TOP BOBBY</h2>
+  <p id="champ-name"></p>
+  <p id="champ-sub"></p>
+  <div id="runners"><span id="r2"></span><span id="r3"></span></div>
+  <div class="row">
+    <button id="again" class="big" type="button">Play again <small>A</small></button>
+    <button id="lobby" type="button">Back to lobby <small>X</small></button>
+  </div>
+</section>
+
+<section id="paused" class="panel" aria-labelledby="paused-title" hidden>
+  <h2 id="paused-title">Paused</h2>
+  <div class="row">
+    <button id="resume" class="big" type="button">Resume</button>
+    <button id="quit" type="button">Quit to lobby</button>
+  </div>
+</section>
+<nav class="corner"><button id="sound" type="button" aria-pressed="true" aria-label="Sound">🔊</button><a href="../">← All games</a></nav>
+</body>
+</html>
