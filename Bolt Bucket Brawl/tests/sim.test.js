@@ -285,18 +285,19 @@ test('fan power changes how hard a fan blows', () => {
   assert.ok(blown(8) > blown(1) + .3, `${blown(1)} ${blown(8)}`);
 });
 
-test('wear takes exactly that many parts, never the core or a link others hang from', () => {
-  for (let seed = 1; seed <= 25; seed++) {
-    const grid = sim.newGrid(0);
-    sim.place(grid, 5, 3, 'frame');
-    sim.place(grid, 6, 3, 'spike');
-    assert.equal(sim.wear(grid, 2, seeded(seed * 7919)).length, 2);
-    const left = [...grid];
+test('wear never takes the core, drops what hung from a link, and hits links less often', () => {
+  const random = seeded(7919), hits = {};
+  for (let n = 0; n < 4000; n++) {
+    const grid = sim.newGrid(0), before = grid.filter(Boolean).length;
+    const [hit] = sim.wear(grid, 1, random), left = [...grid];
     sim.prune(left);
     assert.deepEqual(left, grid);
-    assert.equal(grid.filter(Boolean).length, 5);
+    assert.equal(grid.filter(Boolean).length, before - 1 - hit.fell.length);
     assert.ok(grid.some(c => c?.type === 'core'));
+    hits[hit.fell.length ? 'link' : 'end'] = (hits[hit.fell.length ? 'link' : 'end'] ?? 0) + 1;
   }
+  // A starter bot has two links (the side frames) and two ends (the wheels): 1 in 5 hits is a link.
+  assert.ok(Math.abs(hits.link / 4000 - .2) < .03, `${hits.link}`);
 });
 
 test('mirror swaps left and right and keeps up and down', () => {

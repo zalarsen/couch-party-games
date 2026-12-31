@@ -12,7 +12,7 @@
   const S = 50, GROUND = FLOOR * S;   // arena pixels to a cell
   const colors = ['#ff6b81', '#4fe0d0', '#ff9f43', '#5fb3ff', '#8ef06b', '#ff9ff3', '#ffe066', '#e8ecf5'];
   const NAMES = [['Sir', 'Lil', 'Captain', 'Old', 'Doctor', 'Big', 'Princess', 'Uncle'], ['Clanks', 'Rusty', 'Toaster', 'Wobbles', 'Crunch', 'Sprocket', 'Meatball', 'Kevin'], ['-a-Lot', ' Jr', ' 3000', ' the Dented', ' McBolt', ' of Doom', '', ' Supreme']];
-  const WRECK = {lead: .9, step: .35, tail: 1.1, drop: 140};   // seconds, and how far down the benches sit
+  const WRECK = {lead: .9, spin: 1.7, lock: .5, after: .9, tail: .8, drop: 140};   // seconds, and how far down the benches sit
   const TURN_TIME = 15, BUILD_TIME = 45, PER_ROW = 10, CARD = {w: 138, h: 152, gap: 12, y: 118};
   const MODES = {versus: [0, 1], squads: [0, 0, 1, 1], ffa: [0, 1, 2, 3], boss: [0, 1]};   // the side of each machine
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -178,12 +178,28 @@
     nextTurn();
   }
 
-  // Before round 3 one part blows off every player bot, and two from then on, one at a time, so builds stay small.
+  // Before round 3 every player bot takes one hit, and two from then on. Bot by bot, a highlight circles the parts
+  // and stops on each victim, then that bot's victims blow off together.
   function startWreck() {
-    const count = round === 3 ? 1 : 2;
-    const lost = machines.map((m, i) => boss() && i === 1 ? [] : sim.wear([...m.grid], count).map(part => ({...part, m: i})));
-    // Everybody's first part, then everybody's second.
-    wreck = {count, list: [0, 1].flatMap(n => lost.map(parts => parts[n]).filter(Boolean)), done: 0, time: 0};
+    const count = round === 3 ? 1 : 2, list = [];
+    let t = WRECK.lead;
+    machines.forEach((machine, m) => {
+      if (boss() && m === 1) return;
+      const left = [...machine.grid], core = left.findIndex(c => c?.type === 'core');
+      const angle = i => Math.atan2(Math.floor(i / COLS) - Math.floor(core / COLS), i % COLS - core % COLS);
+      const mine = sim.wear([...left], count).map(part => {
+        const cells = [part, ...part.fell], at = part.y * COLS + part.x;
+        const ring = left.map((c, i) => i).filter(i => left[i] && i !== core).sort((a, b) => angle(a) - angle(b));
+        const hops = ring.length * Math.max(2, Math.ceil(14 / ring.length)) + ring.indexOf(at);
+        for (const c of cells) left[c.y * COLS + c.x] = null;
+        const hit = {m, part, cells, ring, hops, hop: -1, start: t, lock: t + WRECK.spin};
+        t += WRECK.spin + WRECK.lock;
+        return hit;
+      });
+      for (const hit of mine) list.push(Object.assign(hit, {boom: t}));
+      if (mine.length) t += WRECK.after;
+    });
+    wreck = {count, list, end: t + WRECK.tail, time: 0};
     mode = 'wreck';
     announce('WEAR AND TEAR!');
     sounds.music('off');
@@ -192,18 +208,26 @@
 
   function stepWreck(dt) {
     wreck.time += dt;
-    const {list} = wreck;
-    while (wreck.done < list.length && wreck.time >= WRECK.lead + (wreck.done + 1) * WRECK.step) {
-      const part = list[wreck.done++], machine = machines[part.m], {cell} = bench(part.m), at = cellAt(part.m, part.x, part.y), y = at.y + WRECK.drop;
-      machine.grid[part.y * COLS + part.x] = null;
-      fx.debris(at.x, y, TEAMS[machine.side].color, 18);
-      fx.sparks(at.x, y, 30, '#ffb347');
-      fx.smoke(at.x, y, 8, cell * .3);
-      fx.ring(at.x, y, cell * 1.3, '#ff8b8b');
+    for (const hit of wreck.list) {
+      if (hit.gone || wreck.time < hit.start) continue;
+      // The highlight slows down as it comes to rest.
+      const u = Math.min(1, (wreck.time - hit.start) / WRECK.spin), hop = Math.floor(hit.hops * (1 - (1 - u) ** 2));
+      if (hop !== hit.hop) { hit.hop = hop; sounds.play(u < 1 ? 'tick' : 'grab'); }
+      if (wreck.time < hit.boom) continue;
+      hit.gone = true;
+      const machine = machines[hit.m], {cell} = bench(hit.m);
+      for (const part of hit.cells) {
+        const at = cellAt(hit.m, part.x, part.y), y = at.y + WRECK.drop;
+        machine.grid[part.y * COLS + part.x] = null;
+        fx.debris(at.x, y, TEAMS[machine.side].color, 18);
+        fx.sparks(at.x, y, 30, '#ffb347');
+        fx.smoke(at.x, y, 8, cell * .3);
+        fx.ring(at.x, y, cell * 1.3, '#ff8b8b');
+      }
       shake = Math.max(shake, 14);
       sounds.play('break');
     }
-    if (wreck.time >= WRECK.lead + list.length * WRECK.step + WRECK.tail) openDraft();
+    if (wreck.time >= wreck.end) openDraft();
   }
 
   const freeSlot = from => { for (let n = 0; n < deck.length; n++) { const i = (from + n) % deck.length; if (deck[i]) return i; } return -1; };
@@ -765,29 +789,36 @@
   function drawWreck() {
     backdrop();
     drawBanner(120);
-    const next = wreck.list[wreck.done];
     ctx.save();
     ctx.translate(0, WRECK.drop);
     machines.forEach((m, i) => drawBench(i));
-    // A dashed hole where each lost part was, so you can see what went.
-    for (const [n, part] of wreck.list.entries()) {
-      if (n > wreck.done) break;
-      const {cell} = bench(part.m), {x, y} = cellAt(part.m, part.x, part.y), gone = n < wreck.done;
-      if (!gone && wreck.time < WRECK.lead) continue;
-      ctx.lineWidth = gone ? 3 : 6;
-      ctx.strokeStyle = '#ff5d5d';
-      ctx.setLineDash(gone ? [8, 6] : []);
-      const grow = gone || calm.matches ? 0 : Math.abs(Math.sin(wreck.time * 18)) * 6;
-      ctx.beginPath(); ctx.roundRect(x - cell / 2 - grow, y - cell / 2 - grow, cell + grow * 2, cell + grow * 2, 10); ctx.stroke();
+    const box = (m, x, y, color, width, grow = 0, dash = []) => {
+      const {cell} = bench(m), at = cellAt(m, x, y), size = cell + grow * 2;
+      ctx.lineWidth = width;
+      ctx.strokeStyle = color;
+      ctx.setLineDash(dash);
+      ctx.beginPath(); ctx.roundRect(at.x - size / 2, at.y - size / 2, size, size, 10); ctx.stroke();
       ctx.setLineDash([]);
+    };
+    for (const hit of wreck.list) {
+      const {m, part} = hit;
+      // A dashed hole where each lost part was, so you can see what went.
+      if (hit.gone) for (const c of hit.cells) box(m, c.x, c.y, '#ff5d5d', 3, 0, [8, 6]);
+      else if (wreck.time >= hit.lock) {
+        box(m, part.x, part.y, '#ff5d5d', 6, calm.matches ? 0 : Math.abs(Math.sin(wreck.time * 14)) * 6);
+        for (const c of part.fell) box(m, c.x, c.y, '#ffb347', 4, 0, [8, 6]);
+      } else if (wreck.time >= hit.start) {
+        const i = hit.ring[hit.hop % hit.ring.length];
+        if (i >= 0) box(m, i % COLS, Math.floor(i / COLS), '#ffd23f', 7, 4);
+      }
     }
     ctx.restore();
     machines.forEach((m, i) => {
-      const count = wreck.list.slice(0, wreck.done).filter(part => part.m === i).length;
+      const count = wreck.list.filter(hit => hit.m === i && hit.gone).reduce((n, hit) => n + hit.cells.length, 0);
       const {x, y, cell} = bench(i);
       if (count) text(`-${count}`, x + COLS * cell / 2, y + WRECK.drop + ROWS * cell + 82, 46, '#ff8b8b');
     });
-    if (next || wreck.done) text(wreck.count === 1 ? 'Every bot loses one part' : 'Every bot loses two parts', 800, 200, 26, '#c9bdf0');
+    if (wreck.list.length) text(wreck.count === 1 ? 'Every bot takes one hit' : 'Every bot takes two hits', 800, 200, 26, '#c9bdf0');
     fx.draw();
   }
 

@@ -139,21 +139,24 @@
   }
 
   // key: which controller button (0 A, 1 B, 2 X, 3 Y) fires the gadget.
-  // Knocks off up to n random parts, only ones that nothing else hangs from, so exactly that many go. The core stays.
+  // Hits up to n random parts; the core stays. A part that holds others on can be hit too, a quarter as often,
+  // and whatever hung from it falls off with it (listed in its `fell`).
   function wear(grid, n, random = Math.random) {
-    const lost = [], count = g => g.filter(Boolean).length;
+    const lost = [], spot = i => ({x: i % COLS, y: Math.floor(i / COLS), type: grid[i].type});
     while (lost.length < n) {
-      const loose = grid.map((c, i) => i).filter(i => {
-        if (!grid[i] || grid[i].type === 'core') return false;
+      const hits = grid.map((c, i) => {
+        if (!c || c.type === 'core') return null;
         const rest = [...grid];
         rest[i] = null;
         prune(rest);
-        return count(rest) === count(grid) - 1;
-      });
-      if (!loose.length) break;
-      const i = loose[Math.floor(random() * loose.length)];
-      lost.push({x: i % COLS, y: Math.floor(i / COLS), type: grid[i].type});
-      grid[i] = null;
+        const fell = grid.map((d, j) => j).filter(j => j !== i && grid[j] && !rest[j]);
+        return {i, fell, weight: fell.length ? .25 : 1};
+      }).filter(Boolean);
+      if (!hits.length) break;
+      let left = random() * hits.reduce((sum, h) => sum + h.weight, 0);
+      const hit = hits.find(h => (left -= h.weight) < 0) ?? hits.at(-1);
+      lost.push({...spot(hit.i), fell: hit.fell.map(spot)});
+      for (const j of [hit.i, ...hit.fell]) grid[j] = null;
     }
     return lost;
   }
