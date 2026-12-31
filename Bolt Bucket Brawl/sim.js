@@ -90,7 +90,7 @@
     moon:    {name: 'The Moon', text: 'Low gravity. Big air.', gravity: .42},
     ice:     {name: 'Ice Rink', text: 'No grip. No brakes.', grip: .22},
     hill:    {name: 'Mount Scrap', text: 'A hill in the middle', statics: [[16, 20.6, 7]]},
-    pinball: {name: 'Pinball Alley', text: 'Bouncy bumpers', statics: [[10, 12.6, .9], [16, 9, 1.1], [22, 12.6, .9]], bouncy: true},
+    pinball: {name: 'Pinball Alley', text: 'Bouncy bumpers', statics: [[10, 12.6, .9], [16, 11.5, 1.1], [22, 12.6, .9]], bouncy: true},
     sumo:    {name: 'Lava Sumo', text: 'Fall off and melt', floor: [6, 26]},
   };
   const CHAOS = {
