@@ -52,6 +52,8 @@
   const facesLeft = m => m >= machines.length / 2;
   const sideName = side => game === 'squads' ? TEAMS[side].name : machines.find(m => m.side === side).name;
   const isGadget = type => Boolean(PIECES[type].fire);
+  const nameOf = card => (card.super ? 'Super ' : '') + PIECES[card.type].name;
+  const SUPER_CHANCE = .4;   // of a super rare card being on the table in any one round
 
   addEventListener('keydown', event => {
     if (event.target.closest?.('button, summary') && ['Space', 'Enter'].includes(event.code)) return;
@@ -166,7 +168,7 @@
     for (let lap = 0; [...owed.values()].some(Boolean); lap++) {
       for (const p of lap % 2 ? [...pilots].reverse() : pilots) if (owed.get(p)) { queue.push(p); owed.set(p, owed.get(p) - 1); }
     }
-    deck = sim.deal(Math.min(PER_ROW * 3, queue.length + 4), Math.random, boss() ? stage : (round - 1) * .6, off);
+    deck = sim.deal(Math.min(PER_ROW * 3, queue.length + 4), Math.random, boss() ? stage : (round - 1) * .6, off, SUPER_CHANCE);
     if (round > 2) startWreck();
     else openDraft();
   }
@@ -252,14 +254,15 @@
     const {x, y} = cardAt(slot);
     fx.ring(x + CARD.w / 2, y + CARD.h / 2, 90, p.seat.color);
     fx.sparks(x + CARD.w / 2, y + CARD.h / 2, 10 + card.tier * 14, TIER_COLORS[card.tier]);
-    if (card.tier === 3) { fx.word('LEGENDARY!', x + CARD.w / 2, y, TIER_COLORS[3], 44); sounds.play('win'); }
+    if (card.super) { fx.word('SUPER RARE!', x + CARD.w / 2, y, '#ff5d73', 52); fx.confetti(80); sounds.play('win'); }
+    else if (card.tier === 3) { fx.word('LEGENDARY!', x + CARD.w / 2, y, TIER_COLORS[3], 44); sounds.play('win'); }
     else sounds.play(card.type === 'chicken' ? 'squawk' : 'grab');
     buzz(p.seat.id, 40);
     nextTurn();
   }
 
   // The CPU (and the turn timer) goes for the rarest thing on the table.
-  const bestCard = () => deck.map((card, i) => card && [card.tier * 2 + Math.random() * 3, i]).filter(Boolean).sort((a, b) => b[0] - a[0])[0]?.[1];
+  const bestCard = () => deck.map((card, i) => card && [card.tier * 2 + (card.super ? 20 : 0) + Math.random() * 3, i]).filter(Boolean).sort((a, b) => b[0] - a[0])[0]?.[1];
 
   // ---------- building ----------
   function startBuild() {
@@ -301,7 +304,7 @@
 
   function bolt(p) {
     const {type} = p.hand, machine = machines[p.bench];
-    if (!sim.place(machine.grid, p.x, p.y, type, p.dir, p.seat.id, p.key)) { sounds.play('nope'); return buzz(p.seat.id, 80); }
+    if (!sim.place(machine.grid, p.x, p.y, type, p.dir, p.seat.id, p.key, p.hand.super)) { sounds.play('nope'); return buzz(p.seat.id, 80); }
     const {x, y} = cellAt(p.bench, p.x, p.y);
     fx.sparks(x, y, 14, p.seat.color);
     fx.ring(x, y, 60, p.seat.color);
@@ -324,10 +327,10 @@
     else if (spec.any) list = [];   // never sabotage ourselves
     const score = s => {
       const front = facesLeft(s.bench) ? -1 : 1;
-      return Math.random() * 3 + (['wheel', 'monster'].includes(type) ? s.y * 3
-        : ['balloon', 'hammer', 'flail', 'zapper', 'propeller'].includes(type) ? -s.y * 2 + (type === 'hammer' ? s.x * front : 0)
+      return Math.random() * 3 + (PIECES[type].speed ? s.y * 3
+        : ['balloon', 'hammer', 'flail', 'zapper', 'propeller', 'cloud'].includes(type) ? -s.y * 2 + (type === 'hammer' ? s.x * front : 0)
           : type === 'spring' ? s.y * 2 : ['toolkit', 'shield'].includes(type) ? -Math.abs(s.x - 3)
-            : ['bumper', 'cactus'].includes(type) || spec.turns && type !== 'rocket' ? s.x * front * 2 : type === 'wrench' ? 0 : s.y);
+            : ['bumper', 'cactus', 'glue', 'fangs'].includes(type) || spec.turns && type !== 'rocket' ? s.x * front * 2 : type === 'wrench' ? 0 : s.y);
     };
     const best = list.map(s => [score(s), s]).sort((a, b) => b[0] - a[0])[0]?.[1];
     if (!best) return takeNext(p);
@@ -442,7 +445,7 @@
   }
 
   // ---------- phones ----------
-  const brief = card => card && [card.type, card.tier];
+  const brief = card => card && [card.type, card.tier, card.super ? 1 : 0];
   function lens(seat) {
     const p = pilotOf(seat.id);
     const base = {color: seat.color, name: seat.name, side: p?.side ?? seat.team};
@@ -453,16 +456,22 @@
       return {...base, phase: 'draft', turn: queue[0] === p, who: queue[0]?.seat.name ?? '', picks: p.left,
         cursor: p.slot, cards: deck.map(brief), tray: p.tray.map(brief)};
     }
-    if (mode === 'build') return {...base, phase: 'place', held: brief(p.hand), key: p.key, queue: p.tray.map(brief)};
+    if (mode === 'build') {
+      const benches = !p.hand ? [] : benchesFor(p).map(m => ({m, side: machines[m].side, name: machines[m].name,
+        cells: machines[m].grid.flatMap((c, i) => c ? [[i, c.type, c.dir, c.super ? 1 : 0]] : []),
+        ok: [...machines[m].grid.keys()].filter(i => sim.canPlace(machines[m].grid, i % COLS, Math.floor(i / COLS), p.hand.type))}));
+      return {...base, phase: 'place', held: brief(p.hand), key: p.key, dir: p.dir, at: p.bench, benches, queue: p.tray.map(brief)};
+    }
     // In the brawl each button lists the gadgets this player hung on it.
     const buttons = [[], [], [], []];
-    let wheels = 0;
+    let wheels = 0, aims = 0;
     for (const part of fight.parts) {
       if (part.owner !== seat.id || !sim.attached(fight, part)) continue;
-      if (part.type === 'wheel' || part.type === 'monster') wheels++;
+      if (sim.aimable(part.type)) aims++;
+      if (PIECES[part.type].speed) wheels++;
       else if (isGadget(part.type)) buttons[part.key].push([part.type, part.tier, part.ready <= fight.time ? 1 : 0]);
     }
-    return {...base, phase: 'fight', buttons, wheels};
+    return {...base, phase: 'fight', buttons, wheels, aims};
   }
   let lenses = {}, lensAt = 0;
   function publish(now) {
@@ -478,6 +487,14 @@
     if (!p || paused) return;
     if (mode === 'draft' && queue[0] === p && Number.isInteger(message.pick) && deck[message.pick]) draft(message.pick);
     else if (mode === 'draft' && queue[0] === p && Number.isInteger(message.look) && deck[message.look]) p.slot = message.look;
+    else if (mode === 'build' && p.hand && Array.isArray(message.drop)) {
+      const [m, i] = message.drop;
+      if (benchesFor(p).includes(m) && Number.isInteger(i) && i >= 0 && i < COLS * ROWS) {
+        if (facesLeft(m) !== facesLeft(p.bench)) p.dir = (p.dir + 2) % 4;
+        Object.assign(p, {bench: m, x: i % COLS, y: Math.floor(i / COLS)});
+        bolt(p);
+      }
+    }
     else if (mode === 'build' && p.hand && [0, 1, 2, 3].includes(message.key) && isGadget(p.hand.type)) { p.key = message.key; sounds.play('turn'); }
   });
 
@@ -513,8 +530,12 @@
         fx.sparks(x, y, 30, '#ffb02e'); fx.smoke(x, y - 10, 12, 22, '#5a3a44');
         say('melt');
         if (e.core) { fx.word('SIZZLE!', x, y - 70, '#ff8c42', 80); if (!quiet) { slow = 1.5; flash = .4; shake = 20; } }
-      } else if (e.type === 'boing') { fx.ring(x, y, 46, '#ff9ff3'); say('boing'); }
+      } else if (e.type === 'candy') { fx.confetti(90); fx.ring(x, y, 4 * S, '#ff9ff3'); fx.word('CANDY!', x, y - 50, '#ff9ff3', 60); say('candy'); }
+      else if (e.type === 'thunder') { fx.bolt(x, y - 6 * S, x, y); fx.sparks(x, y, 18, '#ffe066'); say('thunder'); if (!quiet) { flash = Math.max(flash, .25); shake = Math.max(shake, 10); } }
+      else if (e.type === 'boing') { fx.ring(x, y, 46, '#ff9ff3'); say('boing'); }
       else if (e.type === 'miss') say('nope');
+      else if (e.type === 'arc') { fx.bolt(x, y, e.tx * S, e.ty * S); fx.sparks(e.tx * S, e.ty * S, 10, '#9ff0ff'); }
+      else if (e.type === 'glue') { fx.ring(x, y, 50, '#fff6e0'); fx.word('STUCK!', x, y - 30, '#fff6e0', 34); say('glue'); }
       else if (e.type === 'thud') { fx.smoke(x, GROUND - 6, 3, 10, '#b9a9c4'); if (e.amount > 9) say('thud'); }
       else if (e.type === 'hop') { fx.smoke(x, GROUND - 6, 8); say('hop'); }
       else {
@@ -532,6 +553,13 @@
         if (e.type === 'cannon') { fx.smoke(x, y, 8, 16); fx.sparks(x, y, 8, '#ffcf7a'); }
         if (e.type === 'spring') fx.smoke(x, GROUND - 6, 8);
         if (e.type === 'hammer' || e.type === 'glove') fx.smoke(x, y, 4);
+        const shout = {popcorn: ['POP POP POP!', '#ffe68a'], banana: ['BANANA!', '#ffe135'], bowling: ['STRIKE!', '#5fb3ff'], firework: ['WHEEE!', '#ff9ff3'],
+          butter: ['SLIPPERY!', '#ffe066'], clock: ['REWIND!', '#7dffb0'], drill: ['BZZZRT!', '#ffc933'], goose: ['HONK!', '#fff6e0'], jackhammer: ['QUAKE!', '#ffb347'],
+          cloud: ['STORMY!', '#9ff0ff'], glasscannon: ['MISSILES!', '#ff7b7b'], ghost: ['BOO!', '#f4f6ff'], reverse: ['NO U!', '#ff7b7b'], freezer: ['CHILL!', '#7ef0ff']}[e.type];
+        if (shout) fx.word(shout[0], x, y - 50, shout[1], 38);
+        if (e.type === 'freezer') { fx.beam(x, y, e.tx * S, e.ty * S, '#7ef0ff'); fx.sparks(e.tx * S, e.ty * S, 16, '#bff4ff'); }
+        if (e.type === 'popcorn' || e.type === 'bowling' || e.type === 'firework' || e.type === 'glasscannon') fx.smoke(x, y, 6, 14);
+        if (e.type === 'jackhammer') { for (let n = 0; n < 12; n++) fx.smoke(n / 11 * fight.w * S, GROUND - 6, 3, 18, '#b9a9c4'); if (!quiet) shake = 30; }
       }
     }
   }
@@ -571,7 +599,7 @@
       }
       for (const rope of state.ropes) (rope.to.type === 'ball' ? art.chain : art.cord)(rope.from.x * S, rope.from.y * S, rope.to.x * S, rope.to.y * S, S);
       for (const body of state.bodies) {
-        ctx.globalAlpha = body.main || body.anchor ? 1 : .8;
+        ctx.globalAlpha = body.ghost > state.time ? .3 : body.main || body.anchor ? 1 : .8;
         for (const p of body.parts) drawFightPart(state, p, dt);
         ctx.globalAlpha = 1;
         if (body.bees?.until > state.time) for (const [i, p] of body.parts.entries()) { const a = seconds * 9 + i * 2.4; circle(p.x * S + Math.cos(a) * S * .8, p.y * S + Math.sin(a * 1.3) * S * .8, 5, '#ffe066', 2.5); }
@@ -582,6 +610,8 @@
           ctx.lineWidth = 6;
           for (let i = 0; i < 3; i++) { ctx.strokeStyle = ['#d5bcff', '#7ef0ff', '#ff9ff3'][i]; ctx.beginPath(); ctx.arc(hx, hy, S * (1.4 + i * .45), seconds * (7 - i) + i, seconds * (7 - i) + i + 3.4); ctx.stroke(); }
         }
+        if (body.frozen > state.time) for (const p of body.parts) box(p.x * S - S * .6, p.y * S - S * .6, S * 1.2, S * 1.2, 10, '#bff4ff66');
+        if (body.reverse > state.time) for (const p of body.parts) circle(p.x * S, p.y * S, S * .72, '#ff5d5d30');
         if (body.shield > state.time) for (const p of body.parts) circle(p.x * S, p.y * S, S * .72, '#7ef0ff2e');
         if (body.stun > state.time && Math.random() < .25) { const p = pick(body.parts); fx.sparks(p.x * S, p.y * S, 2, '#9ff0ff'); }
       }
@@ -603,7 +633,12 @@
 
   function drawFightPart(state, p, dt) {
     const x = p.x * S, y = p.y * S, thrust = p.thrust > state.time, main = p.body.main;
-    art.part(p.type, x, y, S, state.sides[p.team], p.body.a, p.dir, {turns: PIECES[p.type].turns, spin: p.spin, thrust, burn: p.burn > state.time, hover: p.hover > state.time, since: state.time - p.swung,
+    const swivel = main && p.aim !== undefined;
+    if (swivel && !state.over) {   // a dotted sight line in the owner's colour
+      ctx.setLineDash([6, 12]); ctx.lineWidth = 4; ctx.strokeStyle = players.get(p.owner)?.color ?? '#ffffff88';
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(p.aim) * S * 2.6, y + Math.sin(p.aim) * S * 2.6); ctx.stroke(); ctx.setLineDash([]);
+    }
+    art.part(p.type, x, y, S, state.sides[p.team], swivel ? p.aim : p.body.a, swivel ? 0 : p.dir, {turns: PIECES[p.type].turns, super: p.super, flip: swivel && Math.cos(p.aim) < 0, spin: p.spin, thrust, burn: p.burn > state.time, hover: p.hover > state.time, since: state.time - p.swung,
       wear: p.type === 'ball' ? 0 : 1 - p.hp / p.max, hurt: p.hurt > state.time || p.hp < p.max * .35, dead: !main,
       look: Math.sign(sim.foe(state, p.team).x - p.x)});
     if (p.tier && main && p.type !== 'ball') art.gem(x, y, S, p.tier);
@@ -686,35 +721,37 @@
   function chip(card, x, y, size) {
     box(x - size / 2, y - size / 2, size, size, size * .2, '#1a1220cc');
     ctx.lineWidth = 3; ctx.strokeStyle = TIER_COLORS[card.tier]; ctx.stroke();
-    art.part(card.type, x - (PIECES[card.type].turns ? size * .08 : 0), y, size * .55, -1, 0, 0, {turns: PIECES[card.type].turns});
+    art.part(card.type, x - (PIECES[card.type].turns ? size * .08 : 0), y, size * .55, -1, 0, 0, {turns: PIECES[card.type].turns, super: card.super});
   }
 
   function drawCard(card, x, y, i) {
     const [color, label] = KINDS[PIECES[card.type].kind], tier = TIER_COLORS[card.tier];
     box(x, y + 6, CARD.w, CARD.h, 16, '#00000055');
-    if (card.tier > 1) art.glow(x + CARD.w / 2, y + CARD.h / 2, CARD.w * (card.tier === 3 ? .95 + Math.sin(seconds * 5) * .08 : .75), tier + '88');
+    if (card.super) art.glow(x + CARD.w / 2, y + CARD.h / 2, CARD.w * (1.15 + Math.sin(seconds * 8) * .1), ['#ff5d73cc', '#ffc933cc', '#4fe0a0cc', '#5fb3ffcc', '#d273ffcc'][Math.floor(seconds * 6) % 5]);
+    else if (card.tier > 1) art.glow(x + CARD.w / 2, y + CARD.h / 2, CARD.w * (card.tier === 3 ? .95 + Math.sin(seconds * 5) * .08 : .75), tier + '88');
     box(x, y, CARD.w, CARD.h, 16, art.fade(0, y, 0, y + CARD.h, '#4a3d74', '#2a2148'));
     ctx.lineWidth = card.tier ? 6 : 4; ctx.strokeStyle = card.tier ? tier : '#1a1220'; ctx.stroke();
     box(x + 8, y + 8, CARD.w - 16, 22, 8, color);
     text(label, x + CARD.w / 2, y + 20, 12);
-    art.part(card.type, x + CARD.w / 2 - (PIECES[card.type].turns ? 8 : 0), y + 74, 52, -1, Math.sin(seconds * 2 + i) * .05, 0, {turns: PIECES[card.type].turns});
-    const name = PIECES[card.type].name;
-    text(name, x + CARD.w / 2, y + CARD.h - 34, name.length > 13 ? 12 : 14);
-    text(TIERS[card.tier].name.toUpperCase(), x + CARD.w / 2, y + CARD.h - 14, 11, tier);
+    art.part(card.type, x + CARD.w / 2 - (PIECES[card.type].turns ? 8 : 0), y + 74, 52, -1, Math.sin(seconds * 2 + i) * .05, 0, {turns: PIECES[card.type].turns, super: card.super});
+    const name = nameOf(card);
+    text(name, x + CARD.w / 2, y + CARD.h - 34, name.length > 18 ? 10 : name.length > 13 ? 12 : 14);
+    text(card.super ? '★ SUPER RARE ★' : TIERS[card.tier].name.toUpperCase(), x + CARD.w / 2, y + CARD.h - 14, 11, card.super ? '#ffe066' : tier);
   }
 
   // What the highlighted part does: a looping cartoon beside its numbers.
   function preview(card, seat) {
-    const spec = PIECES[card.type], {bars, use} = sim.stats(card.type, card.tier), tier = TIER_COLORS[card.tier];
+    const spec = PIECES[card.type], {bars, use, facts} = sim.stats(card.type, card.super), tier = TIER_COLORS[card.tier];
     box(250, 456, 1100, 220, 22, '#1a1220dd');
     ctx.lineWidth = 4; ctx.strokeStyle = seat.color; ctx.stroke();
-    art.demo(card.type, 490, 566, 440, 196, calm.matches ? 1.1 : seconds, spec.turns);
+    art.demo(card.type, 490, 566, 440, 196, calm.matches ? 1.1 : seconds, spec.turns, card.super);
     text(`${seat.name} is looking at`, 740, 482, 18, seat.color, 'left');
-    text(spec.name, 740, 516, 36, '#fff6e0', 'left');
-    text(TIERS[card.tier].name.toUpperCase(), 1320, 516, 22, tier, 'right');
-    text(spec.text, 740, 552, 20, '#c9bdf0', 'left');
-    bars.forEach(([label, value], i) => art.pipbar(label, value, 740, 588 + i * 26, 18));
-    text(use, 1320, 650, 18, '#7ef0ff', 'right');
+    text(nameOf(card), 740, 514, 34, card.super ? '#ffe066' : '#fff6e0', 'left');
+    text(card.super ? '★ SUPER RARE ★' : TIERS[card.tier].name.toUpperCase(), 1320, 482, 20, card.super ? '#ffe066' : tier, 'right');
+    text(card.super ? `${spec.text}. JUICED UP!` : spec.text, 740, 546, 19, '#c9bdf0', 'left');
+    bars.forEach(([label, value], i) => art.pipbar(label, value, 740, 576 + i * 22, 16));
+    facts.forEach((line, i) => text(line, 1320, 576 + i * 22, 16, '#fff6e0', 'right'));
+    text(use, 1320, 660, 16, '#7ef0ff', 'right');
   }
 
   // Where each machine's little bench sits under the draft.
@@ -730,7 +767,7 @@
     text(machine.name, x + COLS * cell / 2, y - 12, 14, color);
     for (let i = 0; i < COLS * ROWS; i++) box(x + (i % COLS) * cell + 1, y + Math.floor(i / COLS) * cell + 1, cell - 2, cell - 2, 5, dark + '33');
     machine.grid.forEach((c, i) => {
-      if (c) art.part(c.type, x + (i % COLS + .5) * cell, y + (Math.floor(i / COLS) + .5) * cell, cell * .96, machine.side, 0, c.dir, {turns: PIECES[c.type].turns});
+      if (c) art.part(c.type, x + (i % COLS + .5) * cell, y + (Math.floor(i / COLS) + .5) * cell, cell * .96, machine.side, 0, c.dir, {turns: PIECES[c.type].turns, super: c.super});
     });
   }
 
@@ -764,7 +801,7 @@
 
   function stats(grid) {
     const cells = grid.filter(Boolean);
-    return `${cells.reduce((n, c) => n + PIECES[c.type].mass, 0).toFixed(0)} kg  ·  ${cells.filter(c => c.type === 'wheel' || c.type === 'monster').length} wheels  ·  ${cells.filter(c => PIECES[c.type].kind === 'weapon').length} weapons`;
+    return `${cells.reduce((n, c) => n + PIECES[c.type].mass, 0).toFixed(0)} kg  ·  ${cells.filter(c => PIECES[c.type].speed).length} wheels  ·  ${cells.filter(c => PIECES[c.type].kind === 'weapon').length} weapons`;
   }
 
   function drawBench(m) {
@@ -778,7 +815,7 @@
     machine.grid.forEach((c, i) => {
       if (!c) return;
       const at = cellAt(m, i % COLS, Math.floor(i / COLS));
-      art.part(c.type, at.x, at.y, cell * .94, machine.side, 0, c.dir, {turns: PIECES[c.type].turns, look: facesLeft(m) ? -1 : 1});
+      art.part(c.type, at.x, at.y, cell * .94, machine.side, 0, c.dir, {turns: PIECES[c.type].turns, super: c.super, look: facesLeft(m) ? -1 : 1});
       if (c.tier) art.gem(at.x, at.y, cell, c.tier);
       if (isGadget(c.type) && players.has(c.owner)) art.button(c.key, at.x + cell * .3, at.y + cell * .3, cell * .17, players.get(c.owner).color);
     });
@@ -822,22 +859,66 @@
     fx.draw();
   }
 
+  // Where each builder's panel sits under the benches.
+  const panelAt = i => {
+    const perRow = Math.min(4, pilots.length), w = 384;
+    return {x: 800 - perRow * (w + 8) / 2 + (i % perRow) * (w + 8), y: (machines.length > 2 ? 562 : 640) + Math.floor(i / 4) * 128, w, h: 120};
+  };
+
+  // Mouse or finger on the TV: drag a part from its builder's panel (or its ghost on a bench) onto a cell.
+  let drag = null;
+  const pointAt = event => { const r = canvas.getBoundingClientRect(); return {x: (event.clientX - r.left) * 1600 / r.width, y: (event.clientY - r.top) * 900 / r.height}; };
+  function cellUnder({x, y}) {
+    for (const m of benchesFor(drag.p)) {
+      const b = bench(m), cx = Math.floor((x - b.x) / b.cell), cy = Math.floor((y - b.y) / b.cell);
+      if (cx >= 0 && cx < COLS && cy >= 0 && cy < ROWS) return {bench: m, x: cx, y: cy};
+    }
+    return null;
+  }
+  function dragTo(point) {
+    const spot = cellUnder(point);
+    Object.assign(drag, point, {over: Boolean(spot)});
+    if (!spot) return;
+    if (facesLeft(spot.bench) !== facesLeft(drag.p.bench)) drag.p.dir = (drag.p.dir + 2) % 4;
+    Object.assign(drag.p, spot);
+  }
+  canvas.addEventListener('pointerdown', event => {
+    if (mode !== 'build' || paused || event.button !== 0) return;
+    const {x, y} = pointAt(event);
+    const p = pilots.find((p, i) => {
+      if (p.seat.cpu || !p.hand) return false;
+      const box = panelAt(i), ghost = cellAt(p.bench, p.x, p.y), half = bench(p.bench).cell / 2;
+      return x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h || Math.abs(x - ghost.x) <= half && Math.abs(y - ghost.y) <= half;
+    });
+    if (!p) return;
+    drag = {p, hand: p.hand};
+    canvas.setPointerCapture(event.pointerId);
+    dragTo({x, y});
+  });
+  canvas.addEventListener('pointermove', event => { if (drag) dragTo(pointAt(event)); });
+  canvas.addEventListener('pointerup', event => {
+    if (!drag) return;
+    // Only if that part is still in hand: a button or the clock may have placed it meanwhile.
+    if (mode === 'build' && !paused && drag.p.hand === drag.hand) { dragTo(pointAt(event)); if (drag.over) bolt(drag.p); }
+    drag = null;
+  });
+  canvas.addEventListener('pointercancel', () => { drag = null; });
+
   function drawBuild() {
     backdrop();
     header('BUILD!', clock, BUILD_TIME);
     machines.forEach((m, i) => drawBench(i));
 
     // One panel per builder: what is in hand, what is next and which button it will use.
-    const perRow = Math.min(4, pilots.length), w = 384;
     pilots.forEach((p, i) => {
-      const x = 800 - perRow * (w + 8) / 2 + (i % perRow) * (w + 8), y = (machines.length > 2 ? 562 : 640) + Math.floor(i / 4) * 128;
+      const {x, y, w} = panelAt(i);
       box(x, y, w, 120, 16, '#1a1220cc'); ctx.lineWidth = 4; ctx.strokeStyle = p.seat.color; ctx.stroke();
       text(p.seat.name, x + 14, y + 20, 18, p.seat.color, 'left');
       p.tray.forEach((card, n) => chip(card, x + w - 24 - n * 34, y + 22, 30));
       if (!p.hand) return text('All bolted on!', x + w / 2, y + 74, 22, '#4fe0a0');
       const spec = PIECES[p.hand.type];
       chip(p.hand, x + 46, y + 76, 66);
-      text(spec.name, x + 90, y + 50, 17, TIER_COLORS[p.hand.tier], 'left');
+      text(`${nameOf(p.hand)}  ·  ${sim.stats(p.hand.type, p.hand.super).hp} HP`, x + 90, y + 50, 15, p.hand.super ? '#ffe066' : TIER_COLORS[p.hand.tier], 'left');
       text(spec.text, x + 90, y + 72, 11, '#c9bdf0', 'left');
       if (spec.fire) { art.button(p.key, x + 102, y + 98, 13); text('fires it · Y to change', x + 122, y + 99, 12, '#fff6e0', 'left'); }
     });
@@ -848,13 +929,14 @@
       ctx.lineWidth = 5; ctx.strokeStyle = ok ? p.seat.color : '#ff5d5d';
       ctx.beginPath(); ctx.roundRect(at.x - cell / 2 - 2, at.y - cell / 2 - 2, cell + 4, cell + 4, 12); ctx.stroke();
       ctx.globalAlpha = ok ? .9 : .45;
-      art.part(p.hand.type, at.x, at.y - 4 + Math.sin(seconds * 7) * 3, cell, machines[p.bench].side, 0, p.dir, {turns: PIECES[p.hand.type].turns});
+      art.part(p.hand.type, at.x, at.y - 4 + Math.sin(seconds * 7) * 3, cell, machines[p.bench].side, 0, p.dir, {turns: PIECES[p.hand.type].turns, super: p.hand.super});
       ctx.globalAlpha = 1;
       if (isGadget(p.hand.type)) art.button(p.key, at.x + cell * .34, at.y + cell * .3, cell * .18, p.seat.color);
       if (!ok) text('✕', at.x, at.y, cell * .6, '#ff5d5d');
       text(p.seat.name, at.x, at.y - cell / 2 - 13, 14, p.seat.color);
     });
-    text('STICK move  ·  A bolt  ·  X turn  ·  Y pick fire button  ·  B toss', 800, 884, 17, '#c9bdf0');
+    if (drag && !drag.over && drag.p.hand === drag.hand) chip(drag.hand, drag.x, drag.y, 66);
+    text('DRAG it on, or STICK move + A bolt  ·  X turn  ·  Y pick fire button  ·  B toss', 800, 884, 17, '#c9bdf0');
     fx.draw();
     if (seconds - bannerAt < 1.2) drawBanner(440);
   }
@@ -1046,7 +1128,9 @@
       } else if (mode === 'build') {
         steerBuild(pilotOf(pad.index) ?? latecomer(seat), is, pressed, dt);
       } else {
-        controls[pad.index] = {x, keys: {0: pressed('a'), 1: pressed('b'), 2: pressed('x'), 3: pressed('y')}};
+        // A gamepad's right stick aims; otherwise the one stick both drives and aims.
+        const [, , ax = 0, ay = 0] = pad.axes, [aimX, aimY] = Math.hypot(ax, ay) > .4 ? [ax, ay] : [x, y];
+        controls[pad.index] = {x, aim: Math.hypot(aimX, aimY) > .4 ? Math.atan2(aimY, aimX) : null, keys: {0: pressed('a'), 1: pressed('b'), 2: pressed('x'), 3: pressed('y')}};
       }
     }
     if (mode === 'menu') for (const index of players.keys()) if (!present.has(index)) { players.delete(index); held.delete(index); }
@@ -1079,7 +1163,10 @@
         delay -= dt;
         if (delay <= 0) { announce('BRAWL!'); sounds.play('go'); sounds.music('fight'); }
       } else {
-        for (const p of pilots) if (p.seat.cpu && Math.random() < dt * .8) controls[p.seat.id] = {x: 0, fire: true};
+        for (const p of pilots) if (p.seat.cpu) {   // CPUs keep their sights on the other side
+          const me = machines.findIndex(m => m.side === p.side), target = sim.foe(fight, me);
+          controls[p.seat.id] = {x: 0, fire: Math.random() < dt * .8, aim: Math.atan2(target.y - fight.cores[me].y, target.x - fight.cores[me].x)};
+        }
         if (boss() && Math.random() < dt * .9) controls.boss = {x: 0, fire: true};
         react(sim.step(fight, controls, world));
         if (mode === 'fight' && fight.time > 1.2) announce(fight.time > sim.SUDDEN && fight.time < sim.SUDDEN + 1.6 ? 'THE WALLS ARE CLOSING!' : '');

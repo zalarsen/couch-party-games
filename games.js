@@ -339,6 +339,6 @@ window.couchGames = [
     "coverSize": [960, 450],
     "files": ["sim.js", "art.js", "audio.js", "game.js", "style.css"],
     "controller": {"title": "Bolt Bucket Brawl", "move": "Cursor", "actions": [[0, "Start"], [1, "Toss"], [2, "Turn"], [3, "Button"], [9, "Pause"]],
-      "hint": "Draft parts, bolt them on, then fire your gadgets."}
+      "hint": "Draft parts, drag them on, then steer, aim and fire."}
   }
 ];

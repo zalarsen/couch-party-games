@@ -105,6 +105,31 @@ window.brawlArt = ctx => {
       circle(0, 0, r * .17, '#e9edf7', r * .06);
     },
     monster(h, team, info) { SHAPES.wheel(h, team, info, h * 1.44); },
+    slick(h, team, info) {
+      SHAPES.wheel(h, team, info, h * .94);
+      circle(0, 0, h * .78, null, h * .1);
+      ctx.strokeStyle = '#ff5d5d'; ctx.lineWidth = h * .12;
+      for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.arc(0, 0, h * .74, i * Math.PI, i * Math.PI + 1.3); ctx.stroke(); }
+    },
+    studded(h, team, info) {
+      SHAPES.wheel(h, team, info, h * 1.02);
+      for (let i = 0; i < 10; i++) { ctx.rotate(TAU / 10); polygon([[-h * .15, -h * .98], [0, -h * 1.36], [h * .15, -h * .98]], '#e9edf7', h * .07); }
+    },
+    glasscannon(h, team, info) {
+      plate(h, [team.color, team.dark]);
+      glow(h * .6, 0, h * ((info.since ?? 9) < .3 ? 1.7 : .8), '#bff4ffaa');
+      box(-h * .7, -h * .46, h * 1.9, h * .92, h * .3, '#bff4ff99', h * .09);
+      box(-h * .5, -h * .32, h * 1.5, h * .18, h * .09, '#ffffffcc');
+      box(h * 1.02, -h * .56, h * .24, h * 1.12, h * .08, '#e8fdff', h * .08);
+      for (const x of [-.3, .25]) polygon([[x * h, -h * .1], [x * h + h * .34, 0], [x * h, h * .26]], '#ff5d73', h * .06);
+    },
+    missile(h) {
+      polygon([[-h * .9, -h * .5], [-h * random(2.2, 3.6), 0], [-h * .9, h * .5]], '#ffb303');
+      polygon([[-h, -h], [-h * .2, -h * .5], [-h, 0]], '#8d93a8', h * .14);
+      polygon([[-h, h], [-h * .2, h * .5], [-h, 0]], '#8d93a8', h * .14);
+      box(-h, -h * .55, h * 1.8, h * 1.1, h * .3, '#e9edf7', h * .16);
+      polygon([[h * .6, -h * .6], [h * 1.6, 0], [h * .6, h * .6]], '#ff3d5a', h * .16);
+    },
     core(h, team, info) {
       box(-h * .07, -h * 1.45, h * .14, h * .55, h * .05, '#8d93a8', h * .05);
       circle(0, -h * 1.45, h * .16, info.hurt ? '#ff5555' : '#7ef0ff', h * .07);
@@ -450,6 +475,136 @@ window.brawlArt = ctx => {
       if (grab) for (const side of [-1, 1]) circle(h * 1.15, side * h * .35, h * .24, '#231d2b', h * .08);
       box(-h * .3, h * .66, h * .6, h * .16, h * .08, team.color, h * .06);
     },
+    popcorn(h, team) {
+      plate(h, [team.color, team.dark]);
+      box(-h * .7, -h * .55, h * 1.1, h * 1.1, h * .1, '#fff6e0', h * .09);
+      for (const y of [-.34, .06]) box(-h * .7, y * h, h * 1.1, h * .24, 0, '#e8384f');
+      box(h * .35, -h * .3, h * .75, h * .6, h * .08, '#677089', h * .09);
+      for (const [x, y] of [[-.45, -.68], [-.1, -.8], [.22, -.64]]) circle(x * h, y * h, h * .22, '#ffe68a', h * .07);
+    },
+    banana(h, team) {
+      plate(h, [team.color, team.dark]);
+      ctx.lineCap = 'round';
+      for (const [w, color] of [[h * .62, INK], [h * .42, '#ffe135']]) { ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(-h * .1, -h * .35, h * .85, .2, Math.PI * .72); ctx.stroke(); }
+      circle(h * .74, -h * .16, h * .13, '#6b4320');
+    },
+    bowling(h, team) {
+      plate(h, [team.color, team.dark]);
+      box(-h * .65, -h * .66, h * 1.85, h * 1.32, h * .3, fade(0, -h * .66, 0, h * .66, '#aab4cc', '#454d66'), h * .1);
+      circle(h * 1.1, 0, h * .56, '#1a1220', h * .1);
+      circle(h * 1.05, 0, h * .36, '#2a5bd7');
+    },
+    freezer(h, team, info) {
+      plate(h, ['#dff8ff', '#6fb7d1']);
+      glow(h * .9, 0, h * ((info.since ?? 9) < .3 ? 1.7 : .8), '#7ef0ffaa');
+      box(-h * .65, -h * .3, h * 1.3, h * .6, h * .28, '#e9edf7', h * .09);
+      for (const x of [-.3, .05, .4]) circle(x * h, 0, h * .36, null, h * .09);
+      polygon([[h * .6, -h * .4], [h * 1.25, 0], [h * .6, h * .4]], '#7ef0ff', h * .09);
+      circle(-h * .1, -h * .62, h * .2, team.color, h * .07);
+    },
+    firework(h, team) {
+      plate(h, [team.color, team.dark]);
+      box(-h * .75, -h * .38, h * 1.6, h * .76, h * .1, '#e8384f', h * .1);
+      for (const x of [-.45, .1]) box(x * h, -h * .38, h * .2, h * .76, 0, '#fff6e0');
+      polygon([[h * .85, -h * .46], [h * 1.35, 0], [h * .85, h * .46]], '#ffd23f', h * .09);
+      glow(-h * .85, 0, h * random(.3, .6), '#ffb303aa');
+    },
+    glue(h, team) {
+      plate(h, [team.color, team.dark]);
+      box(-h * .62, -h * .4, h * 1.24, h * 1.12, h * .2, '#e9edf7', h * .09);
+      box(-h * .5, -h * .75, h, h * .34, h * .1, '#ff8c1a', h * .08);
+      for (const [x, long] of [[-.4, .55], [.05, .9], [.42, .35]]) box(x * h - h * .1, -h * .42, h * .2, long * h, h * .1, '#fff6a8', h * .05);
+    },
+    butter(h, team) {
+      plate(h, [team.color, team.dark]);
+      box(-h * .72, -h * .4, h * 1.44, h * .95, h * .12, fade(0, -h * .4, 0, h * .55, '#fff6a8', '#f0b72a'), h * .09);
+      box(-h * .72, -h * .4, h * .5, h * .95, h * .12, '#e9edf7', h * .08);
+      circle(h * .5, h * .68, h * .2, '#ffe066', h * .07);
+    },
+    pinata(h, team) {
+      for (const x of [-.55, -.2, .25, .6]) box(x * h - h * .09, h * .35, h * .18, h * .6, h * .05, team.color, h * .07);
+      for (const [i, color] of ['#ff5d73', '#ffc933', '#4fe0a0', '#5fb3ff'].entries()) box(-h * .85, (-.45 + i * .26) * h, h * 1.5, h * .28, h * .06, color, h * .06);
+      box(h * .3, -h * .95, h * .62, h * .6, h * .14, '#ff9ff3', h * .08);
+      polygon([[h * .36, -h * .9], [h * .42, -h * 1.25], [h * .58, -h * .92]], '#ffc933', h * .07);
+      circle(h * .66, -h * .72, h * .09, INK);
+    },
+    clock(h, team) {
+      for (const x of [-.55, .55]) circle(x * h, -h * .7, h * .32, '#ffc933', h * .09);
+      circle(0, h * .08, h * .84, fade(0, -h, 0, h, team.light, team.dark), h * .11);
+      circle(0, h * .08, h * .58, '#fff6e0', h * .08);
+      const a = performance.now() / 500;
+      ctx.strokeStyle = INK; ctx.lineWidth = h * .1; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(Math.sin(a) * h * .4, h * .08 - Math.cos(a) * h * .4); ctx.lineTo(0, h * .08); ctx.lineTo(h * .26, h * .08); ctx.stroke();
+    },
+    fangs(h, team) {
+      plate(h, [team.color, team.dark]);
+      const bite = Math.abs(Math.sin(performance.now() / 180)) * h * .14;
+      box(-h * .72, -h * .5, h * 1.44, h + bite, h * .34, '#5a0f22', h * .1);
+      for (const x of [-.45, .45]) polygon([[x * h - h * .2, -h * .46], [x * h + h * .2, -h * .46], [x * h, h * .18]], '#fff6e0', h * .07);
+      for (const x of [-.2, .2]) polygon([[x * h - h * .14, h * .46 + bite], [x * h + h * .14, h * .46 + bite], [x * h, h * .08 + bite]], '#fff6e0', h * .06);
+    },
+    goose(h, team) {
+      plate(h, ['#b79474', '#5d4438']);
+      for (const x of [-.5, 0, .5]) box(x * h - h * .08, -h * .7, h * .16, h * 1.4, h * .05, '#4a3328');
+      SHAPES.honker(h * .7);
+      box(-h * .85, h * .55, h * 1.7, h * .28, h * .08, team.color, h * .07);
+    },
+    honker(h) {
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.ellipse(-h * .2, h * .3, h * .85, h * .55, 0, 0, TAU); ctx.fillStyle = '#fff6e0'; ctx.fill(); ctx.lineWidth = h * .14; ctx.strokeStyle = INK; ctx.stroke();
+      for (const [w, color] of [[h * .5, INK], [h * .28, '#fff6e0']]) { ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(h * .35, h * .2); ctx.quadraticCurveTo(h * .8, -h * .1, h * .5, -h * .75); ctx.stroke(); }
+      circle(h * .55, -h * .78, h * .3, '#fff6e0', h * .1);
+      polygon([[h * .75, -h * .9], [h * 1.3, -h * .68], [h * .75, -h * .6]], '#ff8c1a', h * .09);
+      circle(h * .6, -h * .85, h * .08, INK);
+    },
+    jackhammer(h, team, info) {
+      plate(h, [team.color, team.dark]);
+      const pound = (info.since ?? 9) < .4 ? Math.abs(Math.sin(performance.now() / 25)) * h * .3 : 0;
+      box(-h * .55, -h * .85, h * 1.1, h * .24, h * .1, '#2d2736', h * .08);
+      box(-h * .32, -h * .66, h * .64, h * .95, h * .14, '#ffc933', h * .1);
+      box(-h * .1, h * .25 + pound, h * .2, h * .6, 0, '#cfd5e6', h * .08);
+      polygon([[-h * .18, h * .82 + pound], [h * .18, h * .82 + pound], [0, h * 1.1 + pound]], '#8d93a8', h * .08);
+    },
+    cloud(h, team) {
+      plate(h, ['#3b4a7a', '#1f2547']);
+      for (const [x, y, r] of [[-.45, -.1, .42], [.05, -.35, .54], [.5, -.05, .4]]) circle(x * h, y * h, r * h, '#cfd5e6', h * .08);
+      box(-h * .75, -h * .12, h * 1.5, h * .38, h * .18, '#cfd5e6');
+      polygon([[h * .08, h * .18], [-h * .34, h * .6], [-h * .04, h * .58], [-h * .16, h * .95], [h * .32, h * .42], [h * .03, h * .44]], '#ffe066', h * .07);
+      circle(-h * .2, -h * .2, h * .08, team.dark); circle(h * .25, -h * .2, h * .08, team.dark);
+    },
+    ghost(h, team) {
+      ctx.beginPath(); ctx.arc(0, -h * .2, h * .75, Math.PI, 0);
+      for (let i = 0; i <= 6; i++) ctx.lineTo(h * (.75 - i * .25), h * (i % 2 ? .62 : .95));
+      ctx.closePath(); ctx.fillStyle = '#f4f6ff'; ctx.fill(); ctx.lineWidth = h * .1; ctx.strokeStyle = INK; ctx.stroke();
+      for (const x of [-.28, .28]) circle(x * h, -h * .25, h * .16, INK);
+      circle(0, h * .15, h * .17, INK);
+      box(-h * .5, h * .4, h, h * .14, h * .07, team.color);
+    },
+    reverse(h, team) {
+      box(-h * .7, -h * .95, h * 1.4, h * 1.9, h * .18, '#e8384f', h * .11);
+      ctx.save(); ctx.rotate(-.6);
+      for (const side of [1, -1]) {
+        ctx.save(); ctx.scale(side, side);
+        polygon([[-h * .4, -h * .26], [h * .1, -h * .26], [h * .1, -h * .48], [h * .52, -h * .16], [h * .1, h * .14], [h * .1, -h * .06], [-h * .4, -h * .06]], '#fff6e0', h * .07);
+        ctx.restore();
+      }
+      ctx.restore();
+      circle(h * .45, h * .68, h * .14, team.color, h * .06);
+    },
+    kernel(h) { for (const [x, y] of [[-.4, 0], [.4, -.2], [.1, .45]]) circle(x * h * 2, y * h * 2, h * 1.1, '#ffe68a', h * .25); },
+    nana(h) {
+      ctx.lineCap = 'round';
+      for (const [w, color] of [[h * .8, INK], [h * .52, '#ffe135']]) { ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(0, -h * .5, h * .95, .35, Math.PI - .35); ctx.stroke(); }
+    },
+    bowl(h) {
+      circle(0, 0, h * 1.24, fade(-h, -h, h, h, '#5fb3ff', '#1d3a8a'), h * .14);
+      for (const [x, y] of [[.2, -.55], [.62, -.25], [.15, -.08]]) circle(x * h, y * h, h * .17, INK);
+    },
+    skyrocket(h) {
+      polygon([[-h * .9, -h * .4], [-h * random(2.4, 3.4), 0], [-h * .9, h * .4]], '#ffb303');
+      box(-h, -h * .5, h * 1.7, h, h * .2, '#e8384f', h * .16);
+      polygon([[h * .7, -h * .7], [h * 1.6, 0], [h * .7, h * .7]], '#ffd23f', h * .16);
+    },
     shot(h) {
       ctx.beginPath(); ctx.ellipse(0, 0, h * 1.15, h * .9, 0, 0, TAU); ctx.fillStyle = fade(-h, -h, h, h, '#f0c27b', '#8a5a2b'); ctx.fill(); ctx.lineWidth = h * .18; ctx.strokeStyle = INK; ctx.stroke();
       for (const [x, y] of [[-.4, -.2], [.3, .2], [.45, -.35]]) circle(x * h, y * h, h * .1, '#6b4320');
@@ -474,6 +629,9 @@ window.brawlArt = ctx => {
   // One part centred at (x, y), s pixels to a cell. angle is the body's tilt; dir the way the part faces.
   function part(type, x, y, s, team, angle = 0, dir = 0, info = {}) {
     const h = s / 2, colors = TEAMS[team] ?? NEUTRAL;
+    // Super rare parts pulse through the rainbow and wear a star.
+    const shine = info.super && ['#ff5d73', '#ffc933', '#4fe0a0', '#5fb3ff', '#d273ff'][Math.floor(performance.now() / 170) % 5];
+    if (shine) glow(x, y, s * 1.05, shine + 'ee');
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
@@ -481,11 +639,13 @@ window.brawlArt = ctx => {
       ctx.rotate(dir * Math.PI / 2);
       if (dir === 2) ctx.scale(1, -1);   // keep left-facing parts the right way up
     }
+    if (info.flip) ctx.scale(1, -1);
     ctx.lineJoin = 'round';
     SHAPES[type](h, colors, info);
     ctx.restore();
     const wear = info.wear ?? 0;
     if (wear > .3) cracks(x, y, s, angle, wear);
+    if (shine) { circle(x, y, s * .6, null, s * .1); ctx.lineWidth = s * .055; ctx.strokeStyle = shine; ctx.stroke(); text('★', x + s * .38, y - s * .38, s * .36, '#ffe066'); }
   }
   function cracks(x, y, s, angle, wear) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
@@ -675,7 +835,7 @@ window.brawlArt = ctx => {
       const points = Array.from({length: 9}, (_, i) => [x + (x1 - x) * i / 8 + (i && i < 8 ? random(-22, 22) : 0), y + (y1 - y) * i / 8 + (i && i < 8 ? random(-22, 22) : 0)]);
       add({kind: 'bolt', x, y, vx: 0, vy: 0, life: .28, points});
     },
-    beam(x, y, x1, y1) { add({kind: 'beam', x, y, vx: 0, vy: 0, life: .35, x1, y1}); },
+    beam(x, y, x1, y1, color = '#ff3d7f') { add({kind: 'beam', x, y, vx: 0, vy: 0, life: .35, x1, y1, color}); },
     feathers(x, y) { for (let i = 0; i < 18; i++) add({kind: 'feather', x, y, vx: random(-260, 260), vy: random(-340, 40), life: random(1, 2.2), a: random(0, TAU)}); },
     confetti(count) { for (let i = 0; i < count; i++) add({kind: 'confetti', x: random(0, 1600), y: random(-500, -20), vx: random(-60, 60), vy: random(120, 260), life: 6, a: random(0, TAU), w: random(-9, 9), color: ['#ff6b81', '#4fe0a0', '#5fb3ff', '#ffc933', '#a874ff'][i % 5]}); },
     clear() { bits = []; },
@@ -705,7 +865,7 @@ window.brawlArt = ctx => {
           for (const [w, color] of [[14, '#3fd9ff66'], [5, '#e8fdff']]) { ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath(); b.points.forEach(([px, py], i) => ctx[i ? 'lineTo' : 'moveTo'](px, py)); ctx.stroke(); }
         }
         else if (b.kind === 'beam') {
-          for (const [w, color] of [[34, '#ff3d7f55'], [14, '#ff3d7f'], [5, '#ffffff']]) { ctx.strokeStyle = color; ctx.lineWidth = w * (.4 + left); ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x1, b.y1); ctx.stroke(); }
+          for (const [w, color] of [[34, b.color + '55'], [14, b.color], [5, '#ffffff']]) { ctx.strokeStyle = color; ctx.lineWidth = w * (.4 + left); ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x1, b.y1); ctx.stroke(); }
         }
         else if (b.kind === 'word') text(b.value, b.x, b.y, b.size * Math.min(1, .4 + b.age * 7), b.color, 'center', b.a);
         else {
@@ -722,17 +882,17 @@ window.brawlArt = ctx => {
 
   // ---------- the how-it-works loop ----------
   // A two-second cartoon of one part doing its job, in a w by h box centred on (x, y).
-  function demo(type, x, y, w, h, time, turns) {
+  function demo(type, x, y, w, h, time, turns, boosted) {
     const s = h * .26, t = time % 2, fired = t - .5, on = fired >= 0, floor = y + h * .3, px = x - w * .24, mid = floor - s * .5;
     const dummy = (dx, dy = 0, spin = 0) => { ctx.save(); ctx.translate(dx, mid + dy); ctx.rotate(spin); plate(s / 2, ['#8d93a8', '#565d73']); eyes(s / 2, {dead: on && fired < .8, look: -1}); ctx.restore(); };
-    const show = (cx, cy, info = {}) => part(type, cx, cy, s, 0, 0, 0, {turns, since: on ? fired : 9, ...info});
+    const show = (cx, cy, info = {}) => part(type, cx, cy, s, 0, 0, 0, {turns, super: boosted, since: on ? fired : 9, ...info});
     const burst = (bx, by, age, color = '#ffe066') => { if (age < 0 || age > .35) return; for (let i = 0; i < 8; i++) { const a = i * TAU / 8; ctx.strokeStyle = color; ctx.lineWidth = s * .09; ctx.beginPath(); ctx.moveTo(bx + Math.cos(a) * s * (.2 + age), by + Math.sin(a) * s * (.2 + age)); ctx.lineTo(bx + Math.cos(a) * s * (.45 + age * 2), by + Math.sin(a) * s * (.45 + age * 2)); ctx.stroke(); } };
     const far = x + w * .26, knock = from => on && fired > from ? Math.min(1, (fired - from) * 3) * Math.max(0, 1 - (fired - from - .6) * 2) : 0;
     ctx.save();
     ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, h * .1); ctx.clip();
     box(x - w / 2, y - h / 2, w, h, 0, '#1a1230');
     box(x - w / 2, floor, w, h, 0, '#3a2b58');
-    if (type === 'wheel' || type === 'monster') {
+    if (['wheel', 'monster', 'slick', 'studded'].includes(type)) {
       const at = x + Math.sin(time * Math.PI) * w * .28;
       show(at, floor - s * (type === 'monster' ? .72 : .5), {spin: at / (s * .5)});
     } else if (type === 'balloon' || type === 'propeller') {
@@ -791,6 +951,13 @@ window.brawlArt = ctx => {
       if (type === 'swap' && on && fired > .25) { sx = far; dx = px; }
       if (type === 'bees') dx += Math.sin(time * 30) * during * s * .12;
       if (type === 'duck') { dy = on && fired > .5 ? s * .15 : 0; }
+      const flies = {popcorn: 'kernel', banana: 'nana', bowling: 'bowl', firework: 'skyrocket', goose: 'honker', glasscannon: 'missile'}[type];
+      if (flies && on && fired > .5) { dx += knock(.5) * w * .14; spin = knock(.5); }
+      if (type === 'glue') dx = px + s * 1.05 + Math.abs(Math.sin(time * 3)) * s * .6;
+      if (type === 'fangs') dx = px + s * 1.05 + Math.abs(Math.sin(time * 6)) * s * .2;
+      if (type === 'butter') { dx += Math.sin(time * 9) * during * s; spin = Math.sin(time * 9) * during * .5; }
+      if (type === 'jackhammer') { dy = -during * h * .36; spin = during * 2; }
+      if (type === 'pinata' && on) burst(px, mid, fired % .5, '#ff9ff3');
       if (type === 'raccoon' && on) { dx = far - Math.min(1, fired * 2) * (far - px - s); dy = -Math.sin(Math.min(1, fired * 2) * Math.PI) * s; spin = fired * 8; }
       dummy(dx, dy, spin);
       if (type === 'blackhole' && during) { const hx = far - w * .14, hy = mid - h * .3; circle(hx, hy, s * .55 * during, '#05030a'); ctx.strokeStyle = '#d5bcff'; ctx.lineWidth = s * .08; ctx.beginPath(); ctx.arc(hx, hy, s * .75 * during, time * 9 % TAU, time * 9 % TAU + 4); ctx.stroke(); }
@@ -806,7 +973,18 @@ window.brawlArt = ctx => {
           ctx.stroke(); burst(dx, mid, fired, ctx.strokeStyle);
         }
       }
-      show(sx, mid, {burn: on && fired < 1.1});
+      if (type === 'ghost' && during) ctx.globalAlpha = .35;
+      if (!(type === 'pinata' && on && fired < 1)) show(sx, mid, {burn: on && fired < 1.1});
+      ctx.globalAlpha = 1;
+      if (flies && on && fired < .7) {
+        const u = fired / .7, reach = type === 'banana' ? Math.sin(u * Math.PI) : u;
+        for (const lane of type === 'popcorn' || type === 'glasscannon' ? [-.5, 0, .5] : [0]) part(flies, px + s + reach * (far - px - s * 1.6), mid + lane * s * u - (type === 'goose' ? Math.abs(Math.sin(u * TAU)) * s : 0), s, 0, type === 'banana' || type === 'bowling' ? time * 14 : 0);
+      }
+      if (type === 'firework') burst(far, mid, fired - .7, '#ff9ff3');
+      if (type === 'freezer' && on && fired < .9) { ctx.strokeStyle = '#7ef0ff'; ctx.lineWidth = s * .18; ctx.beginPath(); ctx.moveTo(px + s * .6, mid); ctx.lineTo(dx, mid); ctx.stroke(); box(dx - s * .7, mid - s * .7, s * 1.4, s * 1.4, s * .2, '#bff4ff77'); }
+      if (type === 'cloud' && on && fired < 1.2) { for (const [ox, r] of [[-.4, .35], [0, .48], [.4, .35]]) circle(dx + ox * s, mid - s * 1.5, r * s, '#cfd5e6'); if (fired % .4 < .15) text('ϟ', dx, mid - s * .7, s, '#ffe066'); }
+      if (type === 'clock' && during) text('↺', x, mid - s * (1 + during * .5), s, '#7dffb0');
+      if (type === 'reverse' && during) { part('kernel', px + s + (1 - during) * s, mid, s, 0); text('⇄', x, mid - s, s, '#ff7b7b'); }
       if (type === 'fan' || type === 'magnet') { ctx.strokeStyle = type === 'fan' ? '#ffffff88' : '#ff6b8188'; ctx.lineWidth = s * .08; for (let i = 0; i < 3; i++) { const u = (time * 1.6 + i / 3) % 1, lx = px + s + (type === 'fan' ? u : 1 - u) * (far - px - s * 2); ctx.beginPath(); ctx.moveTo(lx, mid - s * .3 + i * s * .3); ctx.lineTo(lx + s * .4, mid - s * .3 + i * s * .3); ctx.stroke(); } }
       if (type === 'harpoon' && on) cord(px + s * .5, mid, fired < .3 ? px + s * .5 + (dx - px - s) * fired / .3 : dx - s * .5, mid, s);
       if (type === 'cannon' && on && fired < .5) part('shot', px + s + (far - px - s * 1.5) * fired * 2, mid - Math.sin(fired * TAU) * s * .5, s, 0, fired * 12);

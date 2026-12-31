@@ -1,7 +1,7 @@
 /* Bolt Bucket Brawl on the phone: tap a card to draft it, see the part in your hand and choose which button
    fires it, and in the brawl every button wears the picture and name of what it sets off.
    Parts are drawn with the game's own art.js. Host -> phone: see lens() in Bolt Bucket Brawl/game.js.
-   Phone -> host: {bots: {pick: slot} | {key: button}}. */
+   Phone -> host: {bots: {pick: slot} | {key: button} | {drop: [bench, cell]}}. */
 export async function installBotsPhone({actions, setActionLabel, send, buzz}) {
   const folder = '../Bolt%20Bucket%20Brawl/', version = new URL(import.meta.url).search;
   await Promise.all(['sim.js', 'art.js'].map(file => new Promise((resolve, reject) => {
@@ -11,7 +11,7 @@ export async function installBotsPhone({actions, setActionLabel, send, buzz}) {
     script.onerror = () => reject(new Error(file + ' did not load'));
     document.head.append(script);
   })));
-  const {PIECES, TIERS} = window.brawl;
+  const {PIECES, TIERS, COLS, ROWS} = window.brawl;
   const scratch = document.createElement('canvas');
   scratch.width = scratch.height = 320;
   const pen = scratch.getContext('2d', {willReadFrequently: true}), art = window.brawlArt(pen);
@@ -65,6 +65,21 @@ export async function installBotsPhone({actions, setActionLabel, send, buzz}) {
     #bots .card.aim { box-shadow: 0 0 0 3px #fff; }
     #bots .keys button { width: 44px; height: 44px; border-radius: 50%; border: 3px solid #1a1220; color: #fff; font: 900 1.1rem system-ui; opacity: .45; text-shadow: 0 1px 2px #000; }
     #bots .keys button[aria-pressed="true"] { opacity: 1; box-shadow: 0 0 0 3px #fff; }
+    #bots .drag { display: grid; justify-items: center; gap: 4px; width: min(100%, calc((var(--play-height) - 46px) * 1.35)); touch-action: none; user-select: none; -webkit-user-select: none; flex: none; }
+    #bots .held { display: flex; align-items: center; gap: 6px; font: 800 .72rem system-ui; color: var(--muted); cursor: grab; }
+    #bots .held img { width: 34px; height: 34px; border: 3px solid var(--tier); border-radius: 10px; background: #241a3a; }
+    #bots .bench { display: grid; grid-template-columns: repeat(${COLS}, minmax(0, 1fr)); gap: 2px; width: 100%; }
+    #bots .cell { width: 100%; height: auto; aspect-ratio: 1; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 2px solid transparent; border-radius: 6px; background: #2e2550; }
+    #bots .cell img { display: block; width: 100%; height: 100%; pointer-events: none; }
+    #bots .cell.ok { border-color: #4fe0a0; }
+    #bots .cell.over { border-color: #fff; box-shadow: 0 0 0 2px #fff; }
+    #bots .cell.over:not(.ok) { border-color: #ff5d5d; box-shadow: 0 0 0 2px #ff5d5d; }
+    #bots .tabs button { min-height: 30px; padding: 3px 10px; border-radius: 99px; border: 2px solid #ffc933; background: #241a3a; color: #fff6e0; font: 800 .68rem system-ui; }
+    #bots .tabs button[aria-pressed="true"] { background: #ffc933; color: #1a1220; }
+    #bots .super, #face-buttons .super { animation: bots-shine 1.2s linear infinite; }
+    @keyframes bots-shine { 0%, 100% { box-shadow: 0 0 9px 3px #ff5d73; } 33% { box-shadow: 0 0 9px 3px #4fe0a0; } 66% { box-shadow: 0 0 9px 3px #5fb3ff; } }
+    @media (prefers-reduced-motion: reduce) { #bots .super { animation: none; box-shadow: 0 0 9px 3px #ffc933; } }
+    #bots .cell.super img { filter: drop-shadow(0 0 3px #fff); }
     #bots .mini { width: 34px; height: 34px; border: 2px solid var(--tier); border-radius: 8px; background: #241a3a; }
     /* Picture in the middle, letter pinned on top, name underneath. */
     ${G} #face-buttons .action.bots-loaded { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; gap: 0; padding: 8px 2px 4px; }
@@ -86,7 +101,10 @@ export async function installBotsPhone({actions, setActionLabel, send, buzz}) {
 
   const tiered = (node, tier) => { node.style.setProperty('--tier', art.TIER_COLORS[tier]); return node; };
   const image = type => el('img', {src: picture(type), alt: ''});
-  const mini = ([type, tier]) => tiered(el('img', {src: picture(type), className: 'mini', alt: PIECES[type].name, title: PIECES[type].name}), tier);
+  const shine = (node, boosted) => { node.classList.toggle('super', Boolean(boosted)); return node; };
+  const nameOf = (type, boosted) => (boosted ? '★ Super ' : '') + PIECES[type].name;
+  const rank = (tier, boosted) => boosted ? 'SUPER RARE' : TIERS[tier].name;
+  const mini = ([type, tier, boosted]) => shine(tiered(el('img', {src: picture(type), className: 'mini', alt: nameOf(type, boosted), title: nameOf(type, boosted)}), tier), boosted);
   const title = text => el('h2', {textContent: text});
   const note = text => el('p', {textContent: text});
 
@@ -94,20 +112,21 @@ export async function installBotsPhone({actions, setActionLabel, send, buzz}) {
   const stage = el('canvas', {width: 440, height: 196, className: 'demo'});
   stage.setAttribute('role', 'img');
   const painter = window.brawlArt(stage.getContext('2d')), calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let playing = null;
+  let playing = null, juiced = false;
   function loop(now) {
-    if (playing && stage.isConnected) painter.demo(playing, 220, 98, 440, 196, calm.matches ? 1.1 : now / 1000, PIECES[playing].turns);
+    if (playing && stage.isConnected) painter.demo(playing, 220, 98, 440, 196, calm.matches ? 1.1 : now / 1000, PIECES[playing].turns, juiced);
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
 
   // Animation, stat pips and how it is used.
-  function facts(type, tier) {
-    const {bars, use} = window.brawl.stats(type, tier);
+  function facts(type, boosted) {
+    const {bars, use, facts: numbers} = window.brawl.stats(type, boosted);
     playing = type;
+    juiced = Boolean(boosted);
     stage.setAttribute('aria-label', PIECES[type].text);
     const pips = bars.map(([label, value]) => el('span', {className: 'stat', ariaLabel: `${label} ${value} of 5`}, el('span', {textContent: label}), el('b', {textContent: '●'.repeat(value) + '○'.repeat(5 - value)})));
-    return [stage, el('div', {className: 'row stats'}, ...pips), note(`${PIECES[type].text} · ${use}`)];
+    return [stage, el('div', {className: 'row stats'}, ...pips), note(numbers.join(' · ')), note(`${PIECES[type].text} · ${use}`)];
   }
 
   // A button shows its letter, the part's picture and its name. An empty name hides the button.
@@ -142,31 +161,88 @@ export async function installBotsPhone({actions, setActionLabel, send, buzz}) {
     const take = slot => { buzz(12); looking = null; send({bots: {pick: slot}}); };
     const cards = info.cards.map((card, slot) => {
       if (!card) return el('span', {className: 'card gone'});
-      const [type, tier] = card;
+      const [type, tier, boosted] = card;
       const node = el('button', {type: 'button', className: 'card' + (slot === aim ? ' aim' : '')},
-        image(type), el('span', {textContent: PIECES[type].name}));
-      node.setAttribute('aria-label', `${TIERS[tier].name} ${PIECES[type].name}: ${PIECES[type].text}`);
+        image(type), el('span', {textContent: nameOf(type, boosted)}));
+      shine(node, boosted);
+      node.setAttribute('aria-label', `${rank(tier, boosted)} ${nameOf(type, boosted)}: ${PIECES[type].text}`);
       node.addEventListener('click', () => info.turn && slot === looking ? take(slot) : look(slot));
       return tiered(node, tier);
     });
     const panel = [];
     if (aim !== null && info.cards[aim]) {
-      const [type, tier] = info.cards[aim];
-      const head = el('h2', {textContent: `${PIECES[type].name} · ${TIERS[tier].name}`});
-      head.style.color = art.TIER_COLORS[tier];
-      panel.push(head, ...facts(type, tier));
-      if (info.turn) panel.push(el('button', {type: 'button', className: 'take', textContent: `Take ${PIECES[type].name}`, onclick: () => take(aim)}));
+      const [type, tier, boosted] = info.cards[aim];
+      const head = el('h2', {textContent: `${nameOf(type, boosted)} · ${rank(tier, boosted)}`});
+      head.style.color = art.TIER_COLORS[boosted ? 3 : tier];
+      panel.push(head, ...facts(type, boosted));
+      if (info.turn) panel.push(el('button', {type: 'button', className: 'take', textContent: `Take ${nameOf(type, boosted)}`, onclick: () => take(aim)}));
     }
     return [el('div', {className: 'side'}, title(info.turn ? 'YOUR PICK!' : `${info.who} is picking…`), el('div', {className: 'row'}, ...cards),
       el('div', {className: 'row'}, ...info.tray.map(mini))), el('div', {className: 'side'}, ...panel)];
   }
 
+  // The bench on the phone: drag the part onto a cell (or just tap the cell).
+  let tab = null, held = null, dragging = false;
+  function workshop(info) {
+    const [type, tier, boosted] = info.held, shape = PIECES[type];
+    if (info.held.join() + info.at !== held) { held = info.held.join() + info.at; tab = null; }
+    const bench = info.benches.find(b => b.m === tab) ?? info.benches.find(b => b.m === info.at) ?? info.benches[0];
+    const filled = new Map(bench.cells.map(([i, part, dir, mega]) => [i, [part, dir, mega]]));
+    const turned = dir => `rotate(${dir * 90}deg)${dir === 2 ? ' scaleY(-1)' : ''}`;
+    const cells = Array.from({length: COLS * ROWS}, (_, i) => {
+      const [part, dir, mega] = filled.get(i) ?? [];
+      const node = el('button', {type: 'button', className: 'cell' + (bench.ok.includes(i) ? ' ok' : '')});
+      node.dataset.cell = i;
+      shine(node, mega);
+      node.setAttribute('aria-label', `Row ${Math.floor(i / COLS) + 1}, column ${i % COLS + 1}: ${part ? PIECES[part].name : 'empty'}`);
+      if (part) {
+        const img = image(part);
+        if (PIECES[part].turns) img.style.transform = turned(dir);
+        node.append(img);
+      }
+      // Keyboard and screen readers: a click that no pointer made.
+      node.addEventListener('click', event => { if (!event.detail && bench.ok.includes(i)) send({bots: {drop: [bench.m, i]}}); });
+      return node;
+    });
+    const chip = el('div', {className: 'held'}, shine(tiered(image(type), tier), boosted), el('span', {textContent: `${nameOf(type, boosted)}: drag onto a green square`}));
+    if (shape.turns) chip.firstChild.style.transform = turned(info.dir);
+    const zone = el('div', {className: 'drag'}, chip, el('div', {className: 'bench'}, ...cells));
+    let over = null;
+    const aim = event => {
+      const next = document.elementFromPoint(event.clientX, event.clientY)?.closest('#bots .cell') ?? null;
+      over?.classList.remove('over');
+      over = next;
+      over?.classList.add('over');
+    };
+    const end = () => {
+      dragging = false;
+      over?.classList.remove('over');
+      if (latest) update(latest);   // anything that changed mid-drag
+    };
+    zone.addEventListener('pointerdown', event => { if (event.button !== 0 || dragging) return; dragging = event.pointerId; zone.setPointerCapture(event.pointerId); aim(event); });
+    zone.addEventListener('pointermove', event => { if (event.pointerId === dragging) aim(event); });
+    zone.addEventListener('pointerup', event => {
+      if (event.pointerId !== dragging) return;
+      aim(event);
+      if (over) { buzz(12); send({bots: {drop: [bench.m, Number(over.dataset.cell)]}}); }
+      end();
+    });
+    zone.addEventListener('pointercancel', event => { if (event.pointerId === dragging) end(); });
+    const tabs = info.benches.length < 2 ? [] : [el('div', {className: 'row tabs'}, ...info.benches.map(b => {
+      const node = el('button', {type: 'button', textContent: b.side === info.side ? b.name : `Sabotage ${b.name}`});
+      node.setAttribute('aria-pressed', b === bench);
+      node.addEventListener('click', () => { tab = b.m; root.replaceChildren(...place(info)); });
+      return node;
+    }))];
+    return [...tabs, zone];
+  }
+
   function place(info) {
     if (!info.held) return [title('All bolted on!'), note('Look at the TV.')];
-    const [type, tier] = info.held, spec = PIECES[type];
-    const head = el('h2', {textContent: `${spec.name} · ${TIERS[tier].name}`});
-    head.style.color = art.TIER_COLORS[tier];
-    const nodes = [head, ...facts(type, tier)];
+    const [type, tier, boosted] = info.held, spec = PIECES[type];
+    const head = el('h2', {textContent: `${nameOf(type, boosted)} · ${rank(tier, boosted)}`});
+    head.style.color = art.TIER_COLORS[boosted ? 3 : tier];
+    const nodes = [...workshop(info), head];
     if (spec.fire) {
       const keys = art.BUTTONS.map(([letter, color], key) => {
         const node = el('button', {type: 'button', textContent: letter});
@@ -179,12 +255,16 @@ export async function installBotsPhone({actions, setActionLabel, send, buzz}) {
       nodes.push(note('Which button fires it?'), el('div', {className: 'row keys'}, ...keys));
     }
     if (info.queue.length) nodes.push(el('div', {className: 'row'}, ...info.queue.map(mini)));
+    nodes.push(...facts(type, boosted));
     return nodes;
   }
 
-  let shown = '', last = null, turn = false;
+  let shown = '', last = null, turn = false, latest = null;
   function update(info) {
     if (!info) return;
+    latest = info;
+    if (dragging !== false && info.phase === 'place') return;   // don't pull the bench out from under a finger
+    dragging = false;
     const key = JSON.stringify(info);
     if (key === shown) return;
     shown = key;
@@ -205,7 +285,7 @@ export async function installBotsPhone({actions, setActionLabel, send, buzz}) {
       });
       faces(loaded);
       const gadgets = info.buttons.flat().length;
-      root.replaceChildren(title(gadgets ? 'FIRE!' : 'No gadgets this time'), note(info.wheels ? `Your stick steers ${info.wheels} wheel${info.wheels > 1 ? 's' : ''}.` : 'Watch the TV and cheer.'),
+      root.replaceChildren(title(gadgets ? 'FIRE!' : 'No gadgets this time'), note([info.wheels && `Your stick steers ${info.wheels} wheel${info.wheels > 1 ? 's' : ''}.`, info.aims && `Point the stick to aim ${info.aims} weapon${info.aims > 1 ? 's' : ''}.`].filter(Boolean).join(' ') || 'Watch the TV and cheer.'),
         el('div', {className: 'row'}, ...info.buttons.flatMap(list => list.map(mini))));
     } else {
       faces(info.phase === 'menu' ? [['Start'], ['Lobby'], ['Change'], ['']] : info.phase === 'over' ? [['Again'], ['Menu']] : []);

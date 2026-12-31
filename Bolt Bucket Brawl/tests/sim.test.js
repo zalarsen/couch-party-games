@@ -103,7 +103,7 @@ test('every new gadget does its job', () => {
   let state = rig('cannon');
   press(state);
   assert.ok(state.parts.some(p => p.type === 'shot'), 'spud launched');
-  for (let i = 0; i < 90; i++) sim.step(state, {}, 1 / 60);
+  for (let i = 0; i < 180; i++) sim.step(state, {}, 1 / 60);
   assert.ok(state.parts.some(p => p.team === 1 && p.hp < p.max), 'spud hit');
   state = rig('spring');
   const y = state.bodies[0].y;
@@ -114,7 +114,7 @@ test('every new gadget does its job', () => {
   press(state);
   const guard = state.parts.find(p => p.team === 0 && p.type === 'core');
   assert.ok(guard.body.shield > state.time);
-  for (const [type, check] of [['zapper', s => s.bodies[1].stun > s.time], ['harpoon', s => s.ropes.length === 1]]) {
+  for (const [type, check] of [['zapper', s => s.parts.filter(p => p.team === 1 && p.hp < p.max).length > 1], ['harpoon', s => s.ropes.length === 1]]) {
     state = rig(type);
     state.bodies[1].x = state.bodies[0].x + 6;
     sim.step(state, {}, 1 / 60);   // let the parts catch up
@@ -266,7 +266,7 @@ test('the odd gadgets work', () => {
   assert.ok(robbed.state.parts.filter(p => p.team === 1 && p.body.main).length < robbed.before[2], 'raccoon');
   assert.ok(run('flip', 1).state.cores[1].y < sim.FLOOR - 3, 'flip');
   assert.ok(run('duck', 0).state.parts.some(p => p.type === 'bigduck'), 'duck');
-  assert.ok(run('disco', 0).state.bodies.some(b => b.main && b.stun > 0), 'disco');
+  assert.ok(run('disco', 0).state.bodies.some(b => b.main && b.jam > 0), 'disco');
   assert.ok(run('bees', 1).state.parts.some(p => p.team === 1 && p.hp < p.max), 'bees');
   run('blackhole', 2);
 });
@@ -308,4 +308,130 @@ test('mirror swaps left and right and keeps up and down', () => {
   assert.equal(turned[3 * sim.COLS + 1].dir, 2);
   assert.equal(turned[2 * sim.COLS + 3].dir, 3);
   assert.deepEqual(sim.mirror(turned), grid);
+});
+
+test('the stick aims the weapons you placed, and nothing else', () => {
+  const g = grids();
+  sim.place(g[0], 3, 2, 'popcorn', 0, 'p');
+  sim.place(g[0], 2, 2, 'rocket', 0, 'p');
+  const state = sim.createFight(g);
+  sim.step(state, {p: {x: 0, aim: -Math.PI / 2}}, 1 / 60);
+  const find = type => state.parts.find(p => p.type === type);
+  assert.equal(sim.facing(find('popcorn')), -Math.PI / 2);
+  assert.equal(find('rocket').aim, undefined);
+  sim.step(state, {p: {x: 0, aim: null, fire: true}}, 1 / 60);
+  assert.ok(state.parts.filter(p => p.type === 'kernel').every(p => p.body.vy < -10), 'fired upwards');
+});
+
+test('each of the fifteen newer parts has its effect', () => {
+  const rig = type => {
+    const g = grids();
+    sim.place(g[0], 3, 2, type, 0, 'p');
+    const state = sim.createFight(g, {random: seeded(11)});
+    for (const p of state.parts) if (p.type === 'wheel') p.type = 'frame';
+    state.bodies[1].x = state.bodies[0].x + 5;
+    sim.step(state, {}, 1 / 60);
+    return state;
+  };
+  const press = state => sim.step(state, {p: {x: 0, fire: true}}, 1 / 60);
+  const run = (state, seconds) => { for (let i = 0; i < seconds * 60; i++) sim.step(state, {}, 1 / 60); };
+  const hurt = state => state.parts.some(p => p.team === 1 && p.hp < p.max) || state.parts.filter(p => p.team === 1).length < 5;
+  for (const type of ['popcorn', 'banana', 'bowling', 'freezer', 'firework', 'goose', 'jackhammer', 'cloud', 'glasscannon']) {
+    const state = rig(type);
+    press(state);
+    run(state, 2);
+    assert.ok(hurt(state), type);
+  }
+  for (const [type, field] of [['butter', 'slip'], ['ghost', 'ghost'], ['reverse', 'reverse']]) {
+    const state = rig(type);
+    press(state);
+    assert.ok(state.bodies[type === 'butter' ? 1 : 0][field] > state.time, type);
+  }
+  let state = rig('clock');
+  run(state, .5);
+  state.cores[0].hp = 50;
+  press(state);
+  assert.ok(state.cores[0].hp > 100, 'clock');
+  for (const type of ['glue', 'fangs']) {
+    state = rig(type);
+    state.cores[0].hp = 80;
+    const mine = state.parts.find(p => p.type === type);
+    state.bodies[1].x += mine.x - state.parts.find(p => p.team === 1 && p.gx === 3).x;
+    state.bodies[1].y -= .9;
+    sim.step(state, {}, 1 / 60);
+    if (type === 'glue') assert.ok(state.ropes.length === 1, 'stuck');
+    else { run(state, .2); assert.ok(state.cores[0].hp > 80, 'healed'); }
+  }
+  state = rig('pinata');
+  state.cores[0].hp = 80;
+  const pinata = state.parts.find(p => p.type === 'pinata');
+  pinata.hp = .001;
+  state.bodies[1].x += pinata.x - state.parts.find(p => p.team === 1 && p.gx === 3).x;
+  state.bodies[1].y -= .9;
+  for (let i = 0; i < 60 && pinata.hp > 0; i++) sim.step(state, {}, 1 / 60);
+  assert.ok(state.cores[0].hp > 80, 'candy');
+});
+
+test('random bots full of new parts, aiming and firing, fight to a clean finish', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const random = seeded(seed * 7919), bots = [sim.newGrid(0), sim.newGrid(1)];
+    for (const [i, {type}] of sim.deal(24, random, 4).entries()) {
+      const team = i % 2, open = [...bots[team].keys()].filter(c => type !== 'wrench' && sim.canPlace(bots[team], c % sim.COLS, Math.floor(c / sim.COLS), type));
+      if (open.length) { const c = open[Math.floor(random() * open.length)]; sim.place(bots[team], c % sim.COLS, Math.floor(c / sim.COLS), type, team * 2, 'p' + team); }
+    }
+    const state = sim.createFight(bots, {random});
+    for (let i = 0; i < (sim.LIMIT + 1) * 60 && !state.over; i++) {
+      sim.step(state, {p0: {x: 0, fire: true, aim: i / 40}, p1: {x: 0, fire: true, aim: -i / 30}}, 1 / 60);
+      for (const p of state.parts) assert.ok(Number.isFinite(p.x + p.y), `${seed}: ${p.type}`);
+    }
+    assert.ok(state.over, `${seed}`);
+  }
+});
+
+test('tyres drive, and the slick is the quickest', () => {
+  const far = type => {
+    const g = grids();
+    g[0].forEach(c => { if (c?.type === 'wheel') c.type = type; });
+    const state = sim.createFight(g);
+    for (const p of state.parts) if (p.team === 1 && p.type === 'wheel') p.type = 'frame';
+    const from = state.cores[0].x;
+    for (let i = 0; i < 45; i++) sim.step(state, {}, 1 / 60);
+    return state.cores[0].x - from;
+  };
+  assert.ok(far('studded') > 2);
+  assert.ok(far('slick') > far('wheel') + .5, `${far('slick')} ${far('wheel')}`);
+});
+
+test('a super rare turns up in about two rounds out of five, one at a time', () => {
+  const random = seeded(99);
+  let rounds = 0;
+  for (let n = 0; n < 4000; n++) {
+    const found = sim.deal(10, random, 0, new Set(), .4).filter(c => c.super).length;
+    assert.ok(found <= 1);
+    rounds += found;
+  }
+  assert.ok(Math.abs(rounds / 4000 - .4) < .03, `${rounds}`);
+  assert.ok(sim.deal(10).every(c => !c.super));
+});
+
+test('every super part is juiced up and fights to a clean finish', () => {
+  for (const [n, type] of Object.keys(sim.PIECES).filter(id => sim.PIECES[id].weight && id !== 'wrench').entries()) {
+    const bots = grids();
+    assert.ok(sim.place(bots[0], 3, 2, type, 0, 'p', 0, true), type);
+    const state = sim.createFight(bots, {random: seeded(n + 3)});
+    const part = state.parts.find(p => p.type === type && p.super);
+    assert.ok(part.max >= sim.PIECES[type].hp * 2, type);
+    assert.ok(sim.stats(type, true).hp > sim.stats(type).hp, type);
+    for (let i = 0; i < (sim.LIMIT + 1) * 60 && !state.over; i++) {
+      sim.step(state, {p: {x: 0, fire: true}}, 1 / 60);
+      for (const p of state.parts) assert.ok(Number.isFinite(p.x + p.y + p.hp), `${type}: ${p.type}`);
+    }
+    assert.ok(state.over, type);
+    assert.equal(state.power, 1, type);
+  }
+  const three = grids();
+  sim.place(three[0], 3, 2, 'cannon', 0, 'p', 0, true);
+  const state = sim.createFight(three);
+  sim.step(state, {p: {x: 0, fire: true}}, 1 / 60);
+  assert.equal(state.parts.filter(p => p.type === 'shot').length, 3);
 });
