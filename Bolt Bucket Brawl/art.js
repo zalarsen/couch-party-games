@@ -44,14 +44,33 @@ window.brawlArt = ctx => {
     g.addColorStop(0, color); g.addColorStop(1, color.slice(0, 7) + '00');
     circle(x, y, r, g);
   };
+  // Outlined text is slow to draw, so each label is painted once and then stamped.
+  const labels = new Map();
+  function label(value, size, color, res) {
+    const key = `${value}|${size}|${color}|${res}`;
+    let made = labels.get(key);
+    if (made) return made;
+    const canvas = document.createElement('canvas'), pen = canvas.getContext('2d'), font = `900 ${size}px "Arial Black", system-ui, sans-serif`;
+    pen.font = font;
+    const line = Math.max(3, size / 5), w = pen.measureText(value).width + line * 2 + size * .3, h = size * 1.7 + line * 2;
+    canvas.width = Math.ceil(w * res); canvas.height = Math.ceil(h * res);
+    pen.scale(res, res);
+    pen.font = font; pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.lineJoin = 'round';
+    pen.lineWidth = line; pen.strokeStyle = INK;
+    pen.strokeText(value, w / 2, h / 2 + size * .06); pen.strokeText(value, w / 2, h / 2);
+    pen.fillStyle = color; pen.fillText(value, w / 2, h / 2);
+    made = {canvas, w, h, inner: w - line * 2 - size * .3};
+    if (labels.size > 300) labels.clear();
+    labels.set(key, made);
+    return made;
+  }
   function text(value, x, y, size, color = '#fff6e0', align = 'center', tilt = 0) {
+    const m = ctx.getTransform(), res = Math.ceil(Math.hypot(m.a, m.b) * 4) / 4 || 1;
+    const {canvas, w, h, inner} = label(String(value), Math.max(1, Math.round(size)), color, res);
+    const shift = align === 'left' ? inner / 2 : align === 'right' ? -inner / 2 : 0;
     ctx.save();
     ctx.translate(x, y); ctx.rotate(tilt);
-    ctx.font = `900 ${size}px "Arial Black", system-ui, sans-serif`;
-    ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-    ctx.lineWidth = Math.max(3, size / 5); ctx.strokeStyle = INK;
-    ctx.strokeText(value, 0, size * .06); ctx.strokeText(value, 0, 0);
-    ctx.fillStyle = color; ctx.fillText(value, 0, 0);
+    ctx.drawImage(canvas, shift - w / 2, -h / 2, w, h);
     ctx.restore();
   }
 
@@ -750,19 +769,20 @@ window.brawlArt = ctx => {
 
   function background(time, zoom = 1, camX = 800, excitement = 0, name = 'yard') {
     const [sky, scrap, stands] = scenery(name);
-    const drift = (depth, image) => {
+    // top: the empty rows at the head of a layer, which are not worth blending every frame.
+    const drift = (depth, image, top = 0) => {
       const k = 1 + (zoom - 1) * depth;
-      ctx.drawImage(image, 800 - 900 * k - (camX - 800) * depth, 800 - 850 * k, 1800 * k, 1000 * k);
+      ctx.drawImage(image, 0, top, 1800, 1000 - top, 800 - 900 * k - (camX - 800) * depth, 800 - (850 - top) * k, 1800 * k, (1000 - top) * k);
     };
     drift(.05, sky);
-    drift(.12, scrap);
+    drift(.12, scrap, 200);
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     for (const [x, phase] of [[180, 0], [1420, 2.4]]) {
       const lean = Math.sin(time * .7 + phase) * 260;
       polygon([[x, -40], [x + lean - 130, 760], [x + lean + 130, 760]], '#fff2b012');
     }
     ctx.restore();
-    drift(.22, stands);
+    drift(.22, stands, 700);
     const k = 1 + (zoom - 1) * .22;
     for (let i = 0; i < 74; i++) {
       const x = 800 + (i * 23.5 - 850 + (i % 3) * 7) * k - (camX - 800) * .22, hop = Math.max(0, Math.sin(time * (5 + i % 4) + i * 1.7)) * (3 + excitement * 18);

@@ -508,7 +508,7 @@
       if (e.type === 'hit') {
         fx.sparks(x, y, Math.min(16, 3 + e.amount / 4));
         say('clang');
-        if (e.amount > 26 && seconds - wordAt > .7) { wordAt = seconds; fx.word(pick(WORDS), x, y - 30, '#ffe066'); fx.ring(x, y, 70); if (!quiet) { freeze = .06; shake = Math.max(shake, 12); } }
+        if (e.amount > 26 && seconds - wordAt > .7) { wordAt = seconds; fx.word(pick(WORDS), x, y - 30, '#ffe066'); fx.ring(x, y, 70); if (!quiet) shake = Math.max(shake, 12); }
         if (!quiet) shake = Math.max(shake, Math.min(10, e.amount / 4));
         if (e.part.type === 'core' && !quiet) buzz(e.part.owner, 60);
       } else if (e.type === 'break') {
@@ -559,13 +559,24 @@
         if (shout) fx.word(shout[0], x, y - 50, shout[1], 38);
         if (e.type === 'freezer') { fx.beam(x, y, e.tx * S, e.ty * S, '#7ef0ff'); fx.sparks(e.tx * S, e.ty * S, 16, '#bff4ff'); }
         if (e.type === 'popcorn' || e.type === 'bowling' || e.type === 'firework' || e.type === 'glasscannon') fx.smoke(x, y, 6, 14);
-        if (e.type === 'jackhammer') { for (let n = 0; n < 12; n++) fx.smoke(n / 11 * fight.w * S, GROUND - 6, 3, 18, '#b9a9c4'); if (!quiet) shake = 30; }
+        if (e.type === 'jackhammer') { for (let n = 0; n < 12; n++) fx.smoke(n / 11 * (fight ?? demo).w * S, GROUND - 6, 3, 18, '#b9a9c4'); if (!quiet) shake = 30; }
       }
     }
   }
 
   // ---------- drawing the arena ----------
+  // Draws the fight part-way between its last two physics steps, then puts the real positions back.
   function drawArena(state, dt, follow) {
+    if (!state) return paintArena(state, dt, follow);
+    const t = state.owed / sim.SUB, mix = (a, b) => a === undefined ? b : a + (b - a) * t;
+    const parts = state.parts.map(p => [p, p.x, p.y]), bodies = state.bodies.map(b => [b, b.a]);
+    for (const [p, x, y] of parts) { p.x = mix(p.px, x); p.y = mix(p.py, y); }
+    for (const [b, a] of bodies) b.a = mix(b.pa, a);
+    try { paintArena(state, dt, follow); }
+    finally { for (const [p, x, y] of parts) { p.x = x; p.y = y; } for (const [b, a] of bodies) b.a = a; }
+  }
+
+  function paintArena(state, dt, follow) {
     const width = (state?.w ?? sim.W) * S, widest = 1600 / width;
     let xs = [width / 2], top = GROUND - 200;
     if (state) {
@@ -1184,6 +1195,7 @@
   }
 
   function frame(now) {
+    requestAnimationFrame(frame);   // first, so one bad frame can never freeze the game
     const dt = Math.min(.05, (now - last) / 1000);
     last = now;
     resize();
@@ -1209,7 +1221,6 @@
     else drawArena(demo, moving, false);
     ctx.restore();
     if (flash > 0 && !calm.matches) box(0, 0, 1600, 900, 0, `rgba(255,246,224,${flash * .7})`);
-    requestAnimationFrame(frame);
   }
   window.couchBrawl = {debug: () => ({mode, round, wins, clock, machines, pilots, queue, deck, fight, arena, chaos, game, stage, lives, draft, lenses})};
   show('menu');

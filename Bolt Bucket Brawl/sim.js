@@ -697,7 +697,12 @@
       if (control && Number.isFinite(control.aim) && aimable(p.type) && attached(state, p) && !stunned(state, p.body)) p.aim = control.aim;
       if (control && (control.fire || control.keys?.[p.key ?? 0])) fire(state, p);
     }
-    while (state.owed >= SUB) { state.owed -= SUB; substep(state, controls); }
+    while (state.owed >= SUB) {
+      state.owed -= SUB;
+      // Where things were one physics step ago, so the screen can draw between steps and not judder.
+      if (state.owed < SUB) { for (const p of state.parts) { p.px = p.x; p.py = p.y; } for (const b of state.bodies) b.pa = b.a; }
+      substep(state, controls);
+    }
     return state.events;
   }
 
@@ -1085,7 +1090,7 @@
     state.events.push({type: 'over', winner});
   }
 
-  const api = {aimable, facing, stats, TIERS, ARENAS, CHAOS, BOSSES, bossGrid, COLS, ROWS, W, FLOOR, LIMIT, SUDDEN, PIECES, DIRS, newGrid, canPlace, place, prune, wear, mirror, deal, createFight, step, health, attached, allied, foe};
+  const api = {aimable, facing, SUB, stats, TIERS, ARENAS, CHAOS, BOSSES, bossGrid, COLS, ROWS, W, FLOOR, LIMIT, SUDDEN, PIECES, DIRS, newGrid, canPlace, place, prune, wear, mirror, deal, createFight, step, health, attached, allied, foe};
   if (typeof module !== 'undefined') module.exports = api;
   else window.brawl = api;
 })();

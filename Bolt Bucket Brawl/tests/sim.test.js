@@ -435,3 +435,13 @@ test('every super part is juiced up and fights to a clean finish', () => {
   sim.step(state, {p: {x: 0, fire: true}}, 1 / 60);
   assert.equal(state.parts.filter(p => p.type === 'shot').length, 3);
 });
+
+test('a step remembers where parts were one physics step ago, for smooth drawing', () => {
+  const state = sim.createFight([sim.newGrid(0), sim.newGrid(1)]);
+  sim.step(state, {}, 1 / 30);
+  const part = state.parts[0], was = part.y;
+  state.owed = 0;
+  sim.step(state, {}, sim.SUB * 1.5);
+  assert.strictEqual(part.py, was);
+  assert.ok(state.owed > 0 && state.owed < sim.SUB);
+});
