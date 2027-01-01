@@ -9,7 +9,7 @@ Two teams bolt junk onto robots, then the robots crash into each other. First to
 - **Party box:** the Parts button in the menu switches any part in or out of the draft. The screen remembers it.
 - **Fan power:** add `?fan=5` to the game's or lobby's address (0 to 25, normally 1).
 - **Know your junk:** the highlighted part plays a short cartoon of what it does, with Tough, Punch and Weight bars. On a phone, tap a card to see it and tap again to take it.
-- **Build (45 s):** drag your picks next to another part on a 7×5 bench (on your phone, or with the mouse on the TV), or move with the stick and press A. Y (or a tap on the phone) chooses which of A, B, X or Y fires each gadget.
+- **Build (45 s):** click or tap one of your parts, then a square next to another part on a 7×5 bench (or drag it there), on your phone or with the mouse on the TV. The phone has buttons to choose which of A, B, X or Y fires it, to turn it and to toss it. With a gamepad: stick and A, Y for the fire button, X to turn, B to toss.
 - **Modes:** Team Versus, Double Trouble (two bots a side), 4-Bot Free-for-All, or co-op Boss Rush (three bosses, three tries). First to 1, 3 or 5.
 - **Phones:** tap a card to draft it; in the brawl each button shows the picture and name of what it fires.
 - **Wear and tear:** after round 2 each player bot takes one random hit (never the core) before the draft, and two from then on. A part holding others on is a quarter as likely to be picked, and takes them with it. Bot by bot, a highlight circles the parts, locks on, and blows them off. In Free-for-All the bots also move one spot along every round.

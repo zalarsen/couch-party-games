@@ -1,7 +1,7 @@
 /* Player 1's tap menu, plus the "lost the TV" and loading covers. The TV reads whatever menu it is
    showing and sends it here, so every game gets the same clean settings list.
    TV -> phone: {couchMenu: null | {p1, leader, open, title, items: [{id, label, on}], extra: [...]}}
-   Phone -> TV: {couchMenuPick: id | 'back'} */
+   Phone -> TV: {couchMenuPick: id | 'back', at?: choice}; an item with options and at is a setting. */
 export function installHostMenu({send, neutral, buzz, lobby}) {
   const style = document.createElement('style');
   style.textContent = `
@@ -16,8 +16,13 @@ export function installHostMenu({send, neutral, buzz, lobby}) {
     .hm-list button { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; }
     .hm-list button b { color: #a9f0bf; text-align: right; }
     .hm-list button[aria-pressed="true"] { border-color: #a9f0bf; background: #1f3a37; }
-    .hm-list button.primary { background: #ffd166; border-color: #ffd166; color: #10131c; justify-content: center; text-align: center; grid-column: 1 / -1; font-size: 1.25rem; position: sticky; bottom: 0; }
+    .hm-foot button.primary { flex: 1.5; background: #ffd166; border-color: #ffd166; color: #10131c; font-size: 1.2rem; }
     .hm-list button:active, .hm-foot button:active { transform: scale(.97); }
+    .hm-setting { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .hm-sheet header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; padding-top: max(8px, env(safe-area-inset-top)); }
+    .hm-sheet header h2 { width: auto; max-width: none; margin: 0; font-size: 1.15rem; white-space: nowrap; }
+    .hm-setting > span { flex: 0 0 4.5rem; color: #ffd166; font-weight: 800; }
+    .hm-list .hm-setting button { justify-content: center; min-height: 40px; padding: 4px 10px; font-size: .85rem; }
     .hm-foot { display: flex; gap: 10px; padding: 10px 16px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid #2c3350; }
     .hm-foot button { flex: 1; }
     .hm-cover { position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: #10131cf5; color: #fff; font: 800 1.2rem system-ui, sans-serif; }
@@ -54,9 +59,9 @@ export function installHostMenu({send, neutral, buzz, lobby}) {
 
   let menu = null, hidden = lobby, drawn = '', wasOpen = false;
 
-  function pick(id) {
+  function pick(id, at) {
     buzz([15]);
-    send({couchMenuPick: id});
+    send({couchMenuPick: id, ...(at !== undefined && {at})});
   }
 
   function render() {
@@ -78,14 +83,29 @@ export function installHostMenu({send, neutral, buzz, lobby}) {
     if (key === drawn) return;
     drawn = key;
     const top = list.scrollTop;
-    list.replaceChildren(...[...menu.items, ...menu.extra].map(item => {
+    const nodes = [...menu.items, ...menu.extra].map(item => {
+      if (item.options) {
+        const row = make('div', 'hm-setting');
+        row.setAttribute('role', 'group');
+        row.setAttribute('aria-label', item.label);
+        row.append(make('span', '', item.label), ...item.options.map((option, at) => {
+          const choice = tapButton(option, () => pick(item.id, at));
+          choice.setAttribute('aria-pressed', String(at === item.at));
+          return choice;
+        }));
+        return row;
+      }
       const node = tapButton('', () => pick(item.id), item.main ? 'primary' : '');
       const [name, value] = item.label.split(/:\s(.+)/);
       node.append(make('span', '', name));
       if (value) node.append(make('b', '', value));
       if (item.on !== undefined) node.setAttribute('aria-pressed', String(item.on));
       return node;
-    }));
+    });
+    // The go button sits in the bottom bar, always in reach and never on top of a setting.
+    const go = node => node.classList.contains('primary');
+    list.replaceChildren(...nodes.filter(node => !go(node)));
+    foot.replaceChildren(...nodes.filter(go), hide, back);
     if (!menu.items.length && !menu.extra.length) list.append(make('p', '', 'No settings on screen right now.'));
     list.scrollTop = top;
   }

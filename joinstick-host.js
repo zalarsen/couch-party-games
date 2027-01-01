@@ -232,7 +232,7 @@
     if (data.couchMenuPick !== undefined) {
       if (slot !== leader()) return;
       if (data.couchMenuPick === 'back') room.backToLobby?.();
-      else menu.pick(data.couchMenuPick);
+      else menu.pick(data.couchMenuPick, data.at);
       return;
     }
     const now = performance.now();
@@ -346,6 +346,9 @@ function createMenuMirror(doc) {
     let label = name.trim().replace(/\s*\n\s*/g, ' · ').slice(0, 60);
     if (node.tagName === 'SELECT') label = `${label.split(' · ')[0]}: ${node.selectedOptions[0]?.text ?? ''}`;
     const pressed = node.type === 'checkbox' || node.type === 'radio' ? node.checked : node.getAttribute('aria-pressed');
+    // A setting that lists its choices (data-options, data-at) is sent whole, so the phone can offer each one.
+    const {options, at} = node.dataset;
+    if (options) return {id, label: label.split(/: | · /)[0], options: JSON.parse(options), at: Number(at)};
     return {id, label, ...(pressed !== null && pressed !== undefined && {on: pressed === true || pressed === 'true'})};
   };
   return {
@@ -368,9 +371,15 @@ function createMenuMirror(doc) {
       items.sort((a, b) => Number(Boolean(a.main)) - Number(Boolean(b.main)));
       return {open: items.length > 0, title: heading, items, extra};
     },
-    pick(id) {
+    pick(id, choice) {
       const node = current.get(id);
       if (!node?.isConnected || node.disabled || !visible(node)) return;
+      if (node.dataset.options) {   // the game's button only steps forward, so press it up to the chosen one
+        const count = JSON.parse(node.dataset.options).length;
+        if (!Number.isInteger(choice) || choice < 0 || choice >= count) return;
+        for (let presses = (choice - node.dataset.at + count) % count; presses > 0; presses--) node.click();
+        return;
+      }
       if (node.tagName === 'SELECT') {
         node.selectedIndex = (node.selectedIndex + 1) % node.options.length;
         node.dispatchEvent(new Event('input', {bubbles: true}));

@@ -97,6 +97,9 @@
   function options() {
     updateGameText($('#rounds'), `Rounds: ${rounds}`);
     updateGameText($('#heat'), `Lava: ${heat[0].toUpperCase() + heat.slice(1)}`);
+    // Lets player 1's phone list every choice.
+    for (const [selector, list, now] of [['#rounds', ROUNDS, rounds], ['#heat', HEATS, heat]])
+      Object.assign($(selector).dataset, {options: JSON.stringify(list.map(x => String(x)[0].toUpperCase() + String(x).slice(1))), at: list.indexOf(now)});
   }
 
   // ---------- starting a match ----------

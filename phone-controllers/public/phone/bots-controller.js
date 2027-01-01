@@ -1,7 +1,7 @@
 /* Bolt Bucket Brawl on the phone: tap a card to draft it, see the part in your hand and choose which button
    fires it, and in the brawl every button wears the picture and name of what it sets off.
    Parts are drawn with the game's own art.js. Host -> phone: see lens() in Bolt Bucket Brawl/game.js.
-   Phone -> host: {bots: {pick: slot} | {key: button} | {drop: [bench, cell]}}. */
+   Phone -> host: {bots: {pick: slot} | {key: button} | {drop: [bench, cell]} | {take: queued} | {turn} | {toss}}. */
 export async function installBotsPhone({actions, setActionLabel, send, buzz}) {
   const folder = '../Bolt%20Bucket%20Brawl/', version = new URL(import.meta.url).search;
   await Promise.all(['sim.js', 'art.js'].map(file => new Promise((resolve, reject) => {
@@ -46,9 +46,10 @@ export async function installBotsPhone({actions, setActionLabel, send, buzz}) {
     ${G} #actions { grid-area: 1 / 3; --face-size: clamp(60px, min(13.5cqw, calc(var(--play-height) / 2.65)), 124px); }
     ${G} #hint { display: none; }
     ${G} #bots { grid-area: 1 / 2; align-self: stretch; display: grid; align-content: start; justify-items: center; gap: 5px; min-width: 0; max-height: var(--play-height); overflow-y: auto; text-align: center; }
-    ${G}[data-bots="draft"] #controls { grid-template-columns: minmax(0, 1fr); }
-    ${G}[data-bots="draft"] :is(#movement, #actions) { display: none; }
-    ${G}[data-bots="draft"] #bots { grid-area: 1 / 1; }
+    ${G}:is([data-bots="draft"], [data-bots="place"]) #controls { grid-template-columns: minmax(0, 1fr); }
+    ${G}:is([data-bots="draft"], [data-bots="place"]) :is(#movement, #actions) { display: none; }
+    ${G}:is([data-bots="draft"], [data-bots="place"]) #bots { grid-area: 1 / 1; }
+    ${G}[data-bots="place"] #bots:has(.side) { grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); gap: 8px; }
     #bots h2 { margin: 0; font-size: 1.05rem; line-height: 1.2; }
     #bots p { margin: 0; font-size: .76rem; line-height: 1.2; color: var(--muted); }
     #bots .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; width: 100%; }
@@ -60,15 +61,18 @@ export async function installBotsPhone({actions, setActionLabel, send, buzz}) {
     #bots .stat b { color: #ffc933; letter-spacing: 1px; }
     #bots .take { min-height: 40px; padding: 6px 16px; border-radius: 99px; border: 0; background: #ffc933; color: #1a1220; font: 900 .95rem system-ui; flex: none; }
     ${G}[data-bots="draft"] #bots { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    #bots .side { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
+    #bots .side { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding-top: 4px; }
     #bots .card.gone { visibility: hidden; }
     #bots .card.aim { box-shadow: 0 0 0 3px #fff; }
     #bots .keys button { width: 44px; height: 44px; border-radius: 50%; border: 3px solid #1a1220; color: #fff; font: 900 1.1rem system-ui; opacity: .45; text-shadow: 0 1px 2px #000; }
     #bots .keys button[aria-pressed="true"] { opacity: 1; box-shadow: 0 0 0 3px #fff; }
-    #bots .drag { display: grid; justify-items: center; gap: 4px; width: min(100%, calc((var(--play-height) - 46px) * 1.35)); touch-action: none; user-select: none; -webkit-user-select: none; flex: none; }
-    #bots .held { display: flex; align-items: center; gap: 6px; font: 800 .72rem system-ui; color: var(--muted); cursor: grab; }
-    #bots .held img { width: 34px; height: 34px; border: 3px solid var(--tier); border-radius: 10px; background: #241a3a; }
-    #bots .bench { display: grid; grid-template-columns: repeat(${COLS}, minmax(0, 1fr)); gap: 2px; width: 100%; }
+    #bots .item { width: 52px; height: 52px; padding: 3px; border: 3px solid var(--tier); border-radius: 12px; background: #241a3a; opacity: .55; touch-action: none; }
+    #bots .item[aria-pressed="true"] { opacity: 1; outline: 3px solid #fff; cursor: grab; }
+    #bots .item img { width: 100%; height: 100%; pointer-events: none; }
+    #bots .tools button { min-height: 40px; padding: 6px 18px; border-radius: 99px; border: 2px solid #ffc933; background: #241a3a; color: #fff6e0; font: 900 .85rem system-ui; }
+    #bots button:disabled { opacity: .25; }
+    #bots .bench { display: grid; grid-template-columns: repeat(${COLS}, minmax(0, 1fr)); gap: 3px; width: min(100%, calc((var(--play-height) - 8px) * 1.4)); touch-action: none; user-select: none; -webkit-user-select: none; }
+    #bots .tabs + .bench { width: min(100%, calc((var(--play-height) - 44px) * 1.4)); }
     #bots .cell { width: 100%; height: auto; aspect-ratio: 1; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 2px solid transparent; border-radius: 6px; background: #2e2550; }
     #bots .cell img { display: block; width: 100%; height: 100%; pointer-events: none; }
     #bots .cell.ok { border-color: #4fe0a0; }
@@ -181,7 +185,7 @@ export async function installBotsPhone({actions, setActionLabel, send, buzz}) {
       el('div', {className: 'row'}, ...info.tray.map(mini))), el('div', {className: 'side'}, ...panel)];
   }
 
-  // The bench on the phone: drag the part onto a cell (or just tap the cell).
+  // The bench on the phone: tap a part then a square, or drag it there.
   let tab = null, held = null, dragging = false;
   function workshop(info) {
     const [type, tier, boosted] = info.held, shape = PIECES[type];
@@ -204,9 +208,16 @@ export async function installBotsPhone({actions, setActionLabel, send, buzz}) {
       node.addEventListener('click', event => { if (!event.detail && bench.ok.includes(i)) send({bots: {drop: [bench.m, i]}}); });
       return node;
     });
-    const chip = el('div', {className: 'held'}, shine(tiered(image(type), tier), boosted), el('span', {textContent: `${nameOf(type, boosted)}: drag onto a green square`}));
-    if (shape.turns) chip.firstChild.style.transform = turned(info.dir);
-    const zone = el('div', {className: 'drag'}, chip, el('div', {className: 'bench'}, ...cells));
+    const zone = el('div', {className: 'bench'}, ...cells);
+    // The part in hand is lit; tap any other to swap to it.
+    const items = [info.held, ...info.queue].map(([part, rarity, mega], n) => {
+      const node = shine(tiered(el('button', {type: 'button', className: 'item'}, image(part)), rarity), mega);
+      node.setAttribute('aria-label', nameOf(part, mega));
+      node.setAttribute('aria-pressed', n === 0);
+      if (n === 0 && shape.turns) node.firstChild.style.transform = turned(info.dir);
+      if (n) node.addEventListener('click', () => { buzz(8); send({bots: {take: n - 1}}); });
+      return node;
+    });
     let over = null;
     const aim = event => {
       const next = document.elementFromPoint(event.clientX, event.clientY)?.closest('#bots .cell') ?? null;
@@ -219,44 +230,44 @@ export async function installBotsPhone({actions, setActionLabel, send, buzz}) {
       over?.classList.remove('over');
       if (latest) update(latest);   // anything that changed mid-drag
     };
-    zone.addEventListener('pointerdown', event => { if (event.button !== 0 || dragging) return; dragging = event.pointerId; zone.setPointerCapture(event.pointerId); aim(event); });
-    zone.addEventListener('pointermove', event => { if (event.pointerId === dragging) aim(event); });
-    zone.addEventListener('pointerup', event => {
-      if (event.pointerId !== dragging) return;
-      aim(event);
-      if (over) { buzz(12); send({bots: {drop: [bench.m, Number(over.dataset.cell)]}}); }
-      end();
-    });
-    zone.addEventListener('pointercancel', event => { if (event.pointerId === dragging) end(); });
+    // Both the bench and the part in hand start a drag; letting go over a square bolts it there.
+    for (const source of [zone, items[0]]) {
+      source.addEventListener('pointerdown', event => { if (event.button !== 0 || dragging) return; dragging = event.pointerId; source.setPointerCapture(event.pointerId); aim(event); });
+      source.addEventListener('pointermove', event => { if (event.pointerId === dragging) aim(event); });
+      source.addEventListener('pointerup', event => {
+        if (event.pointerId !== dragging) return;
+        aim(event);
+        if (over) { buzz(12); send({bots: {drop: [bench.m, Number(over.dataset.cell)]}}); }
+        end();
+      });
+      source.addEventListener('pointercancel', event => { if (event.pointerId === dragging) end(); });
+    }
     const tabs = info.benches.length < 2 ? [] : [el('div', {className: 'row tabs'}, ...info.benches.map(b => {
       const node = el('button', {type: 'button', textContent: b.side === info.side ? b.name : `Sabotage ${b.name}`});
       node.setAttribute('aria-pressed', b === bench);
       node.addEventListener('click', () => { tab = b.m; root.replaceChildren(...place(info)); });
       return node;
     }))];
-    return [...tabs, zone];
+
+    const head = el('h2', {textContent: `${nameOf(type, boosted)} · ${rank(tier, boosted)}`});
+    head.style.color = art.TIER_COLORS[boosted ? 3 : tier];
+    // Which button fires it in the brawl. Greyed out for parts that have nothing to fire.
+    const keys = art.BUTTONS.map(([letter, color], key) => {
+      const node = el('button', {type: 'button', textContent: letter, disabled: !shape.fire});
+      node.style.background = color;
+      node.setAttribute('aria-pressed', Boolean(shape.fire) && key === info.key);
+      node.setAttribute('aria-label', `Fire it with ${letter}`);
+      node.addEventListener('click', () => send({bots: {key}}));
+      return node;
+    });
+    const act = (label, message, disabled) => el('button', {type: 'button', textContent: label, disabled, onclick: () => send({bots: message})});
+    return [el('div', {className: 'side'}, ...tabs, zone),
+      el('div', {className: 'side'}, el('div', {className: 'row'}, ...items), head, note(shape.text),
+        el('div', {className: 'row keys'}, ...keys), el('div', {className: 'row tools'}, act('Turn', {turn: 1}, !shape.turns), act('Toss', {toss: 1})))];
   }
 
   function place(info) {
-    if (!info.held) return [title('All bolted on!'), note('Look at the TV.')];
-    const [type, tier, boosted] = info.held, spec = PIECES[type];
-    const head = el('h2', {textContent: `${nameOf(type, boosted)} · ${rank(tier, boosted)}`});
-    head.style.color = art.TIER_COLORS[boosted ? 3 : tier];
-    const nodes = [...workshop(info), head];
-    if (spec.fire) {
-      const keys = art.BUTTONS.map(([letter, color], key) => {
-        const node = el('button', {type: 'button', textContent: letter});
-        node.style.background = color;
-        node.setAttribute('aria-pressed', key === info.key);
-        node.setAttribute('aria-label', `Fire it with ${letter}`);
-        node.addEventListener('click', () => send({bots: {key}}));
-        return node;
-      });
-      nodes.push(note('Which button fires it?'), el('div', {className: 'row keys'}, ...keys));
-    }
-    if (info.queue.length) nodes.push(el('div', {className: 'row'}, ...info.queue.map(mini)));
-    nodes.push(...facts(type, boosted));
-    return nodes;
+    return info.held ? workshop(info) : [title('All bolted on!'), note('Look at the TV.')];
   }
 
   let shown = '', last = null, turn = false, latest = null;
@@ -275,8 +286,7 @@ export async function installBotsPhone({actions, setActionLabel, send, buzz}) {
     if (info.phase === 'draft') root.replaceChildren(...draft(info));
     else if (info.phase === 'place') {
       root.replaceChildren(...place(info));
-      const spec = info.held && PIECES[info.held[0]];
-      faces(spec ? [['Bolt', info.held[0]], ['Toss'], [spec.turns ? 'Turn' : ''], [spec.fire ? 'Button' : '']] : []);
+      faces([]);
     } else if (info.phase === 'fight') {
       const loaded = info.buttons.map(list => {
         if (!list.length) return [''];

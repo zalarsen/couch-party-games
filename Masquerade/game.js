@@ -104,6 +104,9 @@
       const button = $('#options').children[i];
       button.classList.toggle('focus', i === row);
       button.querySelector('strong').textContent = setting.options[setting.at][1];
+      // Lets player 1's phone list every choice.
+      button.dataset.options = JSON.stringify(setting.options.map(option => String(option[1])));
+      button.dataset.at = setting.at;
     });
   }
   for (const [i, setting] of settings.entries()) {

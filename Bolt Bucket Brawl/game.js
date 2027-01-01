@@ -294,6 +294,18 @@
     p.x = 3; p.y = 2;
   }
 
+  // Swap the part in hand for one still waiting, so you can place them in any order.
+  function choose(p, n) {
+    const card = p.tray[n], held = p.hand;
+    if (!card || !held) return;
+    p.tray[n] = held;
+    p.hand = card;
+    if (!benchesFor(p).includes(p.bench)) p.bench = benchesFor(p)[0];
+    p.dir = facesLeft(p.bench) ? 2 : 0;
+    p.key = freeKey(p.seat.id);
+    sounds.play('move');
+  }
+
   function spots(p) {
     const list = [];
     for (const bench of benchesFor(p)) {
@@ -495,6 +507,9 @@
         bolt(p);
       }
     }
+    else if (mode === 'build' && p.hand && Number.isInteger(message.take)) choose(p, message.take);
+    else if (mode === 'build' && p.hand && message.turn && PIECES[p.hand.type].turns) { p.dir = (p.dir + 1) % 4; sounds.play('turn'); }
+    else if (mode === 'build' && p.hand && message.toss) { sounds.play('nope'); takeNext(p); }
     else if (mode === 'build' && p.hand && [0, 1, 2, 3].includes(message.key) && isGadget(p.hand.type)) { p.key = message.key; sounds.play('turn'); }
   });
 
@@ -706,7 +721,8 @@
     return {x: 800 - (columns * (CARD.w + CARD.gap) - CARD.gap) / 2 + (i % PER_ROW) * (CARD.w + CARD.gap), y: CARD.y + Math.floor(i / PER_ROW) * (CARD.h + CARD.gap)};
   };
   // Where each machine's bench sits while building.
-  const bench = m => machines.length > 2 ? {x: 35 + m * 390, y: 190, cell: 50} : {x: m ? 1036 : 60, y: 190, cell: 72};
+  const roomy = () => machines.length < 3 && pilots.length < 5;
+  const bench = m => machines.length > 2 ? {x: 35 + m * 390, y: 190, cell: 50} : roomy() ? {x: m ? 910 : 60, y: 190, cell: 90} : {x: m ? 1036 : 60, y: 190, cell: 72};
   const cellAt = (m, x, y) => { const b = bench(m); return {x: b.x + (x + .5) * b.cell, y: b.y + (y + .5) * b.cell}; };
 
   function backdrop() {
@@ -873,7 +889,7 @@
   // Where each builder's panel sits under the benches.
   const panelAt = i => {
     const perRow = Math.min(4, pilots.length), w = 384;
-    return {x: 800 - perRow * (w + 8) / 2 + (i % perRow) * (w + 8), y: (machines.length > 2 ? 562 : 640) + Math.floor(i / 4) * 128, w, h: 120};
+    return {x: 800 - perRow * (w + 8) / 2 + (i % perRow) * (w + 8), y: (machines.length > 2 ? 562 : roomy() ? 712 : 640) + Math.floor(i / 4) * 128, w, h: 120};
   };
 
   // Mouse or finger on the TV: drag a part from its builder's panel (or its ghost on a bench) onto a cell.
@@ -896,13 +912,19 @@
   canvas.addEventListener('pointerdown', event => {
     if (mode !== 'build' || paused || event.button !== 0) return;
     const {x, y} = pointAt(event);
+    if (drag?.armed) {   // the second click: put it here, or let go
+      if (drag.p.hand === drag.hand) { dragTo({x, y}); if (drag.over) { bolt(drag.p); drag = null; return; } }
+      drag = null;
+    }
     const p = pilots.find((p, i) => {
       if (p.seat.cpu || !p.hand) return false;
       const box = panelAt(i), ghost = cellAt(p.bench, p.x, p.y), half = bench(p.bench).cell / 2;
       return x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h || Math.abs(x - ghost.x) <= half && Math.abs(y - ghost.y) <= half;
     });
     if (!p) return;
-    drag = {p, hand: p.hand};
+    const box = panelAt(pilots.indexOf(p)), waiting = p.tray.findIndex((card, n) => Math.abs(x - (box.x + box.w - 24 - n * 34)) <= 17 && Math.abs(y - (box.y + 22)) <= 17);
+    if (waiting >= 0) choose(p, waiting);
+    drag = {p, hand: p.hand, from: {x, y}};
     canvas.setPointerCapture(event.pointerId);
     dragTo({x, y});
   });
@@ -910,7 +932,13 @@
   canvas.addEventListener('pointerup', event => {
     if (!drag) return;
     // Only if that part is still in hand: a button or the clock may have placed it meanwhile.
-    if (mode === 'build' && !paused && drag.p.hand === drag.hand) { dragTo(pointAt(event)); if (drag.over) bolt(drag.p); }
+    if (mode === 'build' && !paused && drag.p.hand === drag.hand) {
+      const point = pointAt(event);
+      // A click that never moved keeps the part picked up until the next click.
+      if (Math.hypot(point.x - drag.from.x, point.y - drag.from.y) < 12) { drag.armed = true; return; }
+      dragTo(point);
+      if (drag.over) bolt(drag.p);
+    }
     drag = null;
   });
   canvas.addEventListener('pointercancel', () => { drag = null; });
@@ -947,7 +975,7 @@
       text(p.seat.name, at.x, at.y - cell / 2 - 13, 14, p.seat.color);
     });
     if (drag && !drag.over && drag.p.hand === drag.hand) chip(drag.hand, drag.x, drag.y, 66);
-    text('DRAG it on, or STICK move + A bolt  ·  X turn  ·  Y pick fire button  ·  B toss', 800, 884, 17, '#c9bdf0');
+    text('CLICK a part, then a square (or drag it)  ·  gamepad: STICK + A, X turn, Y button, B toss', 800, 884, 17, '#c9bdf0');
     fx.draw();
     if (seconds - bannerAt < 1.2) drawBanner(440);
   }
@@ -994,6 +1022,10 @@
       const button = $('#settings').children[i];
       button.textContent = `${setting.label}: ${setting.key === 'parts' ? `${PARTS.length - off.size} of ${PARTS.length} on` : setting.options[setting.at][1]}`;
       button.classList.toggle('focus', i === row);
+      if (setting.key === 'parts') return;   // it opens a screen, not a list
+      // Lets player 1's phone list every choice.
+      button.dataset.options = JSON.stringify(setting.options.map(option => String(option[1])));
+      button.dataset.at = setting.at;
     });
     $('#teams').classList.toggle('coop', ['boss', 'ffa'].includes(chosen('mode')));
   }
