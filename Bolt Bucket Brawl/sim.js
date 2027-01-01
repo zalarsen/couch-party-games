@@ -71,6 +71,68 @@
     cloud:   {name: 'Pet Storm Cloud', kind: 'weapon', hp: 55, mass: .7, fire: 8, weight: 3, text: 'FIRE: three bolts from above'},
     ghost:   {name: 'Bedsheet Ghost', kind: 'body', hp: 60, mass: .6, fire: 8, weight: 3, text: 'FIRE: drive right through them, haunting'},
     reverse: {name: 'Reverse Card', kind: 'body', hp: 70, mass: .8, fire: 11, weight: 3, text: 'FIRE: your damage goes back to them'},
+    // ---- Common ----
+    mattress: {name: 'Old Mattress', kind: 'body', hp: 120, mass: 1.2, weight: 3, text: 'Softens crashes for it and its neighbours'},
+    bubblewrap: {name: 'Bubble Wrap', kind: 'body', hp: 60, mass: 0.6, weight: 3, text: 'Six bubbles soak six hits'},
+    trolley: {name: 'Wonky Trolley Wheel', kind: 'move', hp: 110, mass: 1, weight: 4, r: .5, speed: 13, text: 'Quick and strong. Veers when it squeaks'},
+    umbrella: {name: 'Umbrella', kind: 'body', hp: 90, mass: 0.5, weight: 3, text: 'Fall slowly. Sky junk bounces off'},
+    stabiliser: {name: 'Training Wheels', kind: 'move', hp: 100, mass: 0.8, weight: 3, r: .32, text: 'Keeps your bot the right way up'},
+    paintballoon: {name: 'Paint Balloon', kind: 'weapon', hp: 60, mass: 0.8, weight: 4, turns: true, aim: true, fire: 4, text: 'FIRE: painted parts take 50% more'},
+    lunch: {name: 'Packed Lunch', kind: 'body', hp: 80, mass: 0.8, weight: 3, fire: 1, once: true, text: 'FIRE once: your core eats, +45 health'},
+    whoopee: {name: 'Whoopee Cushion', kind: 'body', hp: 90, mass: 0.6, weight: 3, text: 'Ram it: a stink that slows them'},
+    parkingboot: {name: 'Parking Boot', kind: 'junk', hp: 90, mass: 1.4, weight: 3, any: true, text: 'Clamps touching wheels. Either bot'},
+    boatanchor: {name: 'Boat Anchor', kind: 'move', hp: 150, mass: 2.2, weight: 3, fire: 5, text: 'FIRE: nothing can move your bot'},
+    gnome: {name: 'Garden Gnome', kind: 'body', hp: 130, mass: 0.9, weight: 3, text: 'Enemy gadgets go for him first'},
+    extinguisher: {name: 'Fire Extinguisher', kind: 'body', hp: 90, mass: 1, weight: 3, fire: 6, text: 'FIRE: washes every bad effect off'},
+    sandbag: {name: 'Leaky Sandbag', kind: 'body', hp: 190, mass: 6, weight: 3, text: 'Very heavy, then leaks to nothing'},
+    tape: {name: 'Duct Tape', kind: 'body', hp: 70, mass: 0.5, weight: 3, text: 'Saves one neighbour from breaking'},
+    // ---- Rare ----
+    crate: {name: 'Mystery Crate', kind: 'body', hp: 80, mass: 1, weight: 3, text: 'Bursts into a random part'},
+    airhorn: {name: 'Air Horn', kind: 'weapon', hp: 65, mass: 0.8, weight: 3, fire: 8, text: 'FIRE: they panic and steer backwards'},
+    hamster: {name: 'Hamster Wheel', kind: 'move', hp: 110, mass: 1.2, weight: 4, r: .62, speed: 8, text: 'Faster the longer it rolls one way'},
+    racket: {name: 'Tennis Racket', kind: 'weapon', hp: 90, mass: 0.9, weight: 3, turns: true, fire: 2.5, text: 'FIRE: swat shots back at them'},
+    espresso: {name: 'Double Espresso', kind: 'move', hp: 70, mass: 0.6, weight: 3, fire: 8, text: 'FIRE: wheels go wild, then crash'},
+    mousetrap: {name: 'Giant Mousetrap', kind: 'weapon', hp: 100, mass: 1.2, weight: 3, text: 'Snaps the first thing that touches it'},
+    vacuum: {name: 'Angry Vacuum', kind: 'weapon', hp: 90, mass: 1.3, weight: 3, turns: true, aim: true, fire: 4, text: 'Eats shots. FIRE: spits them back'},
+    sock: {name: 'Woolly Sock', kind: 'weapon', hp: 70, mass: 0.5, weight: 3, text: 'Drive to charge, then zap on touch'},
+    trampoline: {name: 'Trampoline', kind: 'move', hp: 80, mass: 1, weight: 3, fire: 8, text: 'FIRE: a floor pad that bounces all'},
+    recycler: {name: 'Recycling Bin', kind: 'body', hp: 110, mass: 1.1, weight: 3, text: 'Anything breaking nearby mends you'},
+    pepper: {name: 'Pepper Shaker', kind: 'weapon', hp: 65, mass: 0.8, weight: 3, fire: 8, text: 'FIRE: sneezes waste their gadgets'},
+    ejector: {name: 'Ejector Seat', kind: 'move', hp: 90, mass: 1, weight: 3, text: 'Flings you clear when your core is low'},
+    windup: {name: 'Wind-Up Key', kind: 'move', hp: 80, mass: 0.7, weight: 3, fire: 2, text: 'FIRE: dash. Wait longer, go further'},
+    kickme: {name: 'Kick Me Sign', kind: 'junk', hp: 60, mass: 0.3, weight: 3, any: true, text: 'Gets knocked twice as far. Either bot'},
+    dice: {name: 'Novelty Dice', kind: 'weapon', hp: 70, mass: 0.7, weight: 3, fire: 5, text: 'FIRE: roll it. 1 hurts, 6 is huge'},
+    // ---- Epic ----
+    gum: {name: 'Bubble Gum', kind: 'body', hp: 70, mass: 0.5, weight: 3, fire: 7, text: 'FIRE: sticks your last lost part back'},
+    helium: {name: 'Helium Hose', kind: 'weapon', hp: 70, mass: 0.9, weight: 3, turns: true, aim: true, fire: 6, text: 'FIRE: make them light and squeaky'},
+    voodoo: {name: 'Voodoo Doll', kind: 'weapon', hp: 60, mass: 0.5, weight: 3, fire: 9, text: 'FIRE: their hits reach their core'},
+    present: {name: 'Ticking Present', kind: 'weapon', hp: 80, mass: 1, weight: 3, turns: true, aim: true, fire: 7, text: 'FIRE: a bomb that passes on by touch'},
+    bricks: {name: 'Brick Layer', kind: 'body', hp: 120, mass: 1.6, weight: 3, turns: true, fire: 8, text: 'FIRE: build a wall in front'},
+    snowglobe: {name: 'Snow Globe', kind: 'weapon', hp: 70, mass: 0.9, weight: 3, fire: 10, text: 'FIRE: arena turns icy or moony'},
+    opera: {name: 'Opera Singer', kind: 'weapon', hp: 80, mass: 1.3, weight: 3, fire: 7, text: 'FIRE: shatters badly hurt parts'},
+    piggy: {name: 'Piggy Bank', kind: 'weapon', hp: 90, mass: 1.2, weight: 3, turns: true, aim: true, fire: 5, text: 'FIRE: spend damage dealt as coins'},
+    dryer: {name: 'Tumble Dryer', kind: 'move', hp: 130, mass: 1.4, weight: 3, fire: 6, text: 'FIRE: spin! Your edges hit hard'},
+    porcupine: {name: 'Porcupine', kind: 'body', hp: 140, mass: 1.1, weight: 3, text: 'Shoots quills as it gets hurt'},
+    treadmill: {name: 'Runaway Treadmill', kind: 'move', hp: 90, mass: 1.3, weight: 3, turns: true, fire: 8, text: 'FIRE: a belt that carries everyone'},
+    crashdummy: {name: 'Crash Test Dummy', kind: 'body', hp: 160, mass: 1.2, weight: 3, text: 'Takes half the hits on your core'},
+    jackbox: {name: 'Jack-in-the-Box', kind: 'weapon', hp: 90, mass: 1.1, weight: 3, text: 'Pops out at them when it feels like it'},
+    // ---- Legendary ----
+    copier: {name: 'Photocopier', kind: 'weapon', hp: 90, mass: 1.5, weight: 3, fire: 5, text: 'FIRE: their last gadget, but yours'},
+    portals: {name: 'Pair of Portals', kind: 'move', hp: 80, mass: 0.9, weight: 3, fire: 10, text: 'FIRE: a door behind them'},
+    cat: {name: 'Nine Lives Cat', kind: 'body', hp: 80, mass: 0.7, weight: 3, text: 'Your core comes back once'},
+    remote: {name: 'Stolen Remote', kind: 'weapon', hp: 60, mass: 0.5, weight: 3, fire: 9, text: 'FIRE: your stick drives them'},
+    wand: {name: 'Magic Wand', kind: 'weapon', hp: 60, mass: 0.5, weight: 3, fire: 8, text: 'FIRE: their gadget is now a chicken'},
+    pausebutton: {name: 'Pause Button', kind: 'weapon', hp: 70, mass: 0.8, weight: 3, fire: 10, text: 'FIRE: everything else freezes in time'},
+    scales: {name: 'Scales of Justice', kind: 'weapon', hp: 80, mass: 1, weight: 3, fire: 1, once: true, text: 'FIRE once: core health evens out'},
+    redbutton: {name: 'Big Red Button', kind: 'weapon', hp: 70, mass: 0.9, weight: 3, fire: 1, once: true, text: 'FIRE once: DO NOT PRESS'},
+    // Things the parts above throw or leave behind.
+    splat:   {name: 'Paint', hp: 9999, mass: .6, r: .3, weight: 0},
+    gas:     {name: 'Helium', hp: 9999, mass: .3, r: .32, weight: 0},
+    gift:    {name: 'Present', hp: 9999, mass: .9, r: .36, weight: 0},
+    coin:    {name: 'Coin', hp: 9999, mass: .5, r: .22, weight: 0},
+    junk:    {name: 'Junk', hp: 9999, mass: .6, r: .24, weight: 0},
+    quill:   {name: 'Quill', hp: 9999, mass: .2, r: .16, weight: 0},
+    brick:   {name: 'Brick', hp: 60, mass: 2, weight: 0},
     kernel:  {name: 'Kernel', hp: 9999, mass: .25, r: .2, weight: 0},
     nana:    {name: 'Banana', hp: 9999, mass: .9, r: .4, weight: 0},
     bowl:    {name: 'Bowling Ball', hp: 9999, mass: 4, r: .62, weight: 0},
@@ -117,20 +179,21 @@
     {name: 'Epic', odds: 14},
     {name: 'Legendary', odds: 6},
   ];
-  ['frame armor wheel spike rocket balloon chicken wrench spring glove fan',
-    'monster saw flipper hammer shield bumper toolkit cactus battery bomb magnet propeller popcorn glue butter pinata clock slick studded',
-    'flail anvil cannon harpoon zapper flamer drill mine boombox bees disco banana bowling fangs goose jackhammer freezer firework glasscannon',
-    'laser blackhole flip swap duck raccoon cloud ghost reverse'].forEach((ids, tier) => { for (const id of ids.split(' ')) PIECES[id].tier = tier; });
+  ['frame armor wheel spike rocket balloon chicken wrench spring glove fan mattress bubblewrap trolley umbrella stabiliser paintballoon lunch whoopee parkingboot boatanchor gnome extinguisher sandbag tape',
+    'monster saw flipper hammer shield bumper toolkit cactus battery bomb magnet propeller popcorn glue butter pinata clock slick studded crate airhorn hamster racket espresso mousetrap vacuum sock trampoline recycler pepper ejector windup kickme dice',
+    'flail anvil cannon harpoon zapper flamer drill mine boombox bees disco banana bowling fangs goose jackhammer freezer firework glasscannon gum helium voodoo present bricks snowglobe opera piggy dryer porcupine treadmill crashdummy jackbox',
+    'laser blackhole flip swap duck raccoon cloud ghost reverse copier portals cat remote wand pausebutton scales redbutton'].forEach((ids, tier) => { for (const id of ids.split(' ')) PIECES[id].tier = tier; });
 
   // How hard each part hits, out of five; parts not listed don't.
   const PUNCH = {monster: 1, rocket: 1, spike: 4, saw: 4, glove: 2, flipper: 1, hammer: 5, flail: 4, bomb: 5, anvil: 1, cannon: 3, harpoon: 2, zapper: 3, bumper: 1, drill: 4, cactus: 2, flamer: 3, laser: 4, boombox: 1, mine: 3, bees: 3, blackhole: 4, flip: 3, duck: 5, raccoon: 4,
-    popcorn: 3, banana: 3, bowling: 5, freezer: 2, firework: 3, glue: 1, pinata: 2, fangs: 3, goose: 3, jackhammer: 4, cloud: 4, reverse: 2, studded: 2, glasscannon: 5};
+    popcorn: 3, banana: 3, bowling: 5, freezer: 2, firework: 3, glue: 1, pinata: 2, fangs: 3, goose: 3, jackhammer: 4, cloud: 4, reverse: 2, studded: 2, glasscannon: 5,
+    paintballoon: 1, mousetrap: 3, vacuum: 2, sock: 3, dice: 3, present: 4, piggy: 3, porcupine: 2, opera: 3, jackbox: 3, dryer: 3};
   // How hard each part hits, in words, for the draft.
   const HITS = {spike: 'Ram damage x4.5', saw: '70 damage a second', drill: '45 a second, 120 on armour', glove: '16 a punch', flipper: '8 a fling', hammer: '34 a swing',
     flail: 'Heavy swinging hits', bomb: '85 blast', cannon: '20 blast, on a fuse', harpoon: '10, then reels', zapper: '18 to up to 4 parts', flamer: '26 damage a second', laser: '24 down the line',
     boombox: '7 and a big shove', mine: '50 blast', popcorn: '9 a kernel, 5 kernels', banana: 'Hits out and back', bowling: 'Very heavy hit', freezer: '14 and a 1.6s freeze',
     firework: '16 blast, after lift-off', glasscannon: '30 blast, 4 missiles', cactus: '24 damage a second', studded: '35 damage a second', fangs: '34 a second, heals 20',
-    cloud: '22 a bolt, 3 bolts', jackhammer: '9 to every grounded part', pinata: '20 sting, heals 25', raccoon: 'Tears off a part', blackhole: '20 damage a second', goose: 'Pecks on every hop', bees: '5 a second to all'};
+    cloud: '22 a bolt, 3 bolts', paintballoon: 'Paint: +50% damage taken', mousetrap: '45 a snap', vacuum: '12 a lump', sock: 'Up to 40 a zap', dice: '18 to 60', present: '50 blast', piggy: 'Up to 60 in coins', porcupine: '10 a quill', opera: 'Finishes parts under 35%', jackbox: '40 a pop', dryer: 'Spinning edges hit x3', jackhammer: '9 to every grounded part', pinata: '20 sting, heals 25', raccoon: 'Tears off a part', blackhole: '20 damage a second', goose: 'Pecks on every hop', bees: '5 a second to all'};
   // A super rare part: more health, double damage and reload, plus its own madness in the fight.
   const toughness = (type, boosted) => boosted ? PIECES[type].kind === 'body' ? 3 : 2 : 1;
   const VOLLEY = ['cannon', 'popcorn', 'banana', 'bowling', 'firework', 'glasscannon', 'goose', 'mine', 'duck'];
@@ -143,7 +206,7 @@
     const bars = [['Tough', Math.max(1, bar(hp / 40))], ['Punch', bar((PUNCH[type] ?? 0) * (boosted ? 2 : 1))], ['Weight', Math.max(1, bar(spec.mass / 1.2))]];
     const facts = [`${hp} HP  ·  ${spec.mass} kg`, ...spec.speed ? [`Speed ${+(spec.speed * (boosted ? 1.35 : 1)).toFixed(1)}`] : [],
       ...HITS[type] ? [HITS[type] + (boosted ? '  (x2!)' : '')] : [], ...boosted && VOLLEY.includes(type) ? ['Fires three at once'] : []];
-    return {bars, facts, hp, use: spec.fire ? `Your button, every ${reload}s` : 'Works by itself'};
+    return {bars, facts, hp, use: spec.once ? boosted ? 'Your button, twice a fight' : 'Your button, once a fight' : spec.fire ? `Your button, every ${reload}s` : 'Works by itself'};
   }
 
   const at = (x, y) => y * COLS + x;
@@ -236,7 +299,7 @@
   // ---------- bodies ----------
   const makePart = (type, team, more) => {
     const spec = PIECES[type];
-    return {type, team, dir: 0, owner: null, gx: 0, gy: 0, lx: 0, ly: 0, x: 0, y: 0, m: spec.mass, r: spec.r ?? HALF, round: spec.r !== undefined,
+    return {type, team, dir: 0, owner: null, gx: 0, gy: 0, lx: 0, ly: 0, x: 0, y: 0, m: spec.mass, m0: spec.mass, r: spec.r ?? HALF, round: spec.r !== undefined,
       hp: spec.hp, max: spec.hp, tier: spec.tier ?? 0, boost: 1, ready: 0, thrust: 0, hurt: 0, swung: -9, ground: 0, spin: 0, ...more};
   };
 
@@ -250,7 +313,10 @@
     body.vx -= body.w * ry; body.vy += body.w * rx;
     let inertia = 0;
     for (const p of body.parts) { p.lx -= cx; p.ly -= cy; p.body = body; inertia += p.m * (p.lx * p.lx + p.ly * p.ly + 1 / 6); }
-    body.mass = mass; body.im = 1 / mass; body.ii = 1 / inertia;
+    body.mass = mass; body.im = body.fixed ? 0 : 1 / mass; body.ii = body.fixed ? 0 : 1 / inertia;
+    // Things a whole bot has because one of its parts does.
+    const worn = (type, strong, plain) => body.parts.reduce((most, p) => p.type === type && p.hp > 0 ? Math.max(most, p.super ? strong : plain) : most, 0);
+    body.kick = worn('kickme', 3, 2); body.brolly = worn('umbrella', 2, 1); body.stab = worn('stabiliser', 2, 1);
     pose(body);
   }
 
@@ -264,6 +330,7 @@
 
   // Force-and-distance in one: change the velocity of whatever is at (x, y) on a body.
   function impulse(body, x, y, jx, jy) {
+    if (body.kick && Math.hypot(jx, jy) * body.im > 1.5) { jx *= body.kick; jy *= body.kick; }
     body.vx += jx * body.im; body.vy += jy * body.im;
     body.w += ((x - body.x) * jy - (y - body.y) * jx) * body.ii;
   }
@@ -275,7 +342,7 @@
     const arena = ARENAS[options.arena ?? 'yard'], n = grids.length, w = n > 2 ? 48 : W, k = w / W;
     const sumo = options.arena === 'sumo';
     const state = {fan: options.fan ?? 1, time: 0, owed: 0, parts: [], bodies: [], ropes: [], w, walls: sumo ? [-4, w + 4] : [0, w], wallSpeed: 0, winner: null, over: false, events: [], dealt: {},
-      power: 1, sides: options.sides ?? grids.map((grid, i) => i),
+      power: 1, sides: options.sides ?? grids.map((grid, i) => i), opening: [], zones: [], lost: grids.map(() => []), taken: grids.map(() => 0), last: {},
       arena: options.arena ?? 'yard', chaos: options.chaos ?? null, gravity: GRAVITY * (arena.gravity ?? 1), grip: arena.grip ?? 1,
       floor: arena.floor ? [arena.floor[0], w - arena.floor[0]] : [-9, w + 9], random: options.random ?? Math.random, drop: 2,
       statics: (arena.statics ?? []).map(([x, y, r]) => ({x: x * k, y, r, round: true, bouncy: arena.bouncy}))};
@@ -291,7 +358,18 @@
       const top = FLOOR - Math.max(...used.map(i => Math.floor(i / COLS) + (PIECES[grid[i].type].r ?? HALF)));
       const parts = used.map(i => {
         const cell = grid[i], gx = i % COLS, gy = Math.floor(i / COLS);
-        return makePart(cell.type, team, {...cell.super && {super: true, boost: 2, m: PIECES[cell.type].mass * (cell.type === 'anvil' ? 2.5 : 1)}, dir: cell.dir, key: cell.key ?? 0, owner: cell.owner, gx, gy, lx: left + gx, ly: top + gy});
+        // A Mystery Crate turns into something else for this fight only; the bench keeps the crate.
+        let type = cell.type;
+        if (type === 'crate') {
+          const pool = Object.keys(PIECES).filter(id => PIECES[id].weight && PIECES[id].kind !== 'junk' && id !== 'crate' && id !== 'flail' && (cell.super ? PIECES[id].tier >= 2 : PIECES[id].tier < 3));
+          type = pool[Math.floor(state.random() * pool.length)];
+        }
+        const part = makePart(type, team, {...cell.super && {super: true, boost: 2, m: PIECES[type].mass * (type === 'anvil' ? 2.5 : 1)}, dir: cell.dir, key: cell.key ?? 0, owner: cell.owner, gx, gy, lx: left + gx, ly: top + gy});
+        part.m0 = part.m;
+        part.uses = cell.super ? 2 : 1;
+        if (type === 'bubblewrap') part.bubbles = cell.super ? 10 : 6;
+        if (cell.type === 'crate') state.opening.push({type: 'crate', part, x: 0, y: 0, passive: true, into: type});
+        return part;
       });
       for (const p of parts) p.hp = p.max = p.max * toughness(p.type, p.super) * (options.hp?.[team] ?? 1) * (p.type === 'core' ? options.core?.[team] ?? 1 : 1);
       const body = makeBody(parts, {main: true});
@@ -310,6 +388,8 @@
     });
     state.parts = state.bodies.flatMap(b => b.parts);
     if (state.chaos === 'beach') loose(state, 'beach', 0, w / 2, 6);
+    for (const e of state.opening) Object.assign(e, {x: e.part.x, y: e.part.y});
+    state.base = {gravity: state.gravity, grip: state.grip};
     return state;
   }
 
@@ -343,9 +423,13 @@
   // How squarely p's business end points at (x, y): 1 dead on, 0 sideways or behind.
   const aimed = (p, x, y) => Math.max(0, (Math.cos(facing(p)) * (x - p.x) + Math.sin(facing(p)) * (y - p.y)) / (Math.hypot(x - p.x, y - p.y) || 1));
 
-  const unhurt = {ball: true, shot: true, beach: true, trap: true, bigduck: true, kernel: true, nana: true, bowl: true, skyrocket: true, honker: true, missile: true};
+  const unhurt = {ball: true, shot: true, beach: true, trap: true, bigduck: true, kernel: true, nana: true, bowl: true, skyrocket: true, honker: true, missile: true, splat: true, gas: true, gift: true, coin: true, junk: true, quill: true};
   function damage(state, part, amount, x = part.x, y = part.y, by = null) {
-    if (part.hp <= 0 || amount <= 0 || state.over || unhurt[part.type] || part.body.shield > state.time) return;
+    if (part.hp <= 0 || amount <= 0 || state.over || unhurt[part.type] || part.wand || part.body.shield > state.time) return;
+    if (part.bubbles > 0) {   // a bubble takes the whole hit; a steady grind pops them one at a time
+      if (state.time >= (part.popAt ?? 0)) { part.bubbles--; part.popAt = state.time + .25; tell(state, part); }
+      return;
+    }
     if (part.body.reverse > state.time) {   // handed straight to the nearest foe instead
       const other = nearest(state, part, 99);
       if (other && !(other.body.reverse > state.time)) damage(state, other, amount / state.power);
@@ -353,11 +437,57 @@
     }
     amount *= state.power;
     if (state.chaos === 'glass') amount *= 2;
+    if (part.painted > state.time) amount *= part.paintX;
+    const body = part.body;
+    if (part.type === 'core' && body.main) {
+      const dummy = body.parts.find(q => q.type === 'crashdummy' && q.hp > 0);
+      if (dummy) {
+        const share = amount * (dummy.super ? .75 : .5);
+        amount -= share;
+        dummy.hp -= share;
+        if (dummy.hp <= 0) state.dirty = true;
+        if (!(dummy.thumbed > state.time)) { dummy.thumbed = state.time + 1.5; tell(state, dummy); }
+      }
+    }
+    // A voodoo doll passes what the rest of the bot takes on to its core.
+    if (body.voodoo?.until > state.time && part.type !== 'core' && body.main) {
+      const pin = body.voodoo;
+      body.voodoo = null;
+      damage(state, state.cores[part.team], amount * pin.share / state.power);
+      body.voodoo = pin;
+    }
+    state.taken[part.team] = (state.taken[part.team] ?? 0) + Math.max(0, Math.min(amount, part.hp));
     if (by !== null && by !== part.owner) state.dealt[by] = (state.dealt[by] ?? 0) + Math.min(amount, part.hp);
     part.hp -= amount;
     if (amount > 4) state.events.push({type: 'hit', part, amount, x, y});
     if (part.hp > 0) return;
+    if (part.type === 'core' && body.main) {
+      const cat = body.parts.find(q => q.type === 'cat' && q.hp > 0);
+      if (cat) {
+        part.hp = part.max * (cat.super ? .5 : .25);
+        tell(state, cat);
+        cat.hp = 0;
+        body.shield = state.time + 1;   // or the same crash takes the new life too
+        state.dirty = true;
+        return;
+      }
+    } else if (part.type !== 'tape' && body.main) {
+      const tape = body.parts.find(q => q.type === 'tape' && q.hp > 0 && q.uses > 0 && Math.abs(q.gx - part.gx) + Math.abs(q.gy - part.gy) === 1);
+      if (tape) {
+        tape.uses--;
+        if (!tape.uses) tape.used = true;
+        part.hp = part.max * (tape.super ? .5 : .25);
+        tell(state, tape);
+        return;
+      }
+    }
     state.dirty = true;
+    if (body.main && part.type !== 'core') state.lost[part.team].push(part);
+    for (const bin of state.parts) {
+      if (bin.type !== 'recycler' || bin === part || !attached(state, bin) || Math.hypot(bin.x - part.x, bin.y - part.y) > (bin.super ? 8 : 4)) continue;
+      const worst = bin.body.parts.filter(q => q.hp > 0 && q.hp < q.max).sort((a, b) => a.hp / a.max - b.hp / b.max)[0];
+      if (worst) { worst.hp = Math.min(worst.max, worst.hp + 30 * bin.boost); tell(state, bin, {tx: worst.x, ty: worst.y}); }
+    }
     state.events.push({type: part.type === 'bomb' ? 'boom' : 'break', part, x: part.x, y: part.y});
     const was = state.power;
     state.power = part.boost;
@@ -400,8 +530,9 @@
         for (const p of chunk) {
           for (const q of alive) if (!seen.has(q) && Math.abs(p.gx - q.gx) + Math.abs(p.gy - q.gy) === 1) { seen.add(q); chunk.push(q); }
         }
-        const piece = {...body, parts: chunk, main: body.main && chunk.includes(core)};
+        const piece = {...body, parts: chunk, main: body.main && chunk.includes(core), vx: body.vx, vy: body.vy};
         weigh(piece);
+        if (!piece.main && body.main) state.lost[body.team]?.push(...chunk.filter(p => p.type !== 'core'));
         if (!piece.main) { piece.vx += (piece.x - body.x) * 2; piece.vy -= 3; piece.w += (piece.x - body.x) * 2; }
         bodies.push(piece);
       }
@@ -421,12 +552,24 @@
       const d = Math.hypot(q.x - p.x, q.y - p.y);
       if (!allied(state, p.team, q.team) && q.body.main && d < range && (!cone || aimed(p, q.x, q.y) > cone)) { best = q; range = d; }
     }
-    return best;
+    // A gnome in range taunts: whatever picks its own target picks him.
+    const gnome = best && state.parts.find(q => q.type === 'gnome' && q.hp > 0 && q.body.main && !allied(state, p.team, q.team) && Math.hypot(q.x - p.x, q.y - p.y) < reach && (!cone || aimed(p, q.x, q.y) > cone));
+    if (gnome && gnome !== best) nag(state, gnome);
+    return gnome || best;
   }
 
-  function fire(state, p) {
-    const spec = PIECES[p.type];
-    if (!spec.fire || p.ready > state.time || !attached(state, p) || stunned(state, p.body) || p.body.jam > state.time) return;
+  // Something that flies off on its own, without bumping into the bot that sent it.
+  function fling(state, p, type, angle, speed, life, lift = 0, more = {}) {
+    const shot = loose(state, type, p.team, p.x + Math.cos(angle) * .9, p.y + Math.sin(angle) * .9 - .1, {from: p.body, until: state.time + life, born: state.time, ...more});
+    Object.assign(shot.parts[0], {owner: p.owner, boost: p.boost, super: p.super});
+    shot.vx = Math.cos(angle) * speed; shot.vy = Math.sin(angle) * speed - lift;
+    return shot;
+  }
+
+  function fire(state, p, cpu) {
+    const spec = PIECES[p.type], always = p.type === 'extinguisher';
+    if (!spec.fire || p.used || p.ready > state.time || !attached(state, p) || !always && (stunned(state, p.body) || p.body.jam > state.time)) return;
+    if (cpu && GADGETS[p.type]?.worth && !GADGETS[p.type].worth(state, p)) return;   // a CPU saves its one-shots
     const cells = p.body.parts.reduce((sum, q) => sum + (q.type === 'battery' ? 1 : 0), 0);
     p.ready = state.time + spec.fire / (1 + .6 * cells) / p.boost;
     p.swung = state.time;
@@ -435,11 +578,16 @@
     state.power = p.boost;
     for (const spread of p.super && VOLLEY.includes(p.type) ? [-.28, 0, .28] : [0]) act(state, p, spread, event);
     state.power = 1;
+    if (event.type === 'miss') return;
+    if (p.type !== 'copier') state.last[state.sides[p.team]] = p.type;
+    if (spec.once) { p.uses--; if (!p.uses) p.used = true; }
   }
 
   // What the button actually does; super parts do it for longer, harder or three at a time.
   function act(state, p, spread, event) {
     const angle = facing(p) + spread, ux = Math.cos(angle), uy = Math.sin(angle), body = p.body, long = p.super ? 1.8 : 1;
+    const own = GADGETS[p.type]?.press;
+    if (own) return void own(state, p, {angle, ux, uy, body, long, event, miss: () => { p.ready = state.time + .6; event.type = 'miss'; }});
     if (p.type === 'rocket') { p.thrust = state.time + .9 * long; return; }
     if (p.type === 'shield') { body.shield = state.time + 1.6 * long; return; }
     if (p.type === 'spring') {
@@ -460,13 +608,7 @@
     }
     if (p.type === 'drill') { p.bore = state.time + .9; body.vx += ux * 13 * (p.super ? 1.5 : 1); body.vy += uy * 9 - 3; return; }
     if (p.type === 'cloud') { p.storm = {left: p.super ? 8 : 3, next: state.time + .35}; return; }
-    // Something that flies off on its own, without bumping into the bot that sent it.
-    const launch = (type, angle, speed, life, lift = 0, more = {}) => {
-      const shot = loose(state, type, p.team, p.x + Math.cos(angle) * .9, p.y + Math.sin(angle) * .9 - .1, {from: body, until: state.time + life, born: state.time, ...more});
-      Object.assign(shot.parts[0], {owner: p.owner, boost: p.boost, super: p.super});
-      shot.vx = Math.cos(angle) * speed; shot.vy = Math.sin(angle) * speed - lift;
-      return shot;
-    };
+    const launch = (...shot) => fling(state, p, ...shot);
     if (p.type === 'popcorn') {
       for (const spread of [-.3, -.15, 0, .15, .3]) launch('kernel', angle + spread, 24 + spread * 6, .8, 2);
       impulse(body, p.x, p.y, -ux * 8, -uy * 8);
@@ -619,6 +761,364 @@
     if (p.type === 'hammer') impulse(body, p.x, p.y, 0, -3 * body.mass);   // the swing makes it hop
   }
 
+  // ---------- the newer gadgets ----------
+  // A part says what happened, for the TV: the event carries the part's own id, which is also its sound.
+  const tell = (state, part, more) => state.events.push({type: part.type, part, x: part.x, y: part.y, passive: true, ...more});
+  const nag = (state, part, every = 2) => { if (part && !(part.told > state.time)) { part.told = state.time + every; tell(state, part); } };
+  const enemies = (state, p) => state.bodies.filter(other => other.main && !allied(state, p.team, other.team));
+  const way = (state, p) => Math.sign(foe(state, p.team).x - p.x) || 1;
+  const front = p => Math.cos(facing(p)) >= 0 ? 1 : -1;
+  const share = core => Math.max(0, core.hp) / core.max;
+  // A mattress softens crashes for itself and whatever is bolted next to it.
+  const cushion = (state, p) => {
+    const soft = p.body.parts.find(q => q.type === 'mattress' && q.hp > 0 && Math.abs(q.gx - p.gx) + Math.abs(q.gy - p.gy) <= 1);
+    nag(state, soft);
+    return soft ? soft.super ? .2 : .4 : 1;
+  };
+  const BAD = ['slip', 'jam', 'stun', 'frozen', 'flip', 'glued', 'bees', 'voodoo', 'remote', 'panic', 'stink', 'sneeze', 'crash'];
+
+  // What a shot does to the first enemy part it meets.
+  const SHOTS = {
+    splat(state, a, b) { b.painted = state.time + (a.super ? 9 : 5); b.paintX = a.super ? 2 : 1.5; state.events.push({type: 'paint', x: b.x, y: b.y}); damage(state, b, 6, b.x, b.y, a.owner); },
+    gas(state, a, b) { for (const q of b.body.parts) q.lightUntil = state.time + (a.super ? 7 : 4); state.events.push({type: 'squeak', x: b.x, y: b.y}); },
+    gift(state, a, b) { b.gift = {at: state.time + 3.5, power: 50, boost: a.boost, hold: state.time + .4}; state.events.push({type: 'stuck', x: b.x, y: b.y}); },
+    coin(state, a, b, k) { damage(state, b, a.worth, k.x, k.y, a.owner); },
+    junk(state, a, b, k) { damage(state, b, 12, k.x, k.y, a.owner); },
+    quill(state, a, b, k) { damage(state, b, 10, k.x, k.y, a.owner); },
+  };
+
+  const GADGETS = {
+    sandbag: {
+      tick(state, p) {
+        p.full = Math.max(0, 1 - state.time / 12);
+        p.m0 = PIECES.sandbag.mass * (p.super ? 1.7 : 1) * Math.max(.05, Math.ceil(p.full * 20) / 20);
+        if (p.full > 0 && !(p.trail > state.time)) { p.trail = state.time + .35; tell(state, p); }
+      },
+    },
+    lunch: {
+      worth: (state, p) => share(state.cores[p.team]) < .6,
+      press(state, p) { const core = state.cores[p.team]; core.hp = Math.min(core.max, core.hp + 45 * p.boost); },
+    },
+    extinguisher: {
+      worth: (state, p) => BAD.some(k => p.body[k] > state.time || p.body[k]?.until > state.time) || p.body.parts.some(q => q.fuse || q.gift),
+      press(state, p, {body}) {
+        for (const key of BAD) body[key] = 0;
+        for (const q of body.parts) Object.assign(q, {fuse: null, gift: null, painted: 0, lightUntil: 0});
+        state.ropes = state.ropes.filter(rope => rope.to.body !== body || allied(state, rope.from.team, p.team));
+        if (p.super) body.shield = state.time + 1.2;
+      },
+    },
+    boatanchor: {press(state, p, {body, long}) { body.anchored = state.time + 1.5 * long; }},
+    paintballoon: {press(state, p, {angle}) { fling(state, p, 'splat', angle, 16, 1.4, .5); }},
+    airhorn: {press(state, p) { for (const other of enemies(state, p)) other.panic = state.time + (p.super ? 2.8 : 1.8); }},
+    racket: {
+      press(state, p, {long}) { p.swat = state.time + .5 * long; },
+      tick(state, p, body) {
+        if (!(p.swat > state.time)) return;
+        for (const shot of state.bodies) {
+          if (shot.main || shot.fixed || shot.anchor || shot.swatted === p.swat || !shot.parts[0] || !unhurt[shot.parts[0].type] && !shot.meteor) continue;
+          const it = shot.parts[0];
+          if (allied(state, p.team, it.team) && !shot.meteor || Math.hypot(it.x - p.x, it.y - p.y) > (p.super ? 3.8 : 2.6)) continue;
+          const sender = shot.from?.main ? shot.from : nearest(state, p, 99)?.body;
+          const dx = (sender?.x ?? p.x + way(state, p) * 8) - shot.x, dy = (sender?.y ?? p.y) - shot.y, d = Math.hypot(dx, dy) || 1;
+          Object.assign(shot, {vx: dx / d * 24, vy: dy / d * 24 - 2, from: body, team: p.team, swatted: p.swat, born: state.time, until: state.time + 2, home: p});
+          Object.assign(it, {team: p.team, owner: p.owner, boost: p.boost});
+          tell(state, p);
+        }
+      },
+    },
+    espresso: {press(state, p, {body, long}) { body.wired = state.time + 3 * long; body.crash = body.wired + 1; }},
+    mousetrap: {
+      touch(state, a, b, k) {
+        if (!b.body.main || a.ready > state.time) return;
+        a.ready = state.time + 5 / a.boost;
+        a.swung = state.time;
+        tell(state, a);
+        damage(state, b, 45, k.x, k.y, a.owner);
+      },
+    },
+    vacuum: {
+      tick(state, p, body) {
+        const ux = Math.cos(facing(p)), uy = Math.sin(facing(p)), range = p.super ? 8 : 5.5;
+        for (const other of state.bodies) {
+          if (other === body || other.main || other.fixed || other.anchor || other.from === body) continue;
+          const d = Math.hypot(other.x - p.x, other.y - p.y);
+          if (d > range || ((other.x - p.x) * ux + (other.y - p.y) * uy) / (d || 1) < .5) continue;
+          // Bleed off its speed and drag it into the nozzle.
+          other.vx += ((p.x - other.x) / (d || 1) * 240 - other.vx * 8) * SUB; other.vy += ((p.y - other.y) / (d || 1) * 240 - other.vy * 8 - state.gravity) * SUB;
+          if (d > 1.9) continue;
+          for (const q of other.parts) q.hp = 0;
+          state.dirty = true;
+          p.stored = Math.min(5, (p.stored ?? 0) + 1);
+          tell(state, p);
+        }
+      },
+      press(state, p, {angle}) {
+        const n = 1 + (p.stored ?? 0) * (p.super ? 2 : 1);
+        for (let i = 0; i < n; i++) fling(state, p, 'junk', angle + (i - (n - 1) / 2) * .11, 22, 1.2, 2);
+        p.stored = 0;
+      },
+    },
+    sock: {
+      tick(state, p, body) { p.charge = Math.min(1, (p.charge ?? 0) + Math.abs(body.vx) * SUB / 12); },
+      touch(state, a, b, k) {
+        if (!b.body.main || !(a.charge > .35) || a.ready > state.time) return;
+        const volts = 40 * a.charge;
+        a.charge = 0;
+        a.ready = state.time + .8;
+        tell(state, a, {tx: b.x, ty: b.y});
+        damage(state, b, volts, k.x, k.y, a.owner);
+      },
+    },
+    trampoline: {press(state, p) { state.zones.push({kind: 'bounce', x: p.x + way(state, p) * 2, w: p.super ? 5 : 3, power: p.super ? 18 : 15, until: state.time + (p.super ? 10 : 6)}); }},
+    pepper: {
+      press(state, p, {event, miss}) {
+        const q = nearest(state, p, 99);
+        if (!q) return miss();
+        event.tx = q.x; event.ty = q.y;
+        q.body.sneeze = {left: p.super ? 5 : 3, next: state.time, way: Math.sign(q.x - p.x) || 1};
+      },
+    },
+    ejector: {
+      tick(state, p, body) {
+        const core = state.cores[p.team];
+        if (p.used || share(core) > .3) return;
+        if (!--p.uses) p.used = true; else return;
+        body.vy = -20; body.vx = -way(state, p) * 10;
+        if (p.super) core.hp += core.max * .2;
+        tell(state, p);
+      },
+    },
+    windup: {
+      press(state, p, {body}) {
+        const wound = Math.min(8, state.time - (p.last ?? 0));
+        p.last = state.time;
+        body.vx += way(state, p) * (4 + wound * 2.2) * (p.super ? 1.5 : 1); body.vy -= 3;
+      },
+      tick(state, p) { p.wound = Math.min(1, (state.time - (p.last ?? 0)) / 8); },
+    },
+    dice: {
+      press(state, p, {event}) {
+        const roll = 1 + Math.floor(state.random() * 6);
+        event.roll = roll;
+        const q = roll === 1 ? !p.super && state.cores[p.team] : nearest(state, p, 99);
+        if (q) { event.tx = q.x; event.ty = q.y; damage(state, q, roll === 1 ? 15 / p.boost : roll === 6 ? 60 : roll * 9, q.x, q.y, p.owner); }
+      },
+    },
+    gum: {
+      worth: (state, p) => state.lost[p.team].length > 0,
+      press(state, p, {body, event, miss}) {
+        let stuck = 0;
+        const lost = state.lost[p.team];
+        for (let i = lost.length - 1; i >= 0 && stuck < (p.super ? 2 : 1); i--) {
+          const old = lost[i], type = old.wand?.type ?? old.type;
+          if (type === 'flail' || body.parts.some(q => q.gx === old.gx && q.gy === old.gy)) continue;
+          const n = body.parts.find(q => q.hp > 0 && Math.abs(q.gx - old.gx) + Math.abs(q.gy - old.gy) === 1);
+          if (!n) continue;
+          lost.splice(i, 1);
+          if (state.parts.includes(old) && old.hp > 0) { old.hp = 0; state.dirty = true; }
+          const part = makePart(type, p.team, {dir: old.dir, key: old.key, owner: old.owner, gx: old.gx, gy: old.gy, super: old.super, boost: old.boost, uses: 1,
+            lx: n.lx + old.gx - n.gx, ly: n.ly + old.gy - n.gy});
+          part.max = old.max;
+          part.hp = old.max * (p.super ? 1 : .5);
+          part.body = body;
+          body.parts.push(part);
+          state.parts.push(part);
+          weigh(body);
+          event.tx = part.x; event.ty = part.y;
+          stuck++;
+        }
+        if (!stuck) miss();
+      },
+    },
+    helium: {press(state, p, {angle}) { for (const spread of [-.07, .07]) fling(state, p, 'gas', angle + spread, 20, 1, 1); }},
+    voodoo: {
+      press(state, p, {event, miss}) {
+        const q = nearest(state, p, 99);
+        if (!q) return miss();
+        event.tx = q.x; event.ty = q.y;
+        q.body.voodoo = {until: state.time + (p.super ? 6 : 4), share: p.super ? .7 : .4};
+      },
+    },
+    present: {press(state, p, {angle}) { fling(state, p, 'gift', angle, 15, 2.5, 1); }},
+    bricks: {
+      press(state, p) {
+        const x = Math.max(state.walls[0] + .6, Math.min(state.walls[1] - .6, p.x + front(p) * 1.9));
+        for (let i = 0; i < (p.super ? 5 : 3); i++) {
+          const brick = loose(state, 'brick', p.team, x, FLOOR - .5 - i, {until: state.time + (p.super ? 8 : 5)});
+          brick.fixed = true;
+          weigh(brick);
+          brick.parts[0].max = brick.parts[0].hp = 60 * p.boost;
+        }
+      },
+    },
+    snowglobe: {
+      press(state, p, {event}) {
+        const ice = state.random() < .5;
+        Object.assign(state, state.base);
+        if (ice) state.grip = .18; else state.gravity = state.base.gravity * .4;
+        state.shift = state.time + (p.super ? 8 : 5);
+        event.ice = ice;
+      },
+    },
+    opera: {
+      press(state, p, {event, miss}) {
+        const weak = state.parts.filter(q => q.type !== 'core' && q.body.main && !allied(state, p.team, q.team) && q.hp > 0 && q.hp < q.max * (p.super ? .5 : .35) && Math.hypot(q.x - p.x, q.y - p.y) < (p.super ? 11 : 8));
+        // A note that finds nothing cracked still stings whoever is closest.
+        const near = enemies(state, p).flatMap(b => b.parts).filter(q => Math.hypot(q.x - p.x, q.y - p.y) < 6);
+        if (!weak.length && !near.length) return miss();
+        for (const q of weak) damage(state, q, q.hp, q.x, q.y, p.owner);
+        for (const q of near) damage(state, q, 8, q.x, q.y, p.owner);
+        event.broke = weak.length;
+      },
+    },
+    piggy: {
+      tick(state, p) {
+        p.hoard = state.taken.reduce((sum, n, team) => sum + (allied(state, p.team, team) ? 0 : n), 0) - (p.spent ?? 0);
+        p.fat = Math.min(1, p.hoard / 160);
+      },
+      press(state, p, {angle}) {
+        const total = Math.min(60, 12 + (p.hoard ?? 0) * .3);
+        for (const spread of [-.16, 0, .16]) fling(state, p, 'coin', angle + spread, 22, 1.2, 2).parts[0].worth = total / 3;
+        p.spent = (p.spent ?? 0) + (p.hoard ?? 0);
+        p.hoard = p.fat = 0;
+      },
+    },
+    dryer: {press(state, p, {body, long}) { body.dryer = state.time + 1.5 * long; body.spun = way(state, p); body.vy -= 8; body.vx += way(state, p) * 5; }},
+    porcupine: {
+      tick(state, p) {
+        const quarters = Math.floor((1 - p.hp / p.max) * 4);
+        if (!(quarters > (p.shed ?? 0))) return;
+        p.shed = quarters;
+        const n = p.super ? 14 : 8;
+        for (let i = 0; i < n; i++) fling(state, p, 'quill', i / n * Math.PI * 2, 18, .7);
+        tell(state, p);
+      },
+    },
+    treadmill: {press(state, p) { state.zones.push({kind: 'belt', x: p.x + front(p) * 3, w: p.super ? 12 : 8, dir: front(p), until: state.time + (p.super ? 10 : 6)}); }},
+    jackbox: {
+      tick(state, p, body) {
+        p.next ??= state.time + 2 + state.random() * 3;
+        if (state.time < p.next || state.over) return;
+        p.next = state.time + (p.super ? 2 + state.random() * 2 : 3 + state.random() * 4);
+        const q = nearest(state, p, p.super ? 10 : 7);
+        if (!q) return;
+        p.swung = state.time;
+        tell(state, p, {tx: q.x, ty: q.y});
+        impulse(q.body, q.x, q.y, Math.sign(q.x - p.x) * 6 * Math.min(q.body.mass, 14), -8 * Math.min(q.body.mass, 14));
+        damage(state, q, 40, q.x, q.y, p.owner);
+      },
+    },
+    copier: {
+      press(state, p, context) {
+        const theirs = Object.entries(state.last).filter(([side]) => +side !== state.sides[p.team]).map(([, type]) => type).at(-1);
+        if (!theirs || theirs === 'copier' || theirs === 'flail') return context.miss();
+        p.copied = theirs;
+        context.event.copied = theirs;
+        p.type = theirs;
+        act(state, p, 0, context.event);
+        p.type = 'copier';
+        context.event.type = context.event.type === 'miss' ? 'miss' : 'copier';
+      },
+    },
+    portals: {
+      press(state, p, {event, miss}) {
+        const q = nearest(state, p, 99);
+        if (!q) return miss();
+        const dir = Math.sign(q.x - p.x) || 1, inside = x => Math.max(state.walls[0] + 1.5, Math.min(state.walls[1] - 1.5, x));
+        const zone = {kind: 'portal', x: inside(p.x + dir * 2.2), y: Math.min(FLOOR - 1.5, p.y), tx: inside(q.x + dir * 2.5), ty: Math.min(FLOOR - 2, q.y - 1), until: state.time + (p.super ? 9 : 5)};
+        state.zones.push(zone);
+        event.tx = zone.tx; event.ty = zone.ty;
+      },
+    },
+    remote: {
+      press(state, p, {event, miss}) {
+        const q = nearest(state, p, 99);
+        if (!q) return miss();
+        event.tx = q.x; event.ty = q.y;
+        for (const other of p.super ? enemies(state, p) : [q.body]) other.remote = {until: state.time + 2, by: p.owner};
+      },
+    },
+    wand: {
+      press(state, p, {event, miss}) {
+        const q = state.parts.filter(o => o.body.main && !o.wand && o.hp > 0 && PIECES[o.type].fire && !allied(state, p.team, o.team))
+          .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+        if (!q) return miss();
+        event.tx = q.x; event.ty = q.y;
+        q.wand = {type: q.type, hp: q.hp, max: q.max, r: q.r, round: q.round, m0: q.m0, until: state.time + (p.super ? 8 : 5)};
+        Object.assign(q, {type: 'chicken', r: .45, round: true});
+      },
+    },
+    pausebutton: {
+      press(state, p, {body}) {
+        const length = p.super ? 2 : 1.2;
+        for (const other of state.bodies) {
+          if (other === body || other.fixed) continue;
+          other.held = {vx: other.vx, vy: other.vy, w: other.w};
+          other.fixed = true; other.paused = state.time + length;
+          other.im = other.ii = other.vx = other.vy = other.w = 0;
+          if (other.main) other.stun = Math.max(other.stun ?? 0, other.paused);
+          if (other.until) other.until += length;
+          if (other.born) other.born += length;
+          for (const q of other.parts) { if (q.fuse) q.fuse.at += length; if (q.gift) q.gift.at += length; }
+        }
+      },
+    },
+    scales: {
+      worth: (state, p) => { const them = foe(state, p.team); return them.max && share(state.cores[p.team]) < share(them) - .15; },
+      press(state, p, {event, miss}) {
+        const mine = state.cores[p.team], them = foe(state, p.team);
+        if (!them.max) return miss();
+        const even = (share(mine) + share(them)) / 2;
+        mine.hp = mine.max * Math.min(1, even + (p.super ? .1 : 0));
+        them.hp = them.max * even;
+        event.tx = them.x; event.ty = them.y;
+      },
+    },
+    redbutton: {
+      worth: (state, p) => { const them = foe(state, p.team); return them.max && share(state.cores[p.team]) < share(them); },
+      press(state, p, {event}) {
+        const roll = Math.floor(state.random() * 6), spared = q => p.super && allied(state, p.team, q);
+        event.roll = roll;
+        if (roll === 0) state.rush = state.time + 5;
+        if (roll === 1) for (const q of [...state.parts]) if (!['redbutton', 'copier', 'pausebutton'].includes(q.type) && !spared(q.team) && q.body.main) { q.ready = 0; fire(state, q); }
+        if (roll === 2) state.hiccup = state.time + 4;
+        if (roll === 3) state.rubber = state.time + 5;
+        if (roll === 4) state.squeeze = state.time + 5;
+        if (roll === 5) for (const [team, core] of state.cores.entries()) if (!spared(team) && core.hp > 0) core.hp *= .8;
+        state.power = p.boost;
+      },
+    },
+  };
+
+  // Things left on the floor or in the air: stink, trampolines, belts and portals.
+  function zones(state) {
+    state.zones = state.zones.filter(z => z.until > state.time);
+    for (const z of state.zones) {
+      for (const body of state.bodies) {
+        if (body.fixed || body.anchor) continue;
+        if (z.kind === 'stink') {
+          if (body.main && !allied(state, z.team, body.team) && Math.hypot(body.x - z.x, body.y - z.y) < z.r) body.stink = state.time + .2;
+        } else if (z.kind === 'portal') {
+          if (body.ported > state.time) continue;
+          const here = Math.hypot(body.x - z.x, body.y - z.y) < 1.4, there = !here && Math.hypot(body.x - z.tx, body.y - z.ty) < 1.4;
+          if (!here && !there) continue;
+          body.x = here ? z.tx : z.x; body.y = here ? z.ty : z.y;
+          body.ported = state.time + .9;
+          pose(body);
+          state.events.push({type: 'warp', x: body.x, y: body.y});
+        } else if (body.parts.some(q => Math.abs(q.x - z.x) < z.w / 2 && q.y > FLOOR - 1.1)) {
+          if (z.kind === 'belt') body.vx += (z.dir * 9 - body.vx) * 5 * SUB;
+          else if (!(body.bounced > state.time) && body.vy > -3) {
+            body.vy = -z.power;
+            body.bounced = state.time + .4;
+            state.events.push({type: 'bounce', x: body.x, y: FLOOR - .5});
+          }
+        }
+      }
+    }
+  }
+
   // ---------- collision ----------
   // Every routine returns contacts [x, y, nx, ny, depth] with the normal pointing from a to b.
   function circles(a, b) {
@@ -689,12 +1189,12 @@
   // ---------- the step ----------
   // controls: {ownerId: {x, keys: {button: pressed}, fire}}; `fire` sets off everything (CPUs). Call with any dt; physics runs in fixed substeps.
   function step(state, controls, dt) {
-    state.events = [];
+    state.events = state.opening.splice(0);
     state.owed += Math.min(dt, .1);
     for (const p of state.parts) {
       const control = p.owner !== null && controls[p.owner];
       if (control && Number.isFinite(control.aim) && aimable(p.type) && attached(state, p) && !stunned(state, p.body)) p.aim = control.aim;
-      if (control && (control.fire || control.keys?.[p.key ?? 0])) fire(state, p);
+      if (control && (control.fire || control.keys?.[p.key ?? 0])) fire(state, p, control.fire);
     }
     while (state.owed >= SUB) {
       state.owed -= SUB;
@@ -709,8 +1209,28 @@
 
   function forces(state, controls) {
     for (const body of state.bodies) {
+      if (body.paused && state.time >= body.paused) {   // time starts again, at the speed it stopped
+        body.paused = 0; body.fixed = false;
+        weigh(body);
+        Object.assign(body, body.held);
+      }
+      if (body.fixed) { body.vx = body.vy = body.w = 0; continue; }
       body.vy += state.gravity * SUB;
       body.vx *= .9995; body.w *= .998;
+      if (state.hiccup > state.time && Math.floor(state.time) % 2) body.vy -= state.gravity * 1.9 * SUB;
+      if (body.brolly && body.main) body.vy = Math.min(body.vy, 6 / body.brolly);
+      if (body.stab && body.main && !(body.dryer > state.time)) {
+        const lean = Math.atan2(body.s, body.c);
+        body.w -= (lean * 45 + body.w * 3) * body.stab * SUB;
+        if (Math.abs(lean) > .45) nag(state, body.parts.find(q => q.type === 'stabiliser'));
+      }
+      if (body.sneeze?.left && state.time > body.sneeze.next) {
+        body.sneeze = {...body.sneeze, left: body.sneeze.left - 1, next: state.time + .5};
+        impulse(body, body.x, body.y, body.sneeze.way * 7 * Math.min(body.mass, 14), -3 * Math.min(body.mass, 14));
+        const gun = body.parts.find(q => PIECES[q.type].fire && !(q.ready > state.time));
+        if (gun) gun.ready = state.time + PIECES[gun.type].fire;
+        state.events.push({type: 'sneeze', x: body.x, y: body.y});
+      }
       if (body.flip > state.time) body.vy -= state.gravity * 1.9 * SUB;
       if (body.float) body.vy -= state.gravity * .4 * SUB;   // rockets arc only a little
       const kind = body.parts[0].type;
@@ -748,8 +1268,23 @@
       }
       if (state.over && state.arena === 'sumo' && body.main) body.vx *= .97;   // the winner doesn't skate into the lava
     }
+    const heavier = new Set();
     for (const p of state.parts) {
       p.drive = 0;
+      const mass = p.lightUntil > state.time ? p.m0 / 3 : p.m0;
+      if (p.m !== mass) { p.m = mass; heavier.add(p.body); }
+      if (p.wand && state.time > p.wand.until) {
+        const was = p.wand;
+        p.wand = null;
+        Object.assign(p, {type: was.type, hp: was.hp, max: was.max, r: was.r, round: was.round, m0: was.m0, ready: state.time + 1});
+      }
+      if (p.gift && state.time >= p.gift.at && p.hp > 0) {
+        const {power, boost} = p.gift;
+        p.gift = null;
+        state.power = boost;
+        state.events.push({type: 'boom', part: p, x: p.x, y: p.y, small: true});
+        explode(state, p.x, p.y, power, null);
+      }
       if (p.fuse && p.hp > 0) {   // something stuck on: a hot potato, or a rocket carrying it off
         state.power = p.fuse.boost;
         if (p.fuse.lift) { p.body.vy -= state.gravity * 1.7 * SUB; p.body.w += 5 * SUB; }
@@ -763,6 +1298,8 @@
       state.power = p.boost;
       if (!attached(state, p)) continue;
       const body = p.body;
+      GADGETS[p.type]?.tick?.(state, p, body);
+      if (p.copied) GADGETS[p.copied]?.tick?.(state, p, body);
       if (body.ghost > state.time) for (const q of state.parts) if (!allied(state, p.team, q.team) && q.body.main && Math.hypot(q.x - p.x, q.y - p.y) < .9) damage(state, q, 20 * SUB, q.x, q.y, p.owner);
       if (p.type === 'clock' && !(p.next > state.time)) {
         p.next = state.time + .25;
@@ -807,18 +1344,40 @@
         if (q) { state.events.push({type: 'thunder', x: q.x, y: q.y}); damage(state, q, 22, q.x, q.y, p.owner); }
       }
       if (!wheelish(p) || state.over || stunned(state, body) || body.slip > state.time) continue;
+      const boot = body.parts.find(q => q.type === 'parkingboot' && q.hp > 0 && Math.abs(q.gx - p.gx) + Math.abs(q.gy - p.gy) <= (q.super ? 2 : 1));
+      if (boot) { nag(state, boot, 4); continue; }
       const stick = controls[p.owner]?.x ?? 0;
       // Charge, then back off for another run-up.
       const auto = (Math.sign(foe(state, p.team).x - state.cores[p.team].x) || 1) * (state.time % 3.6 < 2.7 ? 1 : -.8);
       // Left to itself a bot brakes at the edge of the platform; a player's stick can still drive it off.
       const ledge = auto < 0 ? body.x - state.floor[0] : state.floor[1] - body.x;
-      const want = Math.abs(stick) > .4 ? Math.sign(stick) : ledge < 3.5 ? -auto * .5 : auto;
-      p.drive = (body.jam > state.time ? Math.sin(state.time * 9) : want) * PIECES[p.type].speed * (p.super ? 1.35 : 1) * (state.chaos === 'turbo' ? 1.7 : 1);
+      let want = Math.abs(stick) > .4 ? Math.sign(stick) : ledge < 3.5 ? -auto * .5 : auto;
+      if (body.remote?.until > state.time) {   // somebody else has the remote
+        const theirs = controls[body.remote.by]?.x ?? 0;
+        want = Math.abs(theirs) > .4 ? Math.sign(theirs) : -auto;
+      }
+      if (body.panic > state.time) want = -want;
+      let speed = PIECES[p.type].speed;
+      if (p.type === 'trolley') {
+        const beat = (state.time + p.gx * .37) % 4;
+        if (beat > 3 && !(p.squeaked > state.time)) { p.squeaked = state.time + 2; tell(state, p); }
+        if (beat > 3.5) want = -want;
+      }
+      if (p.type === 'hamster') {
+        const way = Math.sign(want);
+        if (way !== p.way) { p.way = way; p.run = 0; }
+        p.run += SUB;
+        speed += Math.min(p.super ? 14 : 10, p.run * 4) - 2;
+        if (p.run > 2) nag(state, p, 3);
+      }
+      speed *= (body.wired > state.time ? 1.6 : body.crash > state.time ? .4 : 1) * (body.stink > state.time ? .5 : 1) * (state.rush > state.time ? 3 : 1);
+      p.drive = (body.jam > state.time ? Math.sin(state.time * 9) : want) * speed * (p.super ? 1.35 : 1) * (state.chaos === 'turbo' ? 1.7 : 1);
       p.spin += p.drive * SUB * 2;
       // Spinning wheels in the air tip the bot, which is how a flipped one rolls back.
       if (p.ground < state.time) body.w -= want * 1.4 * SUB * (state.gravity / GRAVITY);
     }
     state.power = 1;
+    for (const body of heavier) if (body.parts.length) weigh(body);
     // A hover is one gentle lift per bot however many hats it wears, and it stops well short of the ceiling.
     for (const body of state.bodies) {
       if (body.hovering && body.y > FLOOR - 5.5 && body.vy > -5) body.vy -= state.gravity * 1.5 * SUB;
@@ -826,7 +1385,7 @@
     }
     // An upturned bot gets a kick after a moment, so nobody lies on their back all round.
     for (const body of state.bodies) {
-      if (!body.main || state.over) continue;
+      if (!body.main || state.over || body.fixed || body.dryer > state.time) continue;
       body.stuck = Math.cos(body.a) < .35 && Math.abs(body.w) < 2.5 ? (body.stuck ?? 0) + SUB : 0;
       if (body.stuck > 1.4) {
         body.stuck = 0;
@@ -866,22 +1425,22 @@
       const a = parts[i];
       if (a.hp <= 0) continue;
       // Past the edge of the platform there is no floor, and below its top nothing snaps back up.
-      if (a.x > floor[0] && a.x < floor[1] && a.y < FLOOR + .5) {
+      if (!a.body.fixed && a.x > floor[0] && a.x < floor[1] && a.y < FLOOR + .5) {
         const found = edge(a, 0, 1, FLOOR);
         if (found) add(a, null, found);
       }
       for (const [nx, ny, limit] of [[-1, 0, -walls[0]], [1, 0, walls[1]], [0, -1, 0]]) {
-        const found = edge(a, nx, ny, limit);
+        const found = !a.body.fixed && edge(a, nx, ny, limit);
         if (found) add(a, null, found, {wall: true});
       }
-      for (const rock of state.statics) {
+      for (const rock of a.body.fixed ? [] : state.statics) {
         if (Math.abs(a.x - rock.x) > rock.r + 1.5) continue;
         const found = a.round ? circles(a, rock) : circleBox(rock, a)?.map(([x, y, nx, ny, depth]) => [x, y, -nx, -ny, depth]);
         if (found) add(a, null, found, {rock});
       }
       for (let j = i + 1; j < parts.length; j++) {
         const b = parts[j];
-        if (b.hp <= 0 || a.body === b.body || a.body.anchor?.body === b.body || b.body.anchor?.body === a.body) continue;
+        if (b.hp <= 0 || a.body === b.body || a.body.fixed && b.body.fixed || a.body.anchor?.body === b.body || b.body.anchor?.body === a.body) continue;
         if (a.body.from?.main && b.body === a.body.from || b.body.from?.main && a.body === b.body.from) continue;
         if (a.body.from && a.body.from === b.body.from) continue;   // one volley doesn't knock itself about
         if (a.body.ghost > state.time || b.body.ghost > state.time) continue;
@@ -911,7 +1470,7 @@
     const closing = -(vx * nx + vy * ny);
     // Push overlaps out gently and let hard hits bounce.
     k.target = Math.max(closing > 3 ? closing * .3 : 0, Math.min(3, .18 / SUB * Math.max(0, k.depth - .012)));
-    const boing = a.type === 'bumper' || b?.type === 'bumper' || k.rock?.bouncy || a.type === 'beach' || b?.type === 'beach';
+    const boing = state.rubber > state.time || a.type === 'bumper' || b?.type === 'bumper' || k.rock?.bouncy || a.type === 'beach' || b?.type === 'beach';
     if (boing && closing > 1.5) {
       k.target = Math.max(k.target, Math.min(17, closing * 1.05 + 4));
       if (closing > 4) state.events.push({type: 'boing', x: k.x, y: k.y});
@@ -920,17 +1479,26 @@
     k.drive = driver ? driver.drive : 0;
     k.mu = driver ? 1.5 : (wheelish(a) || b && wheelish(b)) ? (state.over ? .6 : .15) : B ? .35 : .28;
     // Motors are limited to what gravity can hold down, or every launch would be a backflip.
-    k.cap = driver ? 62 * SUB * (state.gravity / GRAVITY) * (state.chaos === 'turbo' ? 1.5 : 1) * (driver.type === 'slick' ? 1.35 : 1) : Infinity;
+    k.cap = driver ? 62 * SUB * (state.gravity / GRAVITY) * (state.chaos === 'turbo' ? 1.5 : 1) * (driver.type === 'slick' ? 1.35 : 1) * (driver.body.wired > state.time || state.rush > state.time ? 1.5 : 1) : Infinity;
     k.mu *= k.wall ? 0 : driver?.type === 'studded' ? 1 : state.grip;
     if (driver) driver.ground = state.time + .1;
 
     if (!B) {
       if (ny > .5 && closing > 6) state.events.push({type: 'thud', x: k.x, y: k.y, amount: closing});
-      if (closing > 13 && a.hurt <= state.time) { a.hurt = state.time + .25; damage(state, a, (closing - 13) * 3, k.x, k.y); }
+      if (closing > 13 && a.hurt <= state.time) { a.hurt = state.time + .25; damage(state, a, (closing - 13) * 3 * cushion(state, a), k.x, k.y); }
       if (a.body.meteor) blast(state, a);
       return;
     }
     if (state.over) return;
+    // Anything dropping out of the sky bounces off an umbrella.
+    for (const [sky, under] of [[a, b], [b, a]]) {
+      if (under.body.brolly && sky.y < under.y && (sky.body.meteor || sky.type === 'bigduck' || sky.type === 'beach' || sky.type === 'chicken' && !sky.body.main)) {
+        if (sky.body.vy > -6) { sky.body.vy = -14; sky.body.vx = (sky.x - under.x) * 4; tell(state, under.body.parts.find(q => q.type === 'umbrella')); }
+        return;
+      }
+      // A present jumps to whatever other bot it touches, team mates and all.
+      if (sky.gift && under.body.main && !(sky.gift.hold > state.time)) { under.gift = {...sky.gift, hold: state.time + .4}; sky.gift = null; tell(state, under, {type: 'present'}); }
+    }
     if (a.body.meteor) return blast(state, a);
     if (b.body.meteor) return blast(state, b);
     const both = [a.hp > 0, b.hp > 0];   // a crash lands on both at once, so neither side goes first
@@ -957,6 +1525,16 @@
     const foes = !allied(state, a.team, b.team) || !b.body.main;
     if (!foes) return;
     const live = attached(state, a);
+    if (SHOTS[a.type]) {
+      if (a.hp > 0 && b.body.main) { SHOTS[a.type](state, a, b, k); a.hp = 0; state.dirty = true; }
+      return;
+    }
+    if (live) GADGETS[a.type]?.touch?.(state, a, b, k);
+    if (b.type === 'whoopee' && closing > 4 && attached(state, b) && !(b.ready > state.time)) {
+      b.ready = state.time + 4;
+      state.zones.push({kind: 'stink', x: b.x, y: b.y, r: b.super ? 5 : 3.2, until: state.time + (b.super ? 5 : 3), team: b.team});
+      tell(state, b);
+    }
     if (a.type === 'trap') { if (b.body.main) blast(state, a, 50); return; }
     if (a.type === 'kernel') {
       if (a.hp > 0 && b.body.main) { damage(state, b, 9, k.x, k.y, a.owner); a.hp = 0; state.dirty = true; }
@@ -992,7 +1570,7 @@
     const sharp = live && a.type === 'spike' ? 1 + 3.5 * aimed(a, k.x, k.y) : a.type === 'ball' ? 1.5 : a.type === 'shot' ? 1.2 : a.type === 'bigduck' ? 1.1 : a.type === 'nana' ? 1.4 : a.type === 'bowl' ? .9 : a.type === 'honker' ? .8 : a.type === 'rocket' && a.thrust > state.time ? 3 : 1;
     const weight = body => body.parts.reduce((mass, p) => mass - (p.type === 'anvil' ? p.m : 0), body.mass);   // dead weight adds no punch
     const heft = Math.max(.7, Math.min(1.5, .5 + .5 * weight(a.body) / weight(b.body)));
-    damage(state, b, Math.min(closing - 3, 14) * 5 * sharp * heft * (a.type === 'beach' ? .3 : 1), k.x, k.y, a.owner);
+    damage(state, b, Math.min(closing - 3, 14) * 5 * sharp * heft * (a.type === 'beach' ? .3 : 1) * (a.body.dryer > state.time ? 3 : 1) * cushion(state, b), k.x, k.y, a.owner);
     if (a.type === 'shot') a.body.until = Math.min(a.body.until, state.time + .12);
   }
 
@@ -1022,6 +1600,7 @@
   // Chains and plunger lines only pull. Both ends are parts, so the pull acts where they are bolted.
   function tether(rope) {
     const p = rope.from, q = rope.to, A = p.body, B = q.body;
+    if (!A.im && !B.im) return;
     const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy);
     if (A === B || d <= rope.length || d === 0) return;
     const nx = dx / d, ny = dy / d, rax = p.x - A.x, ray = p.y - A.y, rbx = q.x - B.x, rby = q.y - B.y;
@@ -1034,26 +1613,42 @@
 
   function substep(state, controls) {
     state.time += SUB;
-    if (state.time > SUDDEN && state.arena === 'sumo') {   // the platform crumbles instead
-      const inset = 6 + Math.min(state.w / 2 - 9, (state.time - SUDDEN) * .5 * state.w / W);
-      state.floor = [inset, state.w - inset];
-    } else if (state.time > SUDDEN) {   // the walls close in so nobody can hide
+    const squeeze = state.squeeze > state.time ? 4 : 0;
+    if (state.arena === 'sumo') {   // the platform crumbles instead
+      if (state.time > SUDDEN || squeeze || state.squeeze) {
+        const inset = 6 + Math.min(state.w / 2 - 9, Math.max(0, state.time - SUDDEN) * .5 * state.w / W + squeeze * .5);
+        state.floor = [inset, state.w - inset];
+      }
+    } else if (state.time > SUDDEN || state.squeeze) {   // the walls close in so nobody can hide
       const most = state.w / 2 - 5, pace = .9 * state.w / W;
-      const inset = Math.min(most, (state.time - SUDDEN) * pace);
-      state.wallSpeed = inset < most ? pace : 0;
+      const inset = Math.min(most, Math.max(0, state.time - SUDDEN) * pace + squeeze);
+      state.wallSpeed = inset < most && state.time > SUDDEN ? pace : 0;
       state.walls = [inset, state.w - inset];
     }
+    if (state.shift && state.time > state.shift) { state.shift = 0; Object.assign(state, state.base); }
+    if (state.zones.length) zones(state);
     for (const rope of state.ropes) if (rope.reel) rope.length = Math.max(2, rope.length - rope.reel * SUB);
     weather(state);
     forces(state, controls);
     const list = contacts(state);
     for (const k of list) prepare(state, k);
+    const kicked = state.bodies.filter(body => body.kick).map(body => [body, body.vx, body.vy]);
     for (let i = 0; i < 8; i++) {
       // Back and forth, so the left-hand bot doesn't always get the first say.
       for (let n = 0; n < list.length; n++) solve(state, list[(i + Math.round(state.time / SUB)) % 2 ? list.length - 1 - n : n]);
       for (const rope of state.ropes) tether(rope);
     }
+    // The Kick Me sign: real knocks carry it further, resting on the floor does not.
+    for (const [body, vx, vy] of kicked) {
+      const dx = body.vx - vx, dy = body.vy - vy;
+      if (Math.hypot(dx, dy) > 2.5) {
+        body.vx = vx + dx * body.kick; body.vy = vy + dy * body.kick;
+        nag(state, body.parts.find(q => q.type === 'kickme'), 1);
+      }
+    }
     for (const body of state.bodies) {
+      if (body.anchored > state.time) { body.vx = body.w = 0; body.vy = Math.max(0, body.vy); }
+      if (body.dryer > state.time) body.w = 13 * body.spun;
       const speed = Math.hypot(body.vx, body.vy);
       if (speed > 40) { body.vx *= 40 / speed; body.vy *= 40 / speed; }
       if (body.parts[0].type === 'beach') body.vy -= state.gravity * .6 * SUB;   // it floats down

@@ -415,7 +415,7 @@ test('a super rare turns up in about two rounds out of five, one at a time', () 
 });
 
 test('every super part is juiced up and fights to a clean finish', () => {
-  for (const [n, type] of Object.keys(sim.PIECES).filter(id => sim.PIECES[id].weight && id !== 'wrench').entries()) {
+  for (const [n, type] of Object.keys(sim.PIECES).filter(id => sim.PIECES[id].weight && id !== 'wrench' && id !== 'crate').entries()) {
     const bots = grids();
     assert.ok(sim.place(bots[0], 3, 2, type, 0, 'p', 0, true), type);
     const state = sim.createFight(bots, {random: seeded(n + 3)});
@@ -444,4 +444,123 @@ test('a step remembers where parts were one physics step ago, for smooth drawing
   sim.step(state, {}, sim.SUB * 1.5);
   assert.strictEqual(part.py, was);
   assert.ok(state.owed > 0 && state.owed < sim.SUB);
+});
+
+// ---------- the fifty newer parts ----------
+// Your part on a bot without wheels, a wheel-less dummy five cells away.
+function lab(type, {boosted = false, seed = 11, x = 3, y = 2, apart = 5, mine = [], theirs = []} = {}) {
+  const g = grids();
+  assert.ok(sim.place(g[0], x, y, type, 0, 'p', 0, boosted), type);
+  for (const [cx, cy, t] of mine) assert.ok(sim.place(g[0], cx, cy, t, 0, 'p'), t);
+  for (const [cx, cy, t] of theirs) assert.ok(sim.place(g[1], cx, cy, t, 2, 'q'), t);
+  const state = sim.createFight(g, {random: seeded(seed)});
+  for (const p of state.parts) if (p.type === 'wheel') p.type = 'frame';
+  state.bodies[1].x = state.bodies[0].x + apart;
+  const seen = new Set(state.opening.map(e => e.type));
+  const step = (controls = {}) => { sim.step(state, controls, 1 / 60); for (const e of state.events) seen.add(e.type); };
+  step();
+  const part = t => state.parts.find(p => p.type === t && p.team === 0), foePart = t => state.parts.find(p => p.type === t && p.team === 1);
+  return {state, seen, step, part, foePart, me: state.cores[0].body, them: state.cores[1].body, mine: state.cores[0], theirs: state.cores[1],
+    press: () => step({p: {x: 0, keys: {0: true}}}),   // a person's button; `fire` is what the CPU sends
+    run: (seconds, controls) => { for (let i = 0; i < seconds * 60; i++) step(controls); },
+    // Push the dummy's core up against one of your parts.
+    touch(t, speed = 0) {
+      const a = part(t), b = state.cores[1].body;
+      b.x += a.x - state.cores[1].x + 1.9; b.y += a.y - state.cores[1].y; b.vx = -speed;
+      step();
+    }};
+}
+
+const NEW = {
+  mattress() { const hit = type => { const g = lab(type, {x: 5, y: 3}); g.them.x = g.state.parts.find(q => q.team === 0 && q.gx === 5).x + 2.2; g.them.vx = -14; g.run(.6); const p = g.state.parts.find(q => q.team === 0 && q.gx === 5 && q.gy === 3); return p ? p.max - p.hp : 999; }; assert.ok(hit('mattress') < hit('frame') * .6); },
+  bubblewrap() { const g = lab('bubblewrap'); const p = g.part('bubblewrap'); g.them.x = p.x + 1.5; g.them.y -= 3; const before = p.bubbles; for (let i = 0; i < 40; i++) { g.them.x = p.x + .9; g.them.y = p.y; g.them.vx = -9; g.step(); } assert.ok(p.bubbles < before); assert.equal(p.hp, p.max); },
+  trolley() { const g = lab('trolley'); g.part('trolley').type; const seen = []; for (let i = 0; i < 600; i++) { g.step(); seen.push(g.part('trolley')?.drive ?? 0); } assert.ok(Math.min(...seen) < 0 && Math.max(...seen) > 0); assert.ok(g.seen.has('trolley')); },
+  umbrella() { const fall = type => { const g = lab(type); g.me.y -= 8; g.run(.8); return g.me.vy; }; assert.ok(fall('umbrella') <= 6.5 && fall('frame') > 12); },
+  stabiliser() { const tilt = type => { const g = lab(type); g.me.y -= 4; g.me.a = 1.2; g.run(.7); return Math.abs(Math.atan2(g.me.s, g.me.c)); }; assert.ok(tilt('stabiliser') < .35); assert.ok(tilt('frame') > tilt('stabiliser')); },
+  paintballoon() { const g = lab('paintballoon'); g.press(); g.run(1); const p = g.state.parts.find(q => q.painted > g.state.time); assert.ok(p && p.team === 1); },
+  lunch() { const g = lab('lunch'); g.mine.hp = 100; g.press(); assert.equal(g.mine.hp, 145); g.run(2); g.press(); assert.equal(g.mine.hp, 145, 'once'); assert.ok(g.part('lunch').used); },
+  whoopee() { const g = lab('whoopee', {x: 5, y: 3}); g.them.x = g.part('whoopee').x + 2; g.them.vx = -10; g.run(.5); assert.ok(g.seen.has('whoopee')); assert.ok(g.state.zones.some(z => z.kind === 'stink')); },
+  parkingboot() { const g = grids(); sim.place(g[0], 1, 4, 'parkingboot'); const s = sim.createFight(g); sim.step(s, {}, 1 / 60); const wheels = s.parts.filter(p => p.team === 0 && p.type === 'wheel'); assert.equal(wheels.find(w => w.gx === 2).drive, 0); assert.ok(wheels.find(w => w.gx === 4).drive); },
+  boatanchor() { const g = lab('boatanchor'); g.press(); const x = g.me.x; g.them.x = g.me.x + 2.4; g.them.vx = -20; g.run(1); assert.ok(Math.abs(g.me.x - x) < .05); },
+  gnome() { const g = lab('cannon', {theirs: [[4, 2, 'gnome']]}); g.them.x = g.me.x + 5; g.mine.body.x += 0; const s = lab('zapper', {theirs: [[5, 3, 'frame'], [6, 3, 'gnome']], apart: 5}); s.press(); const e = s.foePart('gnome'); assert.ok(e.hp < e.max); },
+  extinguisher() { const g = lab('extinguisher'); g.me.jam = g.me.panic = g.state.time + 9; g.press(); assert.ok(!(g.me.jam > g.state.time) && !(g.me.panic > g.state.time)); },
+  sandbag() { const g = lab('sandbag'); const heavy = g.me.mass; g.run(13); assert.ok(g.me.mass < heavy - 4); },
+  tape() { const g = lab('tape'); const next = g.state.parts.find(p => p.team === 0 && p.gx === 3 && p.gy === 3); next.hp = next.max; const frame = g.state.parts.find(p => p.team === 0 && p.gx === 2 && p.gy === 3); const t = lab('tape', {x: 2, y: 2}); const f = t.state.parts.find(p => p.team === 0 && p.gx === 2 && p.gy === 3); f.hp = 1; t.them.x = f.x - 1.5; for (let i = 0; i < 30 && !t.seen.has('tape'); i++) { t.them.x = f.x - .9; t.them.y = f.y; t.them.vx = 12; t.step(); } assert.ok(t.seen.has('tape')); assert.ok(f.hp > 1); },
+  crate() { const g = lab('crate'); const p = g.state.parts.find(q => q.team === 0 && q.gx === 3 && q.gy === 2); assert.notEqual(p.type, 'crate'); assert.ok(g.seen.has('crate')); const bench = grids()[0]; sim.place(bench, 3, 2, 'crate'); sim.createFight([bench, grids()[1]]); assert.equal(bench[2 * sim.COLS + 3].type, 'crate'); },
+  airhorn() { const g = grids(); sim.place(g[0], 3, 2, 'airhorn', 0, 'p'); const s = sim.createFight(g); sim.step(s, {}, 1 / 60); sim.step(s, {p: {x: 0, fire: true}}, 1 / 60); sim.step(s, {}, 1 / 60); assert.ok(s.parts.filter(p => p.team === 1 && p.type === 'wheel').every(w => w.drive > 0), 'they drive backwards'); },
+  hamster() { const g = lab('hamster', {apart: 12}); g.step(); const slow = Math.abs(g.part('hamster').drive); g.run(1.5); assert.ok(Math.abs(g.part('hamster').drive) > slow + 2); },
+  racket() { const g = lab('racket', {theirs: [[3, 2, 'cannon']]}); g.them.x = g.me.x + 8; g.step({q: {x: 0, fire: true}}); let swatted = false; for (let i = 0; i < 90; i++) { g.step(i % 20 === 0 ? {p: {x: 0, fire: true}} : {}); swatted ||= g.seen.has('racket'); } assert.ok(swatted); assert.ok(g.state.parts.some(p => p.team === 1 && p.hp < p.max)); },
+  espresso() { const g = lab('trolley', {mine: [[2, 2, 'espresso']], apart: 12}); g.step(); const was = Math.abs(g.part('trolley').drive); g.press(); g.step(); assert.ok(Math.abs(g.part('trolley').drive) > was * 1.4); g.run(3.2); assert.ok(Math.abs(g.part('trolley').drive) < was); },
+  mousetrap() { const g = lab('mousetrap', {x: 5, y: 3}); g.touch('mousetrap'); assert.ok(g.state.parts.some(p => p.team === 1 && p.max - p.hp >= 45)); assert.ok(g.part('mousetrap').ready > g.state.time + 4); },
+  vacuum() { const g = lab('vacuum', {x: 5, y: 3, theirs: [[3, 2, 'cannon']], apart: 9}); g.step({q: {x: 0, fire: true, aim: Math.PI}}); g.run(1.2); const got = g.part('vacuum').stored; assert.ok(got >= 1, 'swallowed'); g.press(); assert.ok(g.state.parts.filter(p => p.type === 'junk').length > got); },
+  sock() { const g = lab('sock', {x: 5, y: 3}); g.part('sock').charge = 1; g.touch('sock'); assert.ok(g.state.parts.some(p => p.team === 1 && p.max - p.hp >= 39)); },
+  trampoline() { const g = lab('trampoline'); g.press(); const z = g.state.zones[0]; g.them.x = z.x + (g.them.x - g.them.x); let up = 0; g.them.y -= 2; g.them.vy = 4; for (let i = 0; i < 60; i++) { g.step(); up = Math.min(up, g.them.vy); } assert.ok(up < -10); },
+  recycler() { const g = lab('recycler'); const core = g.mine; core.hp = 100; const frame = g.state.parts.find(p => p.team === 0 && p.gx === 4 && p.gy === 3); frame.hp = .001; g.them.x = frame.x + 2; for (let i = 0; i < 40 && frame.hp > 0; i++) { g.them.x = frame.x + .9; g.them.y = frame.y; g.them.vx = -12; g.step(); } assert.ok(g.seen.has('recycler')); },
+  pepper() { const g = lab('pepper', {theirs: [[3, 2, 'cannon']]}); g.press(); g.run(.2); assert.ok(g.seen.has('sneeze')); assert.ok(g.foePart('cannon').ready > g.state.time); assert.ok(g.them.vx > 2); },
+  ejector() { const g = lab('ejector'); g.mine.hp = 40; g.step(); assert.ok(g.me.vy < -15); assert.ok(g.part('ejector').used); },
+  windup() { const dash = wait => { const g = lab('windup', {apart: 12}); g.run(wait); g.press(); return g.me.vx; }; assert.ok(dash(5) > dash(.2) + 6); },
+  kickme() { const fly = tag => { const g = grids(); if (tag) sim.place(g[1], 3, 2, 'kickme'); sim.place(g[0], 3, 2, 'airhorn'); const s = sim.createFight(g); const b = s.cores[1].body; s.over = true; b.y -= 5; b.vy = 0; b.kick = tag ? 2 : 0; s.bodies[0].y = b.y; s.bodies[0].x = b.x - 2.2; s.bodies[0].vx = 10; let most = 0; for (let i = 0; i < 20; i++) { sim.step(s, {}, 1 / 60); most = Math.max(most, b.vx); } return most; }; assert.ok(fly(true) > fly(false) * 1.3); },
+  dice() { const rolls = new Set(); for (let seed = 1; seed < 30; seed++) { const g = lab('dice', {seed: seed * 7919 * 131}); g.press(); const e = g.state.events.find(q => q.type === 'dice'); rolls.add(e.roll); assert.ok(g.state.parts.some(p => p.team === (e.roll === 1 ? 0 : 1) && p.hp < p.max), `roll ${e.roll}`); } assert.ok(rolls.size >= 5); },
+  gum() { const g = lab('gum'); const spare = g.state.parts.find(p => p.team === 0 && p.gx === 4 && p.gy === 3); spare.hp = .001; for (let i = 0; i < 40 && spare.hp > 0; i++) { g.them.x = spare.x + .9; g.them.y = spare.y; g.them.vx = -12; g.step(); } g.them.x += 8; g.run(.3); const count = g.state.parts.filter(p => p.team === 0).length; g.press(); assert.ok(g.state.parts.filter(p => p.team === 0).length > count); },
+  helium() { const g = lab('helium'); const heavy = g.them.mass; g.press(); g.run(.6); assert.ok(g.them.mass < heavy * .5); g.run(4.5); assert.ok(Math.abs(g.them.mass - heavy) < .01, 'put back'); },
+  voodoo() { const g = lab('voodoo'); g.press(); const other = g.state.parts.find(p => p.team === 1 && p.gx === 2 && p.gy === 3); g.me.x = other.x - 2; for (let i = 0; i < 20; i++) { g.me.x = other.x - .9; g.me.y = other.y + .2; g.me.vx = 11; g.step(); } assert.ok(other.hp < other.max && g.theirs.hp < g.theirs.max); },
+  present() { const g = lab('present'); g.press(); g.run(.7); assert.ok(g.state.parts.some(p => p.gift && p.team === 1), 'stuck on'); g.run(4); assert.ok(g.theirs.hp < g.theirs.max); },
+  bricks() { const g = lab('bricks', {apart: 9}); g.press(); g.run(.5); const wall = g.state.parts.filter(p => p.type === 'brick'); assert.equal(wall.length, 3); g.them.x = wall[0].x + 2; g.them.vx = -8; g.run(1); assert.ok(g.them.x > wall[0].x + .5, 'blocked'); g.run(5); assert.ok(!g.state.parts.some(p => p.type === 'brick')); },
+  snowglobe() { const g = lab('snowglobe'); const {gravity, grip} = g.state; g.press(); assert.ok(g.state.gravity < gravity || g.state.grip < grip); g.run(5.5); assert.equal(g.state.gravity, gravity); assert.equal(g.state.grip, grip); },
+  opera() { const g = lab('opera'); const frame = g.state.parts.find(p => p.team === 1 && p.gx === 2 && p.gy === 3); frame.hp = frame.max * .3; g.press(); assert.ok(frame.hp <= 0); g.theirs.hp = 30; g.run(8); g.press(); assert.ok(g.theirs.hp > 0, 'never the core'); },
+  piggy() { const g = lab('piggy'); g.state.taken[1] = 150; g.step(); assert.ok(g.part('piggy').fat > .9); g.press(); assert.equal(g.state.parts.filter(p => p.type === 'coin').length, 3); g.run(1); assert.ok(g.theirs.hp < g.theirs.max || g.state.parts.some(p => p.team === 1 && p.hp < p.max)); assert.ok(g.part('piggy').fat < .5); },
+  dryer() { const g = lab('dryer'); g.press(); g.run(.3); assert.ok(Math.abs(g.me.w) > 10); },
+  porcupine() { const g = lab('porcupine'); const p = g.part('porcupine'); p.hp = p.max * .7; g.step(); assert.equal(g.state.parts.filter(q => q.type === 'quill').length, 8); },
+  treadmill() { const g = lab('treadmill', {apart: 5}); g.press(); g.run(1.5); assert.ok(g.them.vx > 3); },
+  crashdummy() { const hurt = type => { const g = lab(type, {x: 3, y: 2}); for (let i = 0; i < 20; i++) { g.them.x = g.mine.x + 1.9; g.them.y = g.mine.y; g.them.vx = -11; g.step(); } return g.mine.max - g.mine.hp; }; const bare = hurt('kickme'), padded = hurt('crashdummy'); assert.ok(bare > 0 && padded < bare * .7, `${padded} ${bare}`); },
+  jackbox() { const g = lab('jackbox'); g.run(9); assert.ok(g.seen.has('jackbox')); assert.ok(g.state.parts.some(p => p.team === 1 && p.hp < p.max)); },
+  copier() { const g = lab('copier', {theirs: [[3, 2, 'airhorn']]}); g.press(); assert.ok(!g.seen.has('copier'), 'nothing to copy yet'); g.step({q: {x: 0, fire: true}}); g.run(.8); g.press(); assert.ok(g.seen.has('copier')); assert.ok(g.them.panic > g.state.time); assert.equal(g.part('copier').type, 'copier'); },
+  portals() { const g = lab('portals', {apart: 9}); g.press(); const z = g.state.zones[0]; g.me.x = z.x; g.me.y = z.y; g.step(); assert.ok(Math.abs(g.me.x - z.tx) < 1); },
+  cat() { const g = lab('cat'); g.mine.hp = .001; for (let i = 0; i < 40 && !g.seen.has('cat'); i++) { g.them.x = g.mine.x + 1.9; g.them.y = g.mine.y; g.them.vx = -12; g.step(); } assert.ok(g.seen.has('cat')); assert.ok(!g.state.over && g.mine.hp > 0); assert.ok(!g.part('cat')); },
+  remote() { const g = grids(); sim.place(g[0], 3, 2, 'remote', 0, 'p'); const s = sim.createFight(g); sim.step(s, {}, 1 / 60); sim.step(s, {p: {x: 0, fire: true}}, 1 / 60); sim.step(s, {p: {x: 1}}, 1 / 60); assert.ok(s.parts.filter(p => p.team === 1 && p.type === 'wheel').every(w => w.drive > 0)); },
+  wand() { const g = lab('wand', {theirs: [[3, 2, 'cannon']]}); const gun = g.foePart('cannon'); gun.hp = 50; g.press(); assert.equal(gun.type, 'chicken'); g.run(5.5); assert.equal(gun.type, 'cannon'); assert.equal(gun.hp, 50); },
+  pausebutton() { const g = lab('pausebutton', {theirs: [[3, 2, 'cannon']], apart: 9}); g.them.y -= 5; g.them.vx = 3; g.press(); const {x, y} = g.them; g.run(1); assert.equal(g.them.x, x); assert.equal(g.them.y, y); g.run(.5); assert.ok(g.them.y > y && g.them.im > 0); },
+  scales() { const g = lab('scales'); g.mine.hp = g.mine.max * .2; g.press(); assert.ok(Math.abs(g.mine.hp / g.mine.max - .6) < .01 && Math.abs(g.theirs.hp / g.theirs.max - .6) < .01); g.run(2); g.mine.hp = 1; g.press(); assert.equal(g.mine.hp, 1, 'once'); },
+  redbutton() { const rolls = new Set(); for (let seed = 1; seed < 40 && rolls.size < 6; seed++) { const g = lab('redbutton', {seed: seed * 7919 * 131}); g.press(); rolls.add(g.state.events.find(e => e.type === 'redbutton').roll); g.run(6); assert.ok(g.part('redbutton')?.used ?? true); } assert.equal(rolls.size, 6); },
+};
+
+for (const [id, check] of Object.entries(NEW)) test(`new part: ${id}`, check);
+
+test('there are 108 draftable parts, 25 / 34 / 32 / 17, all with their own name and card', () => {
+  const ids = Object.keys(sim.PIECES).filter(id => sim.PIECES[id].weight);
+  assert.equal(ids.length, 108);
+  assert.deepEqual([0, 1, 2, 3].map(t => ids.filter(id => sim.PIECES[id].tier === t).length), [25, 34, 32, 17]);
+  for (const key of ['name', 'text']) assert.equal(new Set(ids.map(id => sim.PIECES[id][key])).size, 108, key);
+  assert.ok(ids.every(id => sim.PIECES[id].text.length <= 46));
+  assert.equal(Object.keys(NEW).length, 50);
+});
+
+test('super new parts fire and fight without breaking', () => {
+  for (const id of Object.keys(NEW)) {
+    const g = lab(id, {boosted: true, theirs: [[3, 2, 'cannon'], [4, 2, 'airhorn']]});
+    for (let i = 0; i < 32 * 60 && !g.state.over; i++) {
+      g.step({p: {x: 0, fire: i % 50 === 0}, q: {x: 0, fire: i % 70 === 0}});
+      assert.ok(g.state.parts.every(p => Number.isFinite(p.x + p.y + p.hp)), id);
+    }
+    assert.equal(g.state.power, 1, id);
+  }
+});
+
+test('random bots stacked with the newest parts finish on every arena', () => {
+  const ids = Object.keys(NEW);
+  for (const [a, arena] of Object.keys(sim.ARENAS).entries()) for (let seed = 1; seed <= 25; seed++) {
+    const random = seeded(seed * 7919 + a * 131), bots = grids();
+    for (let n = 0; n < 24; n++) {
+      const team = n % 2, type = ids[Math.floor(random() * ids.length)];
+      const open = [...bots[team].keys()].filter(c => sim.canPlace(bots[team], c % sim.COLS, Math.floor(c / sim.COLS), type));
+      if (open.length) { const c = open[Math.floor(random() * open.length)]; sim.place(bots[team], c % sim.COLS, Math.floor(c / sim.COLS), type, team * 2, 'p' + team, 0, random() < .2); }
+    }
+    const state = sim.createFight(bots, {random, arena});
+    for (let i = 0; i < 33 * 60 && !state.over; i++) {
+      sim.step(state, {p0: {x: Math.sin(i / 90), fire: i % 30 === 0, aim: i / 40}, p1: {x: 0, fire: i % 40 === 0, aim: -i / 30}}, 1 / 60);
+      for (const p of state.parts) assert.ok(Number.isFinite(p.x + p.y + p.hp), `${arena} ${seed}: ${p.type}`);
+    }
+    assert.ok(state.over, `${arena} ${seed}`);
+    assert.ok(state.bodies.length < 400, 'shots are cleared up');
+  }
 });
