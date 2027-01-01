@@ -312,15 +312,15 @@ test('mirror swaps left and right and keeps up and down', () => {
 
 test('the stick aims the weapons you placed, and nothing else', () => {
   const g = grids();
-  sim.place(g[0], 3, 2, 'popcorn', 0, 'p');
+  sim.place(g[0], 3, 2, 'bowling', 0, 'p');
   sim.place(g[0], 2, 2, 'rocket', 0, 'p');
   const state = sim.createFight(g);
   sim.step(state, {p: {x: 0, aim: -Math.PI / 2}}, 1 / 60);
   const find = type => state.parts.find(p => p.type === type);
-  assert.equal(sim.facing(find('popcorn')), -Math.PI / 2);
+  assert.equal(sim.facing(find('bowling')), -Math.PI / 2);
   assert.equal(find('rocket').aim, undefined);
   sim.step(state, {p: {x: 0, aim: null, fire: true}}, 1 / 60);
-  assert.ok(state.parts.filter(p => p.type === 'kernel').every(p => p.body.vy < -10), 'fired upwards');
+  assert.ok(state.parts.filter(p => p.type === 'bowl').every(p => p.body.vy < -10), 'fired upwards');
 });
 
 test('each of the fifteen newer parts has its effect', () => {

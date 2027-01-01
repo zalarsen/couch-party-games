@@ -17,7 +17,7 @@
     monster: {name: 'Monster Tyre', kind: 'move', hp: 150, mass: 2, r: .72, weight: 4, speed: 9, text: 'Big grip, big shove'},
     slick:   {name: 'Racing Slick', kind: 'move', hp: 80, mass: .7, r: .46, weight: 4, speed: 16, text: 'Stupid fast. Pops easily'},
     studded: {name: 'Studded Tyre', kind: 'move', hp: 140, mass: 1.6, r: .55, weight: 4, speed: 10, text: 'Grips ice and chews what it touches'},
-    glasscannon: {name: 'Glass Cannon', kind: 'weapon', hp: 12, mass: .9, turns: true, fire: 4, weight: 3, text: 'FIRE: four wild missiles. Very breakable'},
+    glasscannon: {name: 'Glass Cannon', kind: 'weapon', hp: 12, mass: .9, turns: true, aim: true, fire: 4, weight: 3, text: 'FIRE: four wild missiles. Very breakable'},
     missile: {name: 'Missile', hp: 9999, mass: .5, r: .24, weight: 0},
     rocket:  {name: 'Soda Rocket', kind: 'move', hp: 95, mass: .8, turns: true, fire: 3.5, weight: 5, text: 'FIRE: thrust, arrow = where you go'},
     balloon: {name: 'Balloon', kind: 'move', hp: 70, mass: .3, r: .48, weight: 3, text: 'Floaty. Pops easily'},
@@ -32,8 +32,8 @@
     anvil:   {name: 'Anvil', kind: 'junk', hp: 90, mass: 7, any: true, weight: 2, text: 'So heavy. Either bot'},
     chicken: {name: 'Chicken', kind: 'junk', hp: 30, mass: .6, r: .45, any: true, weight: 3, text: 'Bwak. Does nothing. Either bot'},
     wrench:  {name: 'Wrench', kind: 'junk', hp: 0, mass: 0, any: true, weight: 4, text: 'Yank a part off either bot'},
-    cannon:  {name: 'Potato Cannon', kind: 'weapon', hp: 80, mass: 1.8, turns: true, fire: 5.5, weight: 4, text: 'FIRE: a hot potato that sticks, then blows'},
-    harpoon: {name: 'Grappling Plunger', kind: 'weapon', hp: 100, mass: 1.1, turns: true, fire: 4, weight: 3, text: 'FIRE: stick them and reel them in'},
+    cannon:  {name: 'Potato Cannon', kind: 'weapon', hp: 80, mass: 1.8, turns: true, aim: true, fire: 5.5, weight: 4, text: 'FIRE: a hot potato that sticks, then blows'},
+    harpoon: {name: 'Grappling Plunger', kind: 'weapon', hp: 100, mass: 1.1, turns: true, aim: true, fire: 4, weight: 3, text: 'FIRE: stick them and reel them in'},
     zapper:  {name: 'Bug Zapper', kind: 'weapon', hp: 60, mass: 1, fire: 4.5, weight: 3, text: 'FIRE: lightning that jumps from part to part'},
     fan:     {name: 'Box Fan', kind: 'weapon', hp: 60, mass: 1, turns: true, weight: 3, text: 'Always blowing them away'},
     spring:  {name: 'Pogo Spring', kind: 'move', hp: 140, mass: .9, fire: 2.5, weight: 4, text: 'FIRE: your whole bot jumps'},
@@ -42,8 +42,8 @@
     toolkit: {name: 'Toolbox', kind: 'body', hp: 70, mass: 1.3, weight: 3, text: 'Mends the parts around it'},
     drill:   {name: 'Power Drill', kind: 'weapon', hp: 65, mass: 1.4, turns: true, fire: 4, weight: 3, text: 'FIRE: lunge in and bore through armour'},
     cactus:  {name: 'Cactus', kind: 'body', hp: 110, mass: 1.3, weight: 3, text: 'Hurts to touch, from any side'},
-    flamer:  {name: 'Flamethrower', kind: 'weapon', hp: 60, mass: 1.3, turns: true, fire: 4, weight: 3, text: 'FIRE: toast whatever is in front'},
-    laser:   {name: 'Death Ray', kind: 'weapon', hp: 55, mass: 1.2, turns: true, fire: 5, weight: 2, text: 'FIRE: burns everything in a straight line'},
+    flamer:  {name: 'Flamethrower', kind: 'weapon', hp: 60, mass: 1.3, turns: true, aim: true, fire: 4, weight: 3, text: 'FIRE: toast whatever is in front'},
+    laser:   {name: 'Death Ray', kind: 'weapon', hp: 55, mass: 1.2, turns: true, aim: true, fire: 5, weight: 2, text: 'FIRE: burns everything in a straight line'},
     boombox: {name: 'Boom Box', kind: 'weapon', hp: 80, mass: 1.4, fire: 6, weight: 3, text: 'FIRE: blast everyone nearby away'},
     propeller: {name: 'Propeller Hat', kind: 'move', hp: 120, mass: .5, fire: 4.5, weight: 3, text: 'FIRE: hover over the trouble'},
     mine:    {name: 'Mine Layer', kind: 'weapon', hp: 75, mass: 1.3, turns: true, fire: 5, weight: 3, text: 'FIRE: drop a bomb that waits'},
@@ -55,12 +55,11 @@
     swap:    {name: 'Swap-o-Tron', kind: 'move', hp: 65, mass: 1.2, fire: 9, weight: 3, text: 'FIRE: trade places with the enemy'},
     duck:    {name: 'Duck Call', kind: 'weapon', hp: 60, mass: 1, fire: 11, weight: 3, text: 'FIRE: a giant duck falls on them'},
     raccoon: {name: 'Trash Panda', kind: 'weapon', hp: 70, mass: 1.1, fire: 12, weight: 3, text: 'FIRE: rips a part off the enemy'},
-    // Aimed: your stick swivels these.
     popcorn: {name: 'Popcorn Popper', kind: 'weapon', hp: 65, mass: 1.3, turns: true, fire: 3, weight: 4, text: 'FIRE: a spray of hot kernels'},
-    banana:  {name: 'Banana-rang', kind: 'weapon', hp: 60, mass: .9, turns: true, fire: 3, weight: 3, text: 'FIRE: flies out, then comes back'},
-    bowling: {name: 'Bowling Cannon', kind: 'weapon', hp: 90, mass: 2.2, turns: true, fire: 7, weight: 3, text: 'FIRE: a huge ball bowls them over'},
-    freezer: {name: 'Freeze Ray', kind: 'weapon', hp: 60, mass: 1.2, turns: true, fire: 4, weight: 3, text: 'FIRE: freezes whoever it hits'},
-    firework: {name: 'Firework Tube', kind: 'weapon', hp: 55, mass: 1.1, turns: true, fire: 6.5, weight: 3, text: 'FIRE: straps a rocket to them. Up they go!'},
+    banana:  {name: 'Banana-rang', kind: 'weapon', hp: 60, mass: .9, turns: true, aim: true, fire: 3, weight: 3, text: 'FIRE: flies out, then comes back'},
+    bowling: {name: 'Bowling Cannon', kind: 'weapon', hp: 90, mass: 2.2, turns: true, aim: true, fire: 7, weight: 3, text: 'FIRE: a huge ball bowls them over'},
+    freezer: {name: 'Freeze Ray', kind: 'weapon', hp: 60, mass: 1.2, turns: true, aim: true, fire: 4, weight: 3, text: 'FIRE: freezes whoever it hits'},
+    firework: {name: 'Firework Tube', kind: 'weapon', hp: 55, mass: 1.1, turns: true, aim: true, fire: 6.5, weight: 3, text: 'FIRE: straps a rocket to them. Up they go!'},
     // Everything else.
     glue:    {name: 'Glue Pot', kind: 'body', hp: 100, mass: 1.1, weight: 3, text: 'Whatever touches it gets stuck to you'},
     butter:  {name: 'Stick of Butter', kind: 'weapon', hp: 55, mass: .9, fire: 6, weight: 3, text: 'FIRE: their wheels just slip'},
@@ -338,8 +337,8 @@
 
   // Still bolted to a living bot.
   const attached = (state, p) => p.body.main && state.cores[p.team].hp > 0 && p.hp > 0;
-  // A directional weapon swivels to wherever its owner's stick last pointed.
-  const aimable = type => Boolean(PIECES[type].turns && PIECES[type].kind === 'weapon');
+  // A gun or thrower swivels to wherever its owner's stick last pointed.
+  const aimable = type => Boolean(PIECES[type].aim);   // guns, cannons and throwers only
   const facing = p => p.body.main && p.aim !== undefined ? p.aim : p.dir * Math.PI / 2 + p.body.a;
   // How squarely p's business end points at (x, y): 1 dead on, 0 sideways or behind.
   const aimed = (p, x, y) => Math.max(0, (Math.cos(facing(p)) * (x - p.x) + Math.sin(facing(p)) * (y - p.y)) / (Math.hypot(x - p.x, y - p.y) || 1));

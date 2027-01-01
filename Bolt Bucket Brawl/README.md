@@ -16,7 +16,7 @@ Two teams bolt junk onto robots, then the robots crash into each other. First to
 - **Arenas:** Junkyard, The Moon, Ice Rink, Mount Scrap, Pinball Alley, Lava Sumo. The next one is shown while you build.
 - **Chaos:** meteor shower, chicken rain, beach ball, turbo fuel or glass bots.
 - **Sabotage:** anvils, chickens, bombs and the wrench can go on either bot.
-- **Fight (30 s):** rigid-body crashes with real momentum, grip and tumbling. Bots charge, back off and charge again. Your stick steers the wheels you placed and swivels your directional weapons to point where you push (a gamepad's right stick aims on its own); A, B, X and Y fire the gadgets you put on them.
+- **Fight (30 s):** rigid-body crashes with real momentum, grip and tumbling. Bots charge, back off and charge again. Your stick steers the wheels you placed and swivels your guns, cannons and throwers to point where you push (melee weapons stay as you bolted them) (a gamepad's right stick aims on its own); A, B, X and Y fire the gadgets you put on them.
   The walls close in at 15 s. Lose your core and you lose; otherwise more core and body left wins.
 - An empty team is run by a CPU, so one person can play.
 
