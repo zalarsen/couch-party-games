@@ -763,7 +763,7 @@
 
   // ---------- the newer gadgets ----------
   // A part says what happened, for the TV: the event carries the part's own id, which is also its sound.
-  const tell = (state, part, more) => state.events.push({type: part.type, part, x: part.x, y: part.y, passive: true, ...more});
+  const tell = (state, part, more) => { part.swung = state.time; state.events.push({type: part.type, part, x: part.x, y: part.y, passive: true, ...more}); };
   const nag = (state, part, every = 2) => { if (part && !(part.told > state.time)) { part.told = state.time + every; tell(state, part); } };
   const enemies = (state, p) => state.bodies.filter(other => other.main && !allied(state, p.team, other.team));
   const way = (state, p) => Math.sign(foe(state, p.team).x - p.x) || 1;
@@ -900,7 +900,7 @@
     dice: {
       press(state, p, {event}) {
         const roll = 1 + Math.floor(state.random() * 6);
-        event.roll = roll;
+        event.roll = p.roll = roll;
         const q = roll === 1 ? !p.super && state.cores[p.team] : nearest(state, p, 99);
         if (q) { event.tx = q.x; event.ty = q.y; damage(state, q, roll === 1 ? 15 / p.boost : roll === 6 ? 60 : roll * 9, q.x, q.y, p.owner); }
       },

@@ -3,7 +3,9 @@
 Two teams bolt junk onto robots, then the robots crash into each other. First to three rounds.
 
 - **Draft (15 s a turn):** take turns picking parts from a shared table, in snake order. The side that is behind picks first and gets one extra.
-- **Rarity:** every part has one rarity (Common, Rare, Epic or Legendary). The odd ones are Legendary: Death Ray, Pocket Black Hole, Upside-Down Button, Swap-o-Tron, Duck Call, Trash Panda, Pet Storm Cloud, Bedsheet Ghost and Reverse Card.
+- **Rarity:** every part has one rarity (Common, Rare, Epic or Legendary). There are 108 draftable parts: 25 Common, 34 Rare, 32 Epic and 17 Legendary. The odd ones are Legendary: Death Ray, Pocket Black Hole, Upside-Down Button, Swap-o-Tron, Duck Call, Trash Panda, Pet Storm Cloud, Bedsheet Ghost, Reverse Card, Photocopier, Pair of Portals, Nine Lives Cat, Stolen Remote, Magic Wand, Pause Button, Scales of Justice and Big Red Button.
+- **Once a fight:** Packed Lunch, Scales of Justice and Big Red Button fire once; Duct Tape, Ejector Seat and Nine Lives Cat save you once. Super versions get two. A used-up part is faded and crossed out.
+- **Only for now:** a Mystery Crate becomes a random part, and a Magic Wand turns a gadget into a chicken, for that fight only. Your bench keeps what you bolted on.
 - **Super rare:** in 40% of rounds one card on the table is a super version of its part: at least double health, double damage and reload speed, and many go further (launchers fire three at once). It glows through the rainbow and wears a star.
 - **Stats:** the draft shows health, weight, damage, reload and speed.
 - **Party box:** the Parts button in the menu switches any part in or out of the draft. The screen remembers it.
@@ -15,7 +17,7 @@ Two teams bolt junk onto robots, then the robots crash into each other. First to
 - **Wear and tear:** after round 2 each player bot takes one random hit (never the core) before the draft, and two from then on. A part holding others on is a quarter as likely to be picked, and takes them with it. Bot by bot, a highlight circles the parts, locks on, and blows them off. In Free-for-All the bots also move one spot along every round.
 - **Arenas:** Junkyard, The Moon, Ice Rink, Mount Scrap, Pinball Alley, Lava Sumo. The next one is shown while you build.
 - **Chaos:** meteor shower, chicken rain, beach ball, turbo fuel or glass bots.
-- **Sabotage:** anvils, chickens, bombs and the wrench can go on either bot.
+- **Sabotage:** anvils, chickens, bombs, the wrench, the Parking Boot and the Kick Me Sign can go on either bot.
 - **Fight (30 s):** rigid-body crashes with real momentum, grip and tumbling. Bots charge, back off and charge again. Your stick steers the wheels you placed and swivels your guns, cannons and throwers to point where you push (melee weapons stay as you bolted them) (a gamepad's right stick aims on its own); A, B, X and Y fire the gadgets you put on them.
   The walls close in at 15 s. Lose your core and you lose; otherwise more core and body left wins.
 - An empty team is run by a CPU, so one person can play.

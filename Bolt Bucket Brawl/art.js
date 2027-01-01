@@ -645,6 +645,352 @@ window.brawlArt = ctx => {
     },
   };
 
+  // ---------- the newer fifty ----------
+  // Small helpers in units of half a cell, so each drawing reads as a list of blobs.
+  const kit = h => ({
+    o: (x, y, r, fill, line = .08) => circle(x * h, y * h, r * h, fill, line * h),
+    b: (x, y, w, t, r, fill, line = .08) => box(x * h, y * h, w * h, t * h, r * h, fill, line * h),
+    p: (points, fill, line = .08) => polygon(points.map(([x, y]) => [x * h, y * h]), fill, line * h),
+    l: (points, color, width = .12) => { ctx.strokeStyle = color; ctx.lineWidth = width * h; ctx.lineCap = 'round'; ctx.beginPath(); points.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](x * h, y * h)); ctx.stroke(); },
+    e: (x, y, rx, ry, fill, turn = 0, line = .08) => { ctx.beginPath(); ctx.ellipse(x * h, y * h, rx * h, ry * h, turn, 0, TAU); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (line) { ctx.lineWidth = line * h; ctx.strokeStyle = INK; ctx.stroke(); } },
+  });
+  const clock = () => performance.now() / 1000;
+  const fresh = info => (info.since ?? 9) < .4;
+
+  Object.assign(SHAPES, {
+    mattress(h) {
+      const {b, o, l} = kit(h);
+      b(-1, -.62, 2, 1.24, .3, '#eadfc8');
+      for (const y of [-.34, 0, .34]) l([[-.9, y], [.9, y]], '#c7a2b8', .07);
+      for (const x of [-.6, -.2, .2, .6]) for (const y of [-.17, .17]) o(x, y, .06, '#8a6a80', 0);
+      b(.2, .1, .52, .36, .06, '#9a7b52', .06); l([[-.85, .6], [-.7, .95], [-.55, .62]], '#8d93a8', .07);
+    },
+    bubblewrap(h, team, info) {
+      const {b, o} = kit(h), left = info.bubbles ?? 6;
+      b(-.95, -.95, 1.9, 1.9, .2, '#bff4ff66');
+      for (let i = 0; i < 9; i++) {
+        const x = (i % 3 - 1) * .56, y = (Math.floor(i / 3) - 1) * .56;
+        if (i < Math.min(left, 9)) { o(x, y, .25, '#e8fdffcc', .05); o(x - .08, y - .08, .07, '#fff', 0); }
+        else o(x, y, .14, '#7fa6b8', .04);
+      }
+      text(left, h * .72, h * .72, h * .62, '#fff');
+    },
+    trolley(h, team, info) {
+      const {o, b, l} = kit(h);
+      ctx.save(); ctx.rotate(Math.sin(clock() * 14) * (fresh(info) ? .4 : .08));
+      b(-.18, -1.05, .36, .55, .1, '#8d93a8');
+      l([[-.6, .1], [0, -.75], [.6, .1]], '#cfd5e6', .2);
+      ctx.translate(0, h * .18); ctx.rotate(info.spin ?? 0);
+      o(0, 0, .82, '#2d2736'); o(0, 0, .5, '#9aa4bd'); for (const a of [0, 2.1, 4.2]) o(Math.cos(a) * .3, Math.sin(a) * .3, .09, INK, 0); o(0, 0, .14, team.color);
+      ctx.restore();
+    },
+    umbrella(h, team) {
+      const {l, p} = kit(h);
+      l([[0, -.3], [0, .7], [.28, .85], [.4, .6]], '#8a5a2b', .16);
+      ctx.beginPath(); ctx.arc(0, -h * .2, h * 1.15, Math.PI, 0);
+      for (let i = 2; i >= -2; i -= 1) ctx.quadraticCurveTo((i + .5 - .5) * h * .46 + h * .23, -h * .45, i * h * .46 - h * .0, -h * .2);
+      ctx.closePath(); ctx.fillStyle = team.color; ctx.fill(); ctx.lineWidth = h * .09; ctx.strokeStyle = INK; ctx.stroke();
+      p([[0, -1.3], [-.4, -.4], [.4, -.4]], '#fff6e0', .05); l([[0, -1.35], [0, -1.55]], INK, .1);
+    },
+    stabiliser(h, team, info) {
+      const {o, l} = kit(h);
+      l([[0, -.7], [-.7, .55]], team.color, .22); l([[0, -.7], [.7, .55]], team.color, .22);
+      o(0, -.7, .24, '#e9edf7');
+      for (const x of [-.7, .7]) { o(x, .55, .42, '#2d2736'); o(x, .55, .18, '#ffe066'); l([[x, .55], [x + Math.cos(info.spin ?? 0) * .3, .55 + Math.sin(info.spin ?? 0) * .3]], INK, .07); }
+    },
+    paintballoon(h, team) {
+      const {e, p, o, b} = kit(h);
+      b(-.95, -.2, .7, .4, .08, '#8d93a8');
+      e(.22, 0, .82, .68, '#ff4fa3', 0); p([[-.55, -.2], [-.85, 0], [-.55, .2]], '#ff4fa3', .06);
+      o(.45, -.25, .16, '#ffffff99', 0); o(.9, .55, .14, '#ff4fa3', .05); o(.2, .85, .09, '#ff4fa3', .04);
+    },
+    splat(h) { const {o} = kit(h); for (let i = 0; i < 6; i++) o(Math.cos(i) * .8, Math.sin(i) * .8, .45, '#ff4fa3', 0); o(0, 0, 1, '#ff4fa3', .2); o(-.3, -.3, .25, '#fff9', 0); },
+    lunch(h, team, info) {
+      const {b, p, l} = kit(h);
+      b(-.95, -.35, 1.9, 1.25, .2, team.color); l([[-.4, -.35], [-.4, -.7], [.4, -.7], [.4, -.35]], INK, .16);
+      if (info.used) { b(-.8, -.2, 1.6, .9, .1, '#2d2736'); return; }
+      p([[-.6, .6], [.6, .6], [0, -.35]], '#f2d39b'); l([[-.45, .42], [.45, .42]], '#6fc94a', .14); l([[-.3, .22], [.3, .22]], '#e8384f', .12);
+    },
+    whoopee(h, team, info) {
+      const {e, b, o} = kit(h), squash = fresh(info) ? .6 : 1;
+      e(-.15, .1, .85, .72 * squash, '#e8487f'); b(.55, -.12 * squash, .6, .34 * squash, .1, '#c22f66'); e(-.15, .1, .45, .36 * squash, null);
+      if (fresh(info)) for (let i = 0; i < 3; i++) o(1.35 + i * .25, -.3 + i * .25, .18, '#9ad14b', .04);
+    },
+    parkingboot(h) {
+      const {o, b, p, l} = kit(h);
+      p([[-1, -.6], [.35, -.85], [1, .15], [.7, .85], [-.9, .75]], '#ffc933', .11);
+      o(-.15, .05, .55, '#2d2736'); o(-.15, .05, .2, '#9aa4bd');
+      for (const x of [-.85, -.35, .15]) l([[x, -.62], [x + .4, -.75]], INK, .16);
+      b(.4, .15, .45, .4, .08, '#e9edf7'); o(.62, .35, .08, INK, 0);
+    },
+    boatanchor(h, team, info) {
+      const {o, l, p} = kit(h);
+      ctx.lineJoin = 'round';
+      for (const [color, w] of [[INK, .38], ['#8d93a8', .2]]) {
+        l([[0, -.6], [0, .82]], color, w); l([[-.45, -.32], [.45, -.32]], color, w);
+        ctx.strokeStyle = color; ctx.lineWidth = w * h; ctx.beginPath(); ctx.arc(0, h * .15, h * .72, .25, Math.PI - .25); ctx.stroke();
+      }
+      o(0, -.82, .24, null, .16);
+      for (const side of [-1, 1]) p([[side * .92, .22], [side * .5, .22], [side * .78, .62]], '#8d93a8', .07);
+      if (info.anchored) glow(0, 0, h * 1.8, '#5fb3ffaa');
+    },
+    gnome(h) {
+      const {e, o, p} = kit(h);
+      e(0, .6, .62, .45, '#3d7bd6'); o(0, 0, .5, '#f3c29b');
+      e(0, .36, .52, .42, '#fff6e0'); p([[-.62, -.22], [.62, -.22], [.18, -1.45]], '#e8384f', .09);
+      for (const x of [-.18, .18]) o(x, -.06, .07, INK, 0); o(0, .12, .13, '#ff8a80', .05);
+    },
+    extinguisher(h, team) {
+      const {b, l, o} = kit(h);
+      b(-.48, -.55, .96, 1.55, .35, fade(-h, 0, h, 0, '#ff6b6b', '#a81f2f')); b(-.2, -.85, .4, .32, .08, '#2d2736');
+      l([[-.2, -.75], [-.75, -.85]], INK, .16); l([[.18, -.75], [.8, -.5], [.72, .25]], INK, .18);
+      b(-.48, -.05, .96, .4, 0, '#fff6e0', .05); o(0, .15, .13, team.color, .05);
+    },
+    sandbag(h, team, info) {
+      const {e, b, o, l} = kit(h), full = info.full ?? 1, w = .45 + full * .5;
+      e(0, .45 + (1 - full) * .2, w, .3 + full * .5, '#c9a46a'); b(-.25, -.55 + (1 - full) * .6, .5, .3, .1, '#a8834d');
+      l([[-.3, -.4 + (1 - full) * .6], [.3, -.4 + (1 - full) * .6]], '#5c4326', .1);
+      if (full > 0) for (let i = 0; i < 3; i++) o(.6, .7 + (clock() * 2 + i / 3) % 1 * .7, .08, '#f2d39b', 0);
+    },
+    tape(h, team, info) {
+      const {o, b, l} = kit(h);
+      o(0, 0, .95, '#aab4cc', .1); o(0, 0, .82, null, .04); o(0, 0, .42, '#6b5a72', .09);
+      b(.55, .1, .75, .42, .04, info.used ? '#6c7590' : '#cfd5e6', .07); l([[.7, .15], [.85, .45]], '#8d93a8', .05);
+    },
+    crate(h) {
+      const {b, l} = kit(h);
+      b(-.95, -.95, 1.9, 1.9, .08, '#c98b4a', .11); for (const y of [-.6, .6]) l([[-.95, y], [.95, y]], '#8a5a2b', .14);
+      l([[-.8, .6], [.8, -.6]], '#8a5a2b', .2); text('?', 0, 0, h * 1.2, '#ffe066');
+    },
+    airhorn(h, team, info) {
+      const {b, p, o} = kit(h);
+      b(-.9, -.28, .75, 1.15, .18, '#e9edf7'); b(-.9, .05, .75, .4, 0, team.color, .05); b(-.75, -.55, .45, .28, .06, '#2d2736');
+      p([[-.3, -.5], [1.05, -1], [1.05, .3], [-.3, -.18]], '#e8384f'); o(1.05, -.35, .22, '#a81f2f', .07);
+      if (fresh(info)) for (let i = 1; i < 4; i++) { ctx.strokeStyle = '#ffe066'; ctx.lineWidth = h * .12; ctx.beginPath(); ctx.arc(h, -h * .35, h * (.35 + i * .35), -.7, .7); ctx.stroke(); }
+    },
+    hamster(h, team, info) {
+      const {o, l, e} = kit(h), spin = info.spin ?? clock() * 5;
+      o(0, 0, 1.18, '#1f1a2766', .16);
+      for (let i = 0; i < 8; i++) { const a = spin + i * TAU / 8; l([[Math.cos(a) * .35, Math.sin(a) * .35], [Math.cos(a) * 1.15, Math.sin(a) * 1.15]], team.color, .06); }
+      const hop = Math.abs(Math.sin(spin * 3)) * .12;
+      e(0, .6 - hop, .5, .34, '#e8a85a'); o(.42, .42 - hop, .24, '#f2c98a'); o(.5, .36 - hop, .05, INK, 0); o(.3, .2 - hop, .1, '#e8a85a', .04);
+    },
+    racket(h, team, info) {
+      const {e, l} = kit(h);
+      ctx.save(); if (info.swat) ctx.rotate(Math.sin(clock() * 22) * .8);
+      l([[-.95, .7], [-.2, .15]], '#8a5a2b', .26);
+      e(.35, -.25, .68, .86, '#ffffff22', .75, .18);
+      for (const k of [-.25, .05, .35]) { l([[k, -.85], [k + .2, .25]], '#cfd5e6', .035); l([[-.15, k - .5], [.9, k - .2]], '#cfd5e6', .035); }
+      e(.35, -.25, .68, .86, null, .75, .08); ctx.strokeStyle = team.color; ctx.restore();
+    },
+    espresso(h, team, info) {
+      const {b, o, l} = kit(h);
+      b(-.7, -.15, 1.2, 1, .25, '#fff6e0'); o(.65, .25, .28, null, .16); b(-.62, -.08, 1.04, .22, .08, '#6b4320', 0); b(-.9, .82, 1.6, .18, .08, team.color, .05);
+      for (const x of [-.4, .15]) { const sway = Math.sin(clock() * 4 + x * 9) * .15; l([[x, -.35], [x + sway, -.65], [x - sway, -.95]], '#ffffffaa', .1); }
+      text('×2', -h * .1, h * .4, h * .55, '#6b4320');
+    },
+    mousetrap(h, team, info) {
+      const {b, l, p} = kit(h), set = !((info.cooling ?? 0) > 0);
+      b(-1.05, .35, 2.1, .6, .08, '#d9a05b'); for (const x of [-.7, -.2, .3]) l([[x, .35], [x + .25, .35]], '#8a5a2b', .1);
+      p([[-.35, .35], [.15, .35], [-.05, .02]], '#ffd23f', .06);
+      if (set) { l([[.7, .35], [-.95, .1], [-.95, -.35]], '#cfd5e6', .15); b(-1.08, -.55, .26, .3, .05, '#e8384f', .06); }
+      else l([[.7, .35], [.95, -.2], [.4, -.75]], '#cfd5e6', .15);
+      text(set ? 'SET' : '…', 0, h * .68, h * .36, set ? '#ff5d5d' : '#fff');
+    },
+    vacuum(h, team, info) {
+      const {o, p, b, l} = kit(h), n = info.stored ?? 0;
+      o(-.35, .15, .7 + n * .05, fade(-h, -h, h, h, team.light, team.dark)); p([[.1, -.25], [1.25, -.6], [1.25, .75], [.1, .45]], '#677089'); b(1.15, -.65, .22, 1.45, .08, INK);
+      for (const x of [-.55, -.15]) o(x, -.05, .16, '#fff', .05), o(x + .05, -.03, .07, INK, 0);
+      l([[-.75, -.38], [-.4, -.22]], INK, .12); l([[-.03, -.22], [.25, -.4]], INK, .12);
+      if (n) text(n, -h * .35, h * .55, h * .5, '#fff');
+    },
+    sock(h, team, info) {
+      const {p, l, o} = kit(h), c = info.charge ?? 0;
+      p([[-.5, -1], [.3, -1], [.3, .1], [.95, .35], [.95, .9], [-.1, .9], [-.5, .45]], '#e9edf7', .1);
+      for (const y of [-.75, -.4]) l([[-.46, y], [.26, y]], team.color, .18); o(.72, .62, .22, team.color, 0);
+      for (let i = 0; i < Math.round(c * 5); i++) { const a = i * 1.4 + clock() * 9; l([[Math.cos(a) * .85, Math.sin(a) * .85], [Math.cos(a + .25) * 1.15, Math.sin(a + .25) * 1.15], [Math.cos(a + .05) * 1.4, Math.sin(a + .05) * 1.4]], '#ffe066', .08); }
+    },
+    trampoline(h, team) {
+      const {e, l} = kit(h);
+      for (const x of [-.7, 0, .7]) l([[x, .15], [x * 1.2, .9]], '#8d93a8', .18);
+      e(0, .05, 1.05, .42, team.color); e(0, .02, .78, .27, '#231d2b', 0, .05); l([[-.35, -.35], [0, -.75], [.35, -.35]], '#fff6e0', .14);
+    },
+    recycler(h) {
+      const {b, p, l} = kit(h);
+      p([[-.78, -.5], [.78, -.5], [.58, .95], [-.58, .95]], '#3fae6a', .1); b(-.92, -.82, 1.84, .32, .1, '#2f8551'); l([[-.25, -.9], [.25, -.9]], INK, .14);
+      text('♻', 0, h * .2, h * 1.05, '#eafff2');
+    },
+    pepper(h, team) {
+      const {b, o} = kit(h);
+      b(-.45, -.45, .9, 1.4, .22, '#6b4320'); b(-.55, -.85, 1.1, .45, .2, '#cfd5e6'); for (const x of [-.22, 0, .22]) o(x, -.64, .06, INK, 0);
+      b(-.45, .15, .9, .38, 0, team.color, .05); for (let i = 0; i < 4; i++) o(.7 + i * .12, -.75 + ((clock() + i / 4) % 1) * .6, .07, '#b9a9c4', .03);
+    },
+    ejector(h, team, info) {
+      const {b, p, l, o} = kit(h);
+      if (!info.used) for (const x of [-.45, .45]) p([[x - .18, .8], [x, 1.3 + Math.sin(clock() * 20) * .1], [x + .18, .8]], '#ffb303', .05);
+      b(-.65, -1.05, .45, 1.6, .18, '#e8384f'); b(-.65, .25, 1.4, .38, .12, '#e8384f'); for (const x of [-.45, .45]) l([[x, .65], [x, .85]], '#8d93a8', .24);
+      l([[-.15, -.7], [.45, .25]], '#ffc933', .14); o(.62, -.5, .25, '#ffc933'); text('!', h * .62, -h * .5, h * .35, INK);
+    },
+    windup(h, team, info) {
+      const {b, e} = kit(h);
+      b(-.5, .25, 1, .7, .15, team.color); b(-.14, -.35, .28, .65, .05, '#b97a0c');
+      const turn = Math.cos((info.wound ?? 0) * 16 + clock() * 2);
+      for (const side of [-1, 1]) e(side * .52 * turn, -.6, Math.abs(turn) * .46 + .08, .42, '#ffc933', 0, .1);
+      for (let i = 0; i < 5; i++) b(-.48 + i * .2, .65, .15, .18, .03, i < (info.wound ?? 0) * 5 ? '#8ef06b' : '#0006', 0);
+    },
+    kickme(h) {
+      const {b, l} = kit(h);
+      l([[-.7, -1], [0, -.65], [.7, -1]], '#fff6e0', .07);
+      ctx.save(); ctx.rotate(-.12); b(-1.05, -.65, 2.1, 1.45, .06, '#fff6a8', .09); text('KICK', 0, -h * .2, h * .68, '#e8384f'); text('ME', 0, h * .42, h * .68, '#e8384f'); ctx.restore();
+    },
+    dice(h, team, info) {
+      const {b, o} = kit(h), pips = {1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]]};
+      for (const [x, y, turn, face, color] of [[-.35, .25, -.2, info.roll ?? 5, '#fff6e0'], [.45, -.4, .35, 3, '#e8384f']]) {
+        ctx.save(); ctx.translate(x * h, y * h); ctx.rotate(turn + (fresh(info) ? clock() * 14 : 0));
+        b(-.55, -.55, 1.1, 1.1, .2, color, .09); for (const [i, j] of pips[face]) o(i * .28, j * .28, .1, face && color === '#fff6e0' ? INK : '#fff', 0);
+        ctx.restore();
+      }
+    },
+    gum(h) {
+      const {o, b, l} = kit(h);
+      b(-.65, .35, 1.3, .65, .15, '#e8384f'); o(0, .35, .3, '#8d93a8', .07);
+      const puff = .6 + Math.sin(clock() * 3) * .08;
+      o(0, .25 - puff, puff, '#ff8fd0', .09); o(-.22, .02 - puff, .16, '#fff9', 0); l([[0, .28], [0, .42]], '#ff8fd0', .22);
+    },
+    helium(h, team) {
+      const {b, l, e} = kit(h);
+      b(-.95, -.55, .75, 1.5, .34, '#5fb3ff'); text('He', -h * .57, h * .2, h * .44, '#fff'); b(-.75, -.82, .35, .3, .05, '#8d93a8');
+      l([[-.55, -.8], [.15, -1], [.25, -.2], [.65, 0]], INK, .2); b(.55, -.22, .65, .44, .1, '#cfd5e6'); e(.35, .75, .24, .3, team.color); l([[.35, .45], [.6, .05]], '#fff6e0', .04);
+    },
+    gas(h) { const {o} = kit(h); o(0, 0, 1.1, '#bff4ff99', .14); o(-.35, -.35, .3, '#fff', 0); text('He', 0, h * .15, h * 1, '#1f6f99'); },
+    voodoo(h) {
+      const {o, b, l} = kit(h);
+      b(-.38, -.2, .76, .9, .2, '#c9a46a'); l([[-.35, 0], [-.95, .3]], '#c9a46a', .3); l([[.35, 0], [.95, .3]], '#c9a46a', .3); l([[-.2, .65], [-.4, 1.05]], '#c9a46a', .3); l([[.2, .65], [.4, 1.05]], '#c9a46a', .3);
+      o(0, -.55, .5, '#d9b87f'); l([[-.28, -.7], [-.08, -.5]], INK, .08); l([[-.08, -.7], [-.28, -.5]], INK, .08); o(.2, -.6, .09, INK, 0); l([[-.15, -.28], [.18, -.28]], INK, .06);
+      for (const [x, y] of [[.9, -.75], [.75, .65], [-.9, -.25]]) { l([[x * .25, y * .4 + .1], [x, y]], '#cfd5e6', .06); o(x, y, .13, '#e8384f', .05); }
+    },
+    present(h, team, info) {
+      const {b, l, o} = kit(h);
+      b(-.85, -.35, 1.7, 1.3, .1, '#a874ff'); b(-.95, -.55, 1.9, .34, .08, '#d5bcff'); b(-.16, -.55, .32, 1.5, 0, '#ffe066', .05);
+      for (const side of [-1, 1]) l([[0, -.6], [side * .5, -1], [side * .55, -.65], [0, -.58]], '#ffe066', .13);
+      if (clock() * 3 % 1 < .5) o(0, .28, .2, '#ff5d5d', .05);
+    },
+    gift(h) { SHAPES.present(h * 1.2, NEUTRAL, {}); },
+    bricks(h, team) {
+      const {b, p, l} = kit(h);
+      for (const [x, y] of [[-1, .45], [-.02, .45], [-.5, -.02]]) b(x, y, .96, .45, .05, '#c65a3f', .07);
+      l([[.1, -.35], [.5, -.75]], '#8a5a2b', .18); p([[.4, -.95], [1.2, -.75], [.75, -.45]], '#cfd5e6', .07);
+      b(-1, .93, 1.94, .14, .03, team.color, 0);
+    },
+    brick(h) { const {b, l} = kit(h); b(-1, -1, 2, 2, .06, '#c65a3f', .1); for (const y of [-.34, .34]) l([[-1, y], [1, y]], '#f2d3c0', .09); for (const [x, y] of [[0, -.67], [-.45, 0], [.45, 0], [0, .67]]) l([[x, y - .3], [x, y + .3]], '#f2d3c0', .09); },
+    snowglobe(h, team) {
+      const {o, p} = kit(h);
+      p([[-.72, .5], [.72, .5], [.9, 1.05], [-.9, 1.05]], team.color, .09); o(0, -.2, .85, '#bfe9ff99', .1);
+      p([[-.35, .4], [0, -.45], [.35, .4]], '#2f9a6a', .05);
+      for (let i = 0; i < 7; i++) o(Math.sin(i * 2.4 + clock()) * .6, -.75 + ((clock() * .5 + i / 7) % 1) * 1.15, .07, '#fff', 0);
+    },
+    opera(h, team, info) {
+      const {e, o, p, b} = kit(h), sing = fresh(info);
+      p([[-.75, .95], [.75, .95], [.35, .15], [-.35, .15]], team.color, .09); o(0, -.3, .55, '#f3c29b');
+      e(0, -.75, .7, .3, '#6b4320'); o(0, -1.02, .22, '#6b4320');
+      for (const x of [-.2, .2]) b(x - .09, -.45, .18, .06, .03, INK, 0);
+      e(0, -.06, sing ? .22 : .12, sing ? .3 : .09, '#5a0f22', 0, .06);
+      if (sing) { text('♪', h * .95, -h * .6, h * .7, '#ffe066'); text('♫', h * 1.25, h * .05, h * .6, '#ff9ff3'); }
+    },
+    piggy(h, team, info) {
+      const {e, o, p, b} = kit(h), fat = 1 + (info.fat ?? 0) * .35;
+      ctx.save(); ctx.scale(fat, fat);
+      for (const x of [-.5, .3]) b(x, .45, .28, .4, .08, '#e87fa8');
+      e(-.05, .05, .85, .65, '#ff9ec4'); p([[.15, -.52], [.45, -.95], [.6, -.4]], '#ff9ec4', .07); e(.82, .1, .24, .3, '#ff7bb0'); o(.8, .02, .05, INK, 0); o(.8, .2, .05, INK, 0);
+      o(.42, -.2, .09, INK, 0); b(-.4, -.6, .42, .1, .04, INK, 0); o(-.18, -.82, .2, '#ffc933', .06);
+      ctx.restore();
+    },
+    coin(h) { const {o} = kit(h); o(0, 0, 1.15, '#ffc933', .18); o(0, 0, .7, null, .12); text('$', 0, 0, h * 1.4, '#fff6a8'); },
+    dryer(h, team, info) {
+      const {b, o, l} = kit(h);
+      b(-.95, -.95, 1.9, 1.9, .2, '#e9edf7', .11); o(0, .15, .65, '#5c667f', .1); o(0, .15, .5, '#1a2438', .05);
+      const a = clock() * (info.spinning ? 22 : 1.5);
+      for (const [i, color] of ['#ff5d73', '#5fb3ff', '#ffe066'].entries()) o(Math.cos(a + i * 2.1) * .28, .15 + Math.sin(a + i * 2.1) * .28, .15, color, .04);
+      o(-.6, -.68, .12, team.color, .05); l([[.2, -.68], [.65, -.68]], '#8d93a8', .12);
+    },
+    porcupine(h, team, info) {
+      const {p, e, o} = kit(h), shed = info.shed ?? 0;
+      for (let i = 0; i < 13; i++) { const a = Math.PI * (.9 + i * .1), long = i % 4 < shed ? .75 : 1.45; p([[Math.cos(a - .12) * .6, .25 + Math.sin(a - .12) * .6], [Math.cos(a) * long, .25 + Math.sin(a) * long], [Math.cos(a + .12) * .6, .25 + Math.sin(a + .12) * .6]], '#6b5a48', .05); }
+      e(0, .3, .82, .6, '#a8876a'); e(.62, .42, .35, .3, '#e0c3a0'); o(.93, .45, .11, INK, 0); o(.58, .28, .08, INK, 0);
+    },
+    quill(h) { const {p} = kit(h); p([[-2.4, 0], [.4, -.6], [2, 0], [.4, .6]], '#f2d3a0', .3); },
+    treadmill(h, team, info) {
+      const {b, o, l} = kit(h), roll = (clock() * 1.6) % .45;
+      b(-1.1, .2, 2.2, .6, .3, '#2d2736'); for (const x of [-.8, .8]) o(x, .5, .2, '#9aa4bd', .05);
+      for (let i = 0; i < 5; i++) l([[-.95 + i * .45 + roll, .27], [-.75 + i * .45 + roll, .27]], '#ffc933', .1);
+      l([[.75, .2], [.95, -.85]], '#8d93a8', .18); b(.5, -1.05, .65, .4, .1, team.color);
+      l([[-.6, -.4], [.05, -.4], [-.2, -.65]], '#fff6e0', .13); l([[.05, -.4], [-.2, -.15]], '#fff6e0', .13);
+    },
+    crashdummy(h, team, info) {
+      const {o, b, l} = kit(h), thumb = (info.thumbed ?? 0) > 0;
+      b(-.55, .15, 1.1, .85, .2, '#ffc933'); o(0, -.4, .62, '#ffc933', .1);
+      for (const [x, y] of [[0, -.4]]) { ctx.beginPath(); ctx.moveTo(x * h, y * h); ctx.arc(x * h, y * h, h * .45, -Math.PI / 2, 0); ctx.fillStyle = INK; ctx.fill(); ctx.beginPath(); ctx.moveTo(x * h, y * h); ctx.arc(x * h, y * h, h * .45, Math.PI / 2, Math.PI); ctx.fill(); }
+      o(0, -.4, .45, null, .06);
+      if (thumb) { l([[.5, .45], [.95, .2]], '#ffc933', .25); l([[.98, .18], [.98, -.25]], '#ffc933', .2); o(.98, .22, .2, '#ffc933', .07); }
+    },
+    jackbox(h, team, info) {
+      const {b, l, o, p} = kit(h), up = fresh(info);
+      b(-.75, .05, 1.5, .95, .1, '#5b31a8', .1); b(-.75, .35, 1.5, .25, 0, '#ffc933', .04); l([[.75, .5], [1.05, .5], [1.05, .25]], '#cfd5e6', .14);
+      if (!up) { b(-.85, -.2, 1.7, .28, .08, team.color); text('♪', h * (.3 + Math.sin(clock() * 5) * .15), -h * .6, h * .55, '#fff6e0'); return; }
+      l([[0, .05], [-.25, -.25], [.25, -.55], [-.15, -.85]], '#cfd5e6', .16); o(0, -1.25, .45, '#fff6e0'); o(0, -1.18, .13, '#e8384f', 0); for (const x of [-.18, .18]) o(x, -1.36, .07, INK, 0); p([[-.4, -1.55], [0, -2.15], [.4, -1.55]], '#e8384f', .07);
+    },
+    copier(h, team, info) {
+      const {b, l, o} = kit(h);
+      b(-1, -.5, 2, 1.45, .15, '#dfe4f2', .11); b(-1.05, -.85, 1.7, .36, .1, '#8d93a8'); b(-.8, .55, 1.6, .2, .04, '#fff', .05);
+      b(-.75, -.32, 1.1, .72, .08, '#103a2c'); o(.68, -.15, .14, '#8ef06b', .05);
+      if (info.copied && SHAPES[info.copied] && info.copied !== 'copier') { ctx.save(); ctx.translate(-h * .2, h * .04); ctx.scale(.34, .34); SHAPES[info.copied](h, team, {}); ctx.restore(); }
+      else text('?', -h * .2, h * .06, h * .55, '#8ef06b');
+      if (fresh(info)) l([[-.9, -.5], [.6, -.5]], '#bfffd8', .14);
+    },
+    portals(h) {
+      const {e} = kit(h), a = clock() * 4;
+      for (const [x, color] of [[-.55, '#ff9a2e'], [.55, '#3fa9ff']]) { glow(x * h, 0, h, color + '88'); e(x, 0, .42, .95, '#0b0714', 0, .1); ctx.strokeStyle = color; ctx.lineWidth = h * .18; ctx.beginPath(); ctx.ellipse(x * h, 0, h * .42, h * .95, 0, a % TAU, a % TAU + 4.5); ctx.stroke(); }
+    },
+    cat(h, team) {
+      const {e, o, p, l} = kit(h);
+      l([[-.55, .65], [-1.05, .3], [-.9 + Math.sin(clock() * 3) * .15, -.3]], '#3a3346', .24);
+      e(0, .45, .62, .55, '#3a3346'); o(.05, -.35, .55, '#3a3346');
+      for (const side of [-1, 1]) p([[side * .15, -.75], [side * .52, -1.22], [side * .55, -.5]], '#3a3346', .07), e(.05 + side * .23, -.4, .13, .17, '#ffe066', 0, .04), e(.05 + side * .23, -.4, .035, .14, INK, 0, 0);
+      o(.05, -.17, .07, '#ff8fa3', 0); text('9', 0, h * .52, h * .6, team.color);
+    },
+    remote(h, team, info) {
+      const {b, o, l} = kit(h);
+      ctx.save(); ctx.rotate(-.35);
+      b(-.5, -1.05, 1, 2.1, .25, '#2d2736', .1); o(0, -.65, .2, '#e8384f', .06); o(0, -.05, .34, '#677089', .05); o(Math.sin(clock() * 5) * .14, -.05, .14, team.color, .05);
+      for (const y of [.45, .72]) for (const x of [-.22, .22]) o(x, y, .1, '#cfd5e6', 0);
+      if (fresh(info)) for (const r of [.3, .55]) { ctx.strokeStyle = '#ff5d73'; ctx.lineWidth = h * .1; ctx.beginPath(); ctx.arc(0, -h * 1.05, h * r, -2.4, -.7); ctx.stroke(); }
+      ctx.restore();
+    },
+    wand(h) {
+      const {l, p} = kit(h);
+      l([[-.9, .9], [.25, -.25]], INK, .34); l([[-.9, .9], [.25, -.25]], '#5b31a8', .2); l([[.02, -.02], [.25, -.25]], '#fff6e0', .22);
+      const star = []; for (let i = 0; i < 10; i++) { const a = i * TAU / 10 - Math.PI / 2, r = i % 2 ? .22 : .58; star.push([.48 + Math.cos(a) * r, -.5 + Math.sin(a) * r]); }
+      p(star, '#ffe066', .07); for (let i = 0; i < 3; i++) { const u = (clock() + i / 3) % 1; text('✦', h * (-.2 - i * .3), h * (-.8 + u * .9), h * .36, '#ff9ff3'); }
+    },
+    pausebutton(h) {
+      const {o, b} = kit(h);
+      o(0, .1, 1, '#454d66', .11); o(0, -.08, .85, fade(0, -h, 0, h, '#8fd0ff', '#2a6fc0'), .09);
+      for (const x of [-.36, .12]) b(x, -.52, .24, .88, .07, '#fff', .05);
+    },
+    scales(h, team) {
+      const {l, o, b} = kit(h), tip = Math.sin(clock() * 2) * .16;
+      l([[0, -.8], [0, .85]], '#e0a21a', .17); b(-.55, .78, 1.1, .24, .08, '#b97a0c'); l([[-.9, -.6 + tip], [.9, -.6 - tip]], '#ffc933', .14); o(0, -.75, .17, team.color);
+      for (const side of [-1, 1]) { const y = -.6 - side * tip; l([[side * .9, y], [side * .9 - .3, y + .6]], '#cfd5e6', .04); l([[side * .9, y], [side * .9 + .3, y + .6]], '#cfd5e6', .04); ctx.beginPath(); ctx.arc(side * h * .9, (y + .6) * h, h * .34, 0, Math.PI); ctx.fillStyle = '#ffc933'; ctx.fill(); ctx.lineWidth = h * .08; ctx.strokeStyle = INK; ctx.stroke(); }
+    },
+    redbutton(h, team, info) {
+      const {b, e, l} = kit(h), down = info.used || fresh(info);
+      b(-1.05, .2, 2.1, .75, .12, '#ffc933', .1); for (const x of [-.85, -.25, .35]) l([[x, .9], [x + .45, .26]], INK, .2);
+      e(0, .1, .72, .22, '#454d66'); b(-.6, down ? -.15 : -.55, 1.2, down ? .28 : .68, .1, '#d6203a', 0); e(0, down ? -.15 : -.55, .6, .25, '#ff4d5e');
+      if (!down) text('✋', h * .85, -h * .7, h * .45, '#fff');
+    },
+    junk(h) { const {p, o} = kit(h); p([[-1, -.4], [-.2, -1.1], [.9, -.6], [1.1, .5], [.1, 1], [-.9, .7]], '#8d93a8', .18); o(0, 0, .35, '#454d66', .12); },
+  });
+
   // One part centred at (x, y), s pixels to a cell. angle is the body's tilt; dir the way the part faces.
   function part(type, x, y, s, team, angle = 0, dir = 0, info = {}) {
     const h = s / 2, colors = TEAMS[team] ?? NEUTRAL;
@@ -660,8 +1006,13 @@ window.brawlArt = ctx => {
     }
     if (info.flip) ctx.scale(1, -1);
     ctx.lineJoin = 'round';
+    if (info.used) ctx.globalAlpha *= .45;   // a once-per-fight part that has had its turn
     SHAPES[type](h, colors, info);
     ctx.restore();
+    if (info.used) { ctx.strokeStyle = '#ff5d5d'; ctx.lineWidth = s * .09; ctx.beginPath(); ctx.moveTo(x - s * .3, y - s * .3); ctx.lineTo(x + s * .3, y + s * .3); ctx.moveTo(x + s * .3, y - s * .3); ctx.lineTo(x - s * .3, y + s * .3); ctx.stroke(); }
+    // Things stuck on from outside.
+    if (info.painted) for (const [dx, dy, r] of [[-.2, -.15, .17], [.18, .05, .22], [-.05, .25, .13]]) circle(x + dx * s, y + dy * s, r * s, '#ff4fa3cc');
+    if (info.gift) { ctx.save(); ctx.translate(x, y - s * .55); SHAPES.present(s * .24, NEUTRAL, {}); ctx.restore(); text(Math.max(1, Math.ceil(info.gift)), x + s * .32, y - s * .75, s * .4, '#ffe066'); }
     const wear = info.wear ?? 0;
     if (wear > .3) cracks(x, y, s, angle, wear);
     if (shine) { circle(x, y, s * .6, null, s * .1); ctx.lineWidth = s * .055; ctx.strokeStyle = shine; ctx.stroke(); text('★', x + s * .38, y - s * .38, s * .36, '#ffe066'); }
@@ -900,6 +1251,60 @@ window.brawlArt = ctx => {
     },
   };
 
+  // The newer fifty each tell their own two-second story. g: the box, its helpers and the clock.
+  const STORY = {
+    mattress(g) { const d = g.t < .6 ? g.x + g.w * .45 - g.t * g.w * .6 : g.x + g.s * .7 + (g.t - .6) * g.w * .3; g.show(g.x - g.s * .4, g.mid); g.dummy(d, 0); g.say(g.t > .6 && g.t < 1.4, 'FLUMP', g.x, g.top); },
+    bubblewrap(g) { const n = Math.min(6, Math.floor(g.time * 3) % 7); g.show(g.x - g.s * .4, g.mid, {bubbles: 6 - n}); g.prop('shot', g.x + g.w * .35 - (g.time * 3 % 1) * g.w * .5, g.mid); g.burst(g.x, g.mid, g.time * 3 % 1 - .6, '#e8fdff'); },
+    trolley(g) { const back = g.t > 1.4, at = g.x - g.w * .3 + (back ? 1.4 - (g.t - 1.4) : g.t) * g.w * .4; g.show(at, g.floor - g.s * .5, {spin: at / 8, since: g.t > 1 && g.t < 1.4 ? 0 : 9}); g.say(g.t > 1 && g.t < 1.4, 'squeak!', at, g.top); },
+    umbrella(g) { const y = g.y - g.h * .4 + Math.min(1, g.t / 1.6) * (g.mid - g.y + g.h * .4); g.show(g.x, y - g.s * .6); g.dummy(g.x, y - g.mid + g.s * .2); g.prop('beach', g.x + g.s * (g.t < .7 ? 0 : (g.t - .7) * 3), y - g.s * (g.t < .7 ? 2.6 - g.t * 2 : 1.2 + (g.t - .7) * 2), .5); },
+    stabiliser(g) { const tip = g.t < .5 ? g.t * 2.4 : Math.max(0, 1.2 * Math.cos((g.t - .5) * 9) * (1.3 - g.t)); g.tilted(g.x, g.mid, tip, () => { g.dummy(g.x, -g.s * .3); g.show(g.x, g.floor - g.s * .35, {spin: g.time * 6}); }); },
+    paintballoon(g) { g.show(g.px, g.mid); if (g.on && g.fired < .5) g.prop('splat', g.px + g.fired * 2 * (g.far - g.px), g.mid - Math.sin(g.fired * TAU) * g.s * .6); g.dummy(g.far); if (g.fired > .5) g.blot(g.far, g.mid); g.say(g.fired > .7, '+50%', g.far, g.top); },
+    lunch(g) { const ate = g.on; g.show(g.x - g.s * .9, g.mid, {used: ate}); g.bar(g.x + g.s * .8, g.mid - g.s, ate ? Math.min(.75, .3 + g.fired) : .3); g.say(ate && g.fired < 1, '+45', g.x + g.s * .8, g.top, '#7dffb0'); },
+    whoopee(g) { const d = g.t < .6 ? g.x + g.w * .45 - g.t * g.w * .6 : g.x + g.s + (g.t - .6) * g.s; g.show(g.x - g.s * .2, g.mid, {since: g.t - .6}); g.dummy(d); if (g.t > .6) for (let i = 0; i < 6; i++) circle(g.x + Math.cos(i * 2) * g.s + g.s, g.mid + Math.sin(i * 3 + g.time) * g.s * .5, g.s * .45, '#9ad14b66'); },
+    parkingboot(g) { g.dummy(g.x, -g.s * .3); g.prop('wheel', g.x - g.s * .5, g.floor - g.s * .35, .75, g.t < .8 ? g.time * 9 : 0); g.show(g.x + (g.t < .8 ? g.w * .4 * (1 - g.t / .8) : 0) - g.s * .35, g.floor - g.s * .35); g.say(g.t > .9, 'CLUNK', g.x, g.top); },
+    boatanchor(g) { const hit = g.t > 1; g.show(g.px + g.s, g.mid + g.s * .1, {anchored: g.on}); g.dummy(hit ? g.px + g.s * 2 + (g.t - 1) * g.w * .45 : g.far - (g.far - g.px - g.s * 2) * g.t); g.burst(g.px + g.s * 1.5, g.mid, g.t - 1); },
+    gnome(g) { g.show(g.far, g.mid); g.prop('cannon', g.px, g.mid, 1); g.dummy(g.x); if (g.t > .6 && g.t < 1.2) g.prop('shot', g.px + g.s + (g.t - .6) / .6 * (g.far - g.px - g.s), g.mid - g.s * .2); g.burst(g.far, g.mid, g.t - 1.2); g.say(g.t < .7, 'OI!', g.far, g.top); },
+    extinguisher(g) { g.show(g.x - g.s * .6, g.mid); g.dummy(g.x + g.s * .9); if (!g.on || g.fired < .3) { g.prop('trap', g.x + g.s * .9, g.mid - g.s * .5, .6); g.blot(g.x + g.s * .9, g.mid); } if (g.on && g.fired < .6) for (let i = 0; i < 8; i++) circle(g.x - g.s * .2 + g.fired * g.s * 3 + Math.cos(i) * g.s * .5, g.mid + Math.sin(i * 2) * g.s * .5, g.s * .25, '#f4f6ffcc'); },
+    sandbag(g) { const full = 1 - g.t / 2, at = g.x - g.w * .3 + g.t * g.t * g.w * .16; g.show(at, g.mid, {full}); for (let i = 0; i < 9; i++) if (i < g.t * 5) circle(g.x - g.w * .3 + (i / 5) ** 2 * g.w * .16, g.floor - g.s * .06, g.s * .09, '#f2d39b'); g.say(g.t < .6, 'HEAVY', at, g.top); g.say(g.t > 1.4, 'light!', at, g.top); },
+    tape(g) { g.show(g.x - g.s * .6, g.mid); g.block(g.x + g.s * .5, g.mid); if (g.t < 1) cracks(g.x + g.s * .5, g.mid, g.s, 0, g.t); else { box(g.x + g.s * .1, g.mid - g.s * .18, g.s * .8, g.s * .3, 3, '#cfd5e6', 2); } g.burst(g.x + g.s, g.mid, g.t - 1); },
+    crate(g) { if (g.t < .9) g.show(g.x + Math.sin(g.time * 40) * g.t * 2, g.mid); else { const pick = ['cannon', 'saw', 'duck', 'clock', 'goose'][Math.floor(g.time / 2) % 5]; g.prop(pick, g.x, g.mid, 1.1); g.burst(g.x, g.mid, g.t - .9, '#ff9ff3'); g.say(true, '!!', g.x, g.top); } },
+    airhorn(g) { g.show(g.px, g.mid, {since: g.fired}); g.dummy(g.on ? g.far - g.s + Math.min(1, g.fired) * g.w * .22 : g.far - g.t * g.w * .25, 0, g.on ? Math.sin(g.time * 20) * .2 : 0); g.say(g.on, '⇄', g.far, g.top, '#ff7b7b'); },
+    hamster(g) { const at = g.x - g.w * .38 + (g.t / 2) ** 2 * g.w * .76; g.show(at, g.floor - g.s * .6, {spin: g.t * g.t * 9}); for (let i = 1; i <= Math.floor(g.t * 2); i++) g.stripe(at - g.s * (.6 + i * .25), g.floor - g.s * (.2 + i * .2)); },
+    racket(g) { g.show(g.px, g.mid, {swat: g.t > .6 && g.t < 1.1}); g.dummy(g.far, 0, g.t > 1.6 ? g.t - 1.6 : 0); g.prop('shot', g.t < .8 ? g.far - g.t / .8 * (g.far - g.px - g.s * .7) : g.px + g.s * .7 + (g.t - .8) / .8 * (g.far - g.px - g.s), g.mid - g.s * .2); g.burst(g.far, g.mid, g.t - 1.6); },
+    espresso(g) { const at = g.x - g.w * .35 + (g.t < .5 ? g.t * g.w * .1 : g.w * .05 + Math.min(1, g.t - .5) * g.w * .55); g.prop('wheel', at, g.floor - g.s * .5, 1, at / 5); g.show(at, g.floor - g.s * 1.45); if (g.t > .5 && g.t < 1.5) for (let i = 0; i < 3; i++) g.stripe(at - g.s * (1 + i * .3), g.floor - g.s * (.4 + i * .3)); },
+    mousetrap(g) { const snap = g.t > .9; g.show(g.x - g.s * .6, g.floor - g.s * .45, {cooling: snap ? 1 : 0}); g.dummy(snap ? g.x + g.s * .3 + (g.t - .9) * g.w * .2 : g.x + g.w * .42 - g.t / .9 * (g.w * .42 - g.s * .3), snap ? -Math.sin(Math.min(1, g.t - .9) * Math.PI) * g.s : 0, snap ? (g.t - .9) * 5 : 0); g.say(snap && g.t < 1.5, 'SNAP!', g.x, g.top, '#ff5d5d'); },
+    vacuum(g) { g.show(g.px, g.mid, {stored: g.on ? 0 : Math.min(3, Math.floor(g.t * 8))}); g.dummy(g.far, 0, g.fired > .35 ? g.fired * 3 : 0); for (let i = 0; i < 3; i++) { const u = g.on ? g.fired / .35 : g.t * 2.6 - i * .3; if (u > 0 && u < 1) g.prop('junk', g.on ? g.px + g.s + u * (g.far - g.px - g.s) : g.far - u * (g.far - g.px - g.s), g.mid + (i - 1) * g.s * (g.on ? u : 1 - u) * .7, 1, u * 7); } g.burst(g.far, g.mid, g.fired - .35); },
+    sock(g) { const at = g.x - g.w * .3 + Math.min(1.2, g.t) * g.w * .34; g.show(at, g.mid, {charge: g.t < 1.2 ? g.t / 1.2 : 0}); g.dummy(g.far, 0, g.t > 1.2 ? Math.sin(g.time * 50) * .2 : 0); g.zig(g.t > 1.2 && g.t < 1.6, at + g.s * .4, g.far, g.mid, '#ffe066'); },
+    trampoline(g) { g.prop('trampoline', g.x, g.floor - g.s * .35, 1.3); const u = (g.time % 1), up = Math.sin(u * Math.PI); g.dummy(g.x, -up * g.h * .45 - g.s * .2, u * TAU * (Math.floor(g.time) % 2)); },
+    recycler(g) { g.show(g.x - g.s * .8, g.mid); if (g.t < .8) g.block(g.x + g.s, g.mid); else { g.burst(g.x + g.s, g.mid, g.t - .8); g.say(g.t > 1, '+30', g.x - g.s * .8, g.top, '#7dffb0'); g.say(g.t > .9 && g.t < 1.5, '♻', g.x, g.mid - g.s * (g.t - .9), '#7dffb0'); } },
+    pepper(g) { g.show(g.px, g.mid); const k = g.on ? Math.floor(g.fired / .4) : 0, jerk = g.on && g.fired % .4 < .15 && k < 3; g.dummy(g.far - g.s + Math.min(3, k) * g.s * .5 + (jerk ? g.s * .2 : 0), jerk ? -g.s * .2 : 0); g.say(jerk, 'ACHOO!', g.far, g.top); if (g.on && g.fired < .3) for (let i = 0; i < 6; i++) circle(g.px + g.s + g.fired * (g.far - g.px) * 3 + i * 3, g.mid - g.s * .3 + (i % 3) * 7, g.s * .07, '#b9a9c4'); },
+    ejector(g) { const go = Math.max(0, g.t - .8); g.bar(g.x - g.w * .3, g.y - g.h * .35, g.t < .8 ? .7 - g.t * .6 : .22); g.show(g.x - go * g.w * .25, g.mid - Math.sin(Math.min(1, go) * Math.PI * .8) * g.h * .45, {used: go > 1}); g.dummy(g.t < .8 ? g.far - g.t * g.w * .2 : g.far - .16 * g.w - go * g.s); },
+    windup(g) { const go = g.t > 1.2, at = go ? g.px + (g.t - 1.2) * g.w * .9 : g.px; g.prop('wheel', at, g.floor - g.s * .5, 1, at / 5); g.show(at, g.floor - g.s * 1.45, {wound: go ? 0 : g.t / 1.2}); g.say(!go, 'tick tick', g.px + g.s, g.top); g.say(go, 'ZOOM!', g.x, g.top); },
+    kickme(g) { const go = Math.max(0, g.t - .7); g.dummy(g.x + go * g.w * .55, -Math.sin(Math.min(1, go) * Math.PI) * g.s, go * 9); g.show(g.x + go * g.w * .55, g.mid - Math.sin(Math.min(1, go) * Math.PI) * g.s - g.s * .1); g.prop('glove', g.x - g.s * 2 + Math.min(.7, g.t) * g.s * 1.4, g.mid, 1); g.burst(g.x - g.s * .5, g.mid, g.t - .7); },
+    dice(g) { const roll = [6, 2, 5, 1][Math.floor(g.time / 2) % 4]; g.show(g.px, g.mid, {since: g.fired < .5 && g.on ? g.fired : 9, roll}); g.dummy(g.far, 0, g.fired > .6 && roll > 1 ? (g.fired - .6) * roll : 0); g.say(g.fired > .5, roll, g.x, g.top, roll === 1 ? '#ff5d5d' : '#ffe066', 1.1); if (roll > 1) g.burst(g.far, g.mid, g.fired - .6); else g.burst(g.px, g.mid, g.fired - .6, '#ff5d5d'); },
+    gum(g) { g.show(g.x - g.s * .8, g.mid); const u = g.on ? Math.min(1, g.fired * 2) : 0; g.block(g.x + g.s * 2 - u * g.s * 1.6, g.floor - g.s * .5 - u * (g.floor - g.mid - g.s * .5), (1 - u) * 1.4); if (g.on && u < 1) g.line(g.x - g.s * .6, g.mid - g.s * .3, g.x + g.s * 2 - u * g.s * 1.6, g.mid, '#ff8fd0'); g.burst(g.x + g.s * .4, g.mid, g.fired - .5, '#ff8fd0'); },
+    helium(g) { g.show(g.px, g.mid); if (g.on && g.fired < .4) g.prop('gas', g.px + g.s + g.fired / .4 * (g.far - g.px - g.s), g.mid); const light = g.fired > .4; g.dummy(g.far, light ? -Math.abs(Math.sin((g.fired - .4) * 3)) * g.h * .38 : 0, light ? (g.fired - .4) * 4 : 0); g.say(light, 'squeak!', g.far, g.top, '#bff4ff'); },
+    voodoo(g) { g.show(g.px, g.mid, {since: g.fired}); g.dummy(g.far); g.prop('core', g.far + g.s, g.mid - g.s, .55); if (g.on && g.fired % .5 < .25) { g.line(g.px + g.s * .5, g.mid - g.s * .4, g.far + g.s, g.mid - g.s, '#d273ff'); g.burst(g.far + g.s, g.mid - g.s, g.fired % .5, '#d273ff'); } },
+    present(g) { g.show(g.px - g.s * .3, g.mid); const u = g.on ? Math.min(1, g.fired * 2.5) : 0, jumped = g.t > 1.2; g.dummy(g.far); g.dummy(g.x - g.s * .1); if (g.t < 1.6 && g.on) g.prop('gift', u < 1 ? g.px + u * (g.far - g.px) : jumped ? g.x - g.s * .1 : g.far, g.mid - g.s * .7); g.burst(g.x, g.mid - g.s * .5, g.t - 1.6, '#d5bcff'); g.say(jumped && g.t < 1.6, '!', g.x, g.top); },
+    bricks(g) { g.show(g.px, g.mid); const n = g.on ? Math.min(3, Math.floor(g.fired * 9) + 1) : 0; for (let i = 0; i < n; i++) g.prop('brick', g.x - g.s * .3, g.floor - g.s * (.4 + i * .8), .8); g.dummy(g.far); if (g.t > .9) g.prop('shot', g.t < 1.4 ? g.far - (g.t - .9) / .5 * (g.far - g.x - g.s * .2) : g.x + g.s * .2 + (g.t - 1.4) * g.s * 3, g.mid - (g.t > 1.4 ? (g.t - 1.4) * g.h * .6 : 0)); g.burst(g.x, g.mid, g.t - 1.4); },
+    snowglobe(g) { g.show(g.px, g.mid); g.dummy(g.far + (g.on ? Math.sin(g.fired * 6) * g.s : 0), 0, g.on ? Math.sin(g.fired * 6) * .25 : 0); if (g.on) { box(g.x - g.w / 2, g.floor, g.w, g.s * .3, 0, '#bff4ff'); for (let i = 0; i < 16; i++) circle(g.x - g.w / 2 + (i * 53 % 100) / 100 * g.w, g.y - g.h / 2 + ((g.time * .5 + i * .13) % 1) * g.h * .75, g.s * .07, '#fff'); } },
+    opera(g) { g.show(g.px, g.mid, {since: g.fired % .2}); const broke = g.fired > .7; if (g.on && g.fired < 1) for (let i = 0; i < 3; i++) { ctx.strokeStyle = '#ff9ff3'; ctx.lineWidth = g.s * .08; ctx.beginPath(); ctx.arc(g.px, g.mid, g.s * (.8 + ((g.fired * 2 + i / 3) % 1) * 4), -.5, .5); ctx.stroke(); } if (!broke) { g.block(g.far, g.mid); cracks(g.far, g.mid, g.s, 0, .9); } else for (let i = 0; i < 5; i++) { const a = i * 1.26, r = (g.fired - .7) * g.s * 5; polygon([[g.far + Math.cos(a) * r, g.mid + Math.sin(a) * r], [g.far + Math.cos(a) * r + g.s * .2, g.mid + Math.sin(a) * r + g.s * .05], [g.far + Math.cos(a) * r, g.mid + Math.sin(a) * r + g.s * .25]], '#bff4ff', 2); } },
+    piggy(g) { const spent = g.on; g.show(g.px + g.s * .2, g.mid, {fat: spent ? 0 : Math.max(0, g.t * 2)}); g.dummy(g.far, 0, g.fired > .4 ? (g.fired - .4) * 3 : 0); if (spent && g.fired < .45) for (const lane of [-.5, 0, .5]) g.prop('coin', g.px + g.s + g.fired / .45 * (g.far - g.px - g.s), g.mid + lane * g.s * g.fired * 2); g.burst(g.far, g.mid, g.fired - .45, '#ffc933'); },
+    dryer(g) { const a = g.on && g.fired < 1 ? g.fired * 22 : 0, at = g.px + g.s + (g.on ? Math.min(1, g.fired * 2) * g.s * .8 : 0); g.tilted(at, g.mid - (a ? g.s * .7 : 0), a, () => { g.show(at, g.mid - (a ? g.s * .7 : 0), {spinning: Boolean(a)}); g.prop('spike', at + g.s * .9, g.mid - (a ? g.s * .7 : 0), .8); }); g.dummy(g.far - g.s * .6 + (g.fired > .4 ? (g.fired - .4) * g.w * .3 : 0), 0, g.fired > .4 ? (g.fired - .4) * 7 : 0); g.burst(g.far - g.s, g.mid, g.fired - .4); },
+    porcupine(g) { const n = g.t > .7; g.show(g.x, g.mid, {shed: n ? 2 : 0}); g.prop('shot', g.x - g.w * .45 + Math.min(.7, g.t) / .7 * (g.w * .45 - g.s * .6), g.mid, n ? 0 : 1); if (n && g.t < 1.3) for (let i = 0; i < 8; i++) { const a = i * TAU / 8, r = g.s * .8 + (g.t - .7) * g.w * .6; g.prop('quill', g.x + Math.cos(a) * r, g.mid + Math.sin(a) * r, 1, a); } },
+    treadmill(g) { g.show(g.px - g.s * .2, g.mid); if (g.on) { box(g.x - g.s * .5, g.floor - g.s * .1, g.w * .45, g.s * .25, 4, '#2d2736', 2); for (let i = 0; i < 4; i++) g.say(true, '›', g.x - g.s * .2 + ((g.time + i / 4) % 1) * g.w * .4, g.floor, '#ffc933', .6); } g.dummy(g.x + (g.on ? Math.min(1, g.fired / 1.3) * g.w * .35 : 0), -g.s * .15); },
+    crashdummy(g) { g.prop('core', g.x - g.s * .9, g.mid); g.show(g.x + g.s * .1, g.mid, {thumbed: g.t > 1 ? 1 : 0}); g.prop('shot', g.t < .9 ? g.x + g.w * .45 - g.t / .9 * (g.w * .45 - g.s * .6) : g.x + g.s * .6 + (g.t - .9) * g.w * .3, g.mid - Math.max(0, g.t - .9) * g.h * .5); g.burst(g.x + g.s * .5, g.mid, g.t - .9); g.say(g.t > 1, '½', g.x - g.s * .9, g.top, '#7dffb0'); },
+    jackbox(g) { const pop = g.t > 1.1; g.show(g.x - g.s * .6, g.mid + g.s * .15, {since: pop ? g.t - 1.1 : 9}); g.dummy(pop ? g.x + g.s * .6 + (g.t - 1.1) * g.w * .35 : g.x + g.s * .9, pop ? -Math.sin(Math.min(1, g.t - 1.1) * Math.PI) * g.h * .3 : 0, pop ? (g.t - 1.1) * 7 : 0); g.say(!pop, '♪ ♫', g.x - g.s * .6, g.top - (g.t % .4) * 10); },
+    copier(g) { g.prop('airhorn', g.far, g.mid, 1); g.show(g.px + g.s * .3, g.mid, {since: g.fired, copied: g.t > .3 ? 'airhorn' : null}); if (g.t < .45) g.say(true, 'PARP', g.far, g.top); if (g.fired > .3) g.say(true, 'PARP', g.px, g.top, '#8ef06b'); if (g.t > .3 && g.t < .5) g.line(g.far, g.mid - g.s * .6, g.px, g.mid - g.s * .6, '#8ef06b'); },
+    portals(g) { g.show(g.x, g.y - g.h * .28); if (!g.on) { g.dummy(g.far); return; } for (const [at, color] of [[g.px, '#ff9a2e'], [g.far + g.s, '#3fa9ff']]) { ctx.beginPath(); ctx.ellipse(at, g.mid - g.s * .2, g.s * .35, g.s * .8, 0, 0, TAU); ctx.fillStyle = '#0b0714'; ctx.fill(); ctx.strokeStyle = color; ctx.lineWidth = g.s * .14; ctx.stroke(); } const u = g.fired % 1; g.prop('shot', u < .5 ? g.px + g.s * 1.6 - u * 2 * g.s * 1.6 : g.far + g.s - (u - .5) * 2 * g.s * 2, g.mid - g.s * .2); g.dummy(g.x); },
+    cat(g) { const dead = g.t > .8, back = g.t > 1.2; g.prop('core', g.x, g.mid, dead && !back ? .6 : 1, 0, {dead: dead && !back, hurt: dead && !back}); if (!back) g.show(g.x - g.s * 1.1, g.mid); else { ctx.globalAlpha = Math.max(0, 1 - (g.t - 1.2)); g.show(g.x - g.s * 1.1, g.mid - (g.t - 1.2) * g.h * .6); g.say(true, '😇', g.x - g.s * 1.1, g.mid - (g.t - .6) * g.h * .6); ctx.globalAlpha = 1; } g.burst(g.x, g.mid, g.t - 1.2, '#ffe066'); },
+    remote(g) { g.show(g.px, g.mid, {since: g.fired % .3}); const swing = g.on ? Math.sin(g.fired * 7) * g.w * .16 : 0; g.dummy(g.x + g.w * .18 + swing, -g.s * .3); g.prop('wheel', g.x + g.w * .18 + swing, g.floor - g.s * .35, .7, swing / 6); g.say(g.on, '🎮', g.px, g.top); g.say(g.on, '?!', g.x + g.w * .18 + swing, g.top, '#ff7b7b'); },
+    wand(g) { g.show(g.px, g.mid); const bird = g.on && g.fired < 1.2; g.prop(bird ? 'chicken' : 'cannon', g.far, g.mid - (bird ? Math.abs(Math.sin(g.time * 9)) * g.s * .3 : 0), 1); g.burst(g.far, g.mid, g.fired, '#ff9ff3'); g.burst(g.far, g.mid, g.fired - 1.2, '#ff9ff3'); g.say(bird, 'BWAK?', g.far, g.top); },
+    pausebutton(g) { const held = g.on && g.fired < 1, clock = g.on ? (g.fired < 1 ? .5 : .5 + g.fired - 1) : g.t; g.show(g.px, g.mid); g.dummy(g.far, -g.s * .6 - Math.sin(clock * 3) * g.s * .5, clock * 3); g.prop('shot', g.x - g.s + clock * g.w * .3, g.mid - g.s * .7); if (held) { box(g.x - g.w / 2, g.y - g.h / 2, g.w, g.h, 0, '#8fd0ff30'); g.say(true, '❚❚', g.x, g.y - g.h * .3, '#fff6e0', 1); } },
+    scales(g) { const u = g.on ? Math.min(1, g.fired * 1.5) : 0; g.show(g.x, g.mid - g.s * .3, {used: g.fired > 1}); g.prop('core', g.px - g.s * .3, g.mid, .8); g.prop('core', g.far + g.s * .3, g.mid, .8); g.bar(g.px - g.s * .3, g.mid - g.s, .2 + u * .4); g.bar(g.far + g.s * .3, g.mid - g.s, 1 - u * .4); },
+    redbutton(g) { const down = g.on; g.show(g.x, g.mid, {used: down && g.fired > .5, since: down ? g.fired : 9}); g.prop('glove', g.x, g.y - g.h * .35 + Math.min(.5, g.t) * g.h * .45 - (down ? g.fired * g.h * .5 : 0), .7, Math.PI / 2); if (down) { if (g.fired < .2) box(g.x - g.w / 2, g.y - g.h / 2, g.w, g.h, 0, '#ff4d5e88'); for (const [i, mark] of ['✹', '↯', '⇅', '?'].entries()) g.say(true, mark, g.x + Math.cos(g.time * 5 + i * 1.6) * g.w * .36, g.mid + Math.sin(g.time * 5 + i * 1.6) * g.h * .25, ['#ff5d73', '#ffe066', '#7ef0ff', '#8ef06b'][i]); } },
+  };
+
   // ---------- the how-it-works loop ----------
   // A two-second cartoon of one part doing its job, in a w by h box centred on (x, y).
   function demo(type, x, y, w, h, time, turns, boosted) {
@@ -912,7 +1317,20 @@ window.brawlArt = ctx => {
     ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, h * .1); ctx.clip();
     box(x - w / 2, y - h / 2, w, h, 0, '#1a1230');
     box(x - w / 2, floor, w, h, 0, '#3a2b58');
-    if (['wheel', 'monster', 'slick', 'studded'].includes(type)) {
+    if (STORY[type]) {
+      const top = y - h * .36;
+      STORY[type]({x, y, w, h, s, t, time, fired, on, floor, px, mid, far, top, dummy, show, burst,
+        // Another part's drawing, k times the size.
+        prop: (what, cx, cy, k = 1, angle = 0, info = {}) => { if (k > 0) part(what, cx, cy, s * k, 0, angle, 0, {turns: false, ...info}); },
+        say: (when, words, cx, cy, color = '#fff6e0', k = .45) => { if (when) text(words, cx, cy, s * k * 1.4, color); },
+        tilted: (cx, cy, angle, draw) => { ctx.save(); ctx.translate(cx, cy); ctx.rotate(angle); ctx.translate(-cx, -cy); draw(); ctx.restore(); },
+        block: (cx, cy, angle = 0) => { ctx.save(); ctx.translate(cx, cy); ctx.rotate(angle); plate(s / 2, ['#8d93a8', '#565d73']); ctx.restore(); },
+        bar: (cx, cy, full) => { box(cx - s * .6, cy, s * 1.2, s * .22, 4, '#3a2b48', 2); box(cx - s * .6, cy, s * 1.2 * Math.max(0, Math.min(1, full)), s * .22, 4, full < .35 ? '#ff5d5d' : '#8ef06b'); },
+        blot: (cx, cy) => { for (const [dx, dy, r] of [[-.2, -.15, .17], [.18, .05, .22], [-.05, .25, .13]]) circle(cx + dx * s, cy + dy * s, r * s, '#ff4fa3cc'); },
+        stripe: (cx, cy) => { box(cx - s * .3, cy, s * .45, s * .07, 3, '#ffffffaa'); },
+        line: (x0, y0, x1, y1, color) => { ctx.strokeStyle = color; ctx.lineWidth = s * .1; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); },
+        zig: (when, x0, x1, cy, color) => { if (!when) return; ctx.strokeStyle = color; ctx.lineWidth = s * .1; ctx.beginPath(); ctx.moveTo(x0, cy); for (let i = 1; i <= 6; i++) ctx.lineTo(x0 + (x1 - x0) * i / 6, cy + (i < 6 ? random(-s, s) * .35 : 0)); ctx.stroke(); }});
+    } else if (['wheel', 'monster', 'slick', 'studded'].includes(type)) {
       const at = x + Math.sin(time * Math.PI) * w * .28;
       show(at, floor - s * (type === 'monster' ? .72 : .5), {spin: at / (s * .5)});
     } else if (type === 'balloon' || type === 'propeller') {

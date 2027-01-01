@@ -340,9 +340,9 @@
     const score = s => {
       const front = facesLeft(s.bench) ? -1 : 1;
       return Math.random() * 3 + (PIECES[type].speed ? s.y * 3
-        : ['balloon', 'hammer', 'flail', 'zapper', 'propeller', 'cloud'].includes(type) ? -s.y * 2 + (type === 'hammer' ? s.x * front : 0)
-          : type === 'spring' ? s.y * 2 : ['toolkit', 'shield'].includes(type) ? -Math.abs(s.x - 3)
-            : ['bumper', 'cactus', 'glue', 'fangs'].includes(type) || spec.turns && type !== 'rocket' ? s.x * front * 2 : type === 'wrench' ? 0 : s.y);
+        : ['balloon', 'hammer', 'flail', 'zapper', 'propeller', 'cloud', 'umbrella', 'copier', 'snowglobe', 'opera'].includes(type) ? -s.y * 2 + (type === 'hammer' ? s.x * front : 0)
+          : type === 'spring' ? s.y * 2 : ['toolkit', 'shield', 'mattress', 'tape', 'recycler', 'crashdummy', 'cat', 'lunch', 'extinguisher', 'ejector', 'sandbag'].includes(type) ? -Math.abs(s.x - 3) - Math.abs(s.y - 3)
+            : ['bumper', 'cactus', 'glue', 'fangs', 'mousetrap', 'sock', 'whoopee', 'gnome', 'bubblewrap'].includes(type) || spec.turns && type !== 'rocket' ? s.x * front * 2 : type === 'wrench' ? 0 : s.y);
     };
     const best = list.map(s => [score(s), s]).sort((a, b) => b[0] - a[0])[0]?.[1];
     if (!best) return takeNext(p);
@@ -547,14 +547,24 @@
         if (e.core) { fx.word('SIZZLE!', x, y - 70, '#ff8c42', 80); if (!quiet) { slow = 1.5; flash = .4; shake = 20; } }
       } else if (e.type === 'candy') { fx.confetti(90); fx.ring(x, y, 4 * S, '#ff9ff3'); fx.word('CANDY!', x, y - 50, '#ff9ff3', 60); say('candy'); }
       else if (e.type === 'thunder') { fx.bolt(x, y - 6 * S, x, y); fx.sparks(x, y, 18, '#ffe066'); say('thunder'); if (!quiet) { flash = Math.max(flash, .25); shake = Math.max(shake, 10); } }
+      else if (e.type === 'paint') { fx.sparks(x, y, 30, '#ff4fa3'); fx.word('SPLAT!', x, y - 40, '#ff4fa3', 38); say('paint'); }
+      else if (e.type === 'squeak') { fx.ring(x, y, 70, '#bff4ff'); fx.word('SQUEAK!', x, y - 50, '#bff4ff', 34); say('squeak'); }
+      else if (e.type === 'stuck') { fx.word('FOR YOU!', x, y - 50, '#d5bcff', 34); say('stuck'); }
+      else if (e.type === 'sneeze') { fx.smoke(x, y - 10, 10, 16, '#e9edf7'); fx.word('ACHOO!', x, y - 60, '#fff6e0', 40); say('sneeze'); }
+      else if (e.type === 'warp') { fx.ring(x, y, 90, '#7ef0ff'); fx.sparks(x, y, 20, '#3fa9ff'); say('warp'); }
+      else if (e.type === 'bounce') { fx.ring(x, y, 60, '#fff6e0'); say('bounce'); }
       else if (e.type === 'boing') { fx.ring(x, y, 46, '#ff9ff3'); say('boing'); }
       else if (e.type === 'miss') say('nope');
       else if (e.type === 'arc') { fx.bolt(x, y, e.tx * S, e.ty * S); fx.sparks(e.tx * S, e.ty * S, 10, '#9ff0ff'); }
       else if (e.type === 'glue') { fx.ring(x, y, 50, '#fff6e0'); fx.word('STUCK!', x, y - 30, '#fff6e0', 34); say('glue'); }
       else if (e.type === 'thud') { fx.smoke(x, GROUND - 6, 3, 10, '#b9a9c4'); if (e.amount > 9) say('thud'); }
       else if (e.type === 'hop') { fx.smoke(x, GROUND - 6, 8); say('hop'); }
+      else if (e.passive) { say(e.type); passive(e, x, y); }
       else {
         say(e.type);
+        const more = SHOUTS[e.type];
+        if (more) fx.word(more[0], x, y - 50, more[1], 38);
+        if (PRESSED[e.type]) PRESSED[e.type](e, x, y, quiet);
         if (!quiet && e.part.owner !== null) totals.fired[e.part.owner] = (totals.fired[e.part.owner] ?? 0) + 1;
         if (e.type === 'zapper') { fx.bolt(x, y, e.tx * S, e.ty * S); fx.sparks(e.tx * S, e.ty * S, 14, '#9ff0ff'); fx.word('ZZAP!', e.tx * S, e.ty * S - 30, '#9ff0ff', 34); }
         if (e.type === 'laser') { fx.beam(x, y, e.tx * S, e.ty * S); fx.sparks(x, y, 12, '#ff3d7f'); }
@@ -577,6 +587,56 @@
         if (e.type === 'jackhammer') { for (let n = 0; n < 12; n++) fx.smoke(n / 11 * (fight ?? demo).w * S, GROUND - 6, 3, 18, '#b9a9c4'); if (!quiet) shake = 30; }
       }
     }
+  }
+
+  // The newer parts: a shout each, and something to see.
+  const SHOUTS = {
+    paintballoon: ['LOB!', '#ff4fa3'], lunch: ['NOM NOM!', '#8ef06b'], extinguisher: ['PSSSHHH!', '#fff6e0'], boatanchor: ['ANCHORED!', '#5fb3ff'],
+    airhorn: ['PAAARP!', '#ffe066'], racket: ['SWING!', '#a5f5df'], espresso: ['WIRED!', '#c98b4a'], vacuum: ['PTOOEY!', '#cfd5e6'], trampoline: ['SPROING!', '#ff9ff3'],
+    pepper: ['PEPPER!', '#e9edf7'], windup: ['ZOOOM!', '#ffc933'], gum: ['STUCK BACK!', '#ff8fd0'], helium: ['PFFFT!', '#bff4ff'], voodoo: ['HEX!', '#d273ff'],
+    present: ['CATCH!', '#d5bcff'], bricks: ['WALL!', '#ff8c6a'], snowglobe: ['SHAKE!', '#bfe9ff'], opera: ['LAAAAA!', '#ffe066'], piggy: ['KA-CHING!', '#ffc933'],
+    dryer: ['TUMBLE!', '#e9edf7'], treadmill: ['KEEP UP!', '#ffc933'], copier: ['COPY!', '#8ef06b'], portals: ['PORTALS!', '#ff9a2e'], remote: ['MINE NOW!', '#ff5d73'],
+    wand: ['ABRACADABRA!', '#ff9ff3'], pausebutton: ['TIME STOP!', '#8fd0ff'], scales: ['FAIR IS FAIR!', '#ffc933'],
+  };
+  const DISASTERS = ['TRIPLE SPEED!', 'EVERYTHING FIRES!', 'GRAVITY HICCUPS!', 'RUBBER WORLD!', 'THE ROOM SHRINKS!', 'CORE TAX!'];
+  const line = (e, x, y, color) => { if (e.tx !== undefined) { fx.bolt(x, y, e.tx * S, e.ty * S); fx.sparks(e.tx * S, e.ty * S, 14, color); } };
+  const PRESSED = {
+    lunch: (e, x, y) => fx.sparks(x, y, 20, '#8ef06b'),
+    extinguisher: (e, x, y) => fx.smoke(x, y, 24, 30, '#f4f6ff'),
+    airhorn: (e, x, y, quiet) => { for (const r of [2, 4, 6]) fx.ring(x, y, r * S, '#ffe066'); if (!quiet) shake = Math.max(shake, 14); },
+    pepper: (e, x, y) => line(e, x, y, '#b9a9c4'),
+    voodoo: (e, x, y) => line(e, x, y, '#d273ff'),
+    gum: (e, x, y) => line(e, x, y, '#ff8fd0'),
+    remote: (e, x, y) => line(e, x, y, '#ff5d73'),
+    wand: (e, x, y) => { line(e, x, y, '#ff9ff3'); fx.confetti(25); if (e.tx !== undefined) fx.feathers(e.tx * S, e.ty * S); },
+    portals: (e, x, y) => fx.ring(x, y, 100, '#ff9a2e'),
+    opera: (e, x, y, quiet) => { for (const r of [3, 6, 9]) fx.ring(x, y, r * S, '#ff9ff3'); if (e.broke) fx.word('SHATTER!', x, y - 100, '#bff4ff', 52); if (!quiet) shake = Math.max(shake, 12); },
+    snowglobe: (e, x, y) => { fx.word(e.ice ? 'ICE AGE!' : 'MOON WALK!', x, y - 100, '#bfe9ff', 60); fx.confetti(60); },
+    copier: (e, x, y) => { if (e.copied) fx.word(PIECES[e.copied].name.toUpperCase(), x, y - 90, '#8ef06b', 30); },
+    pausebutton: (e, x, y, quiet) => { fx.ring(x, y, 12 * S, '#8fd0ff'); if (!quiet) flash = Math.max(flash, .3); },
+    scales: (e, x, y) => { line(e, x, y, '#ffc933'); fx.ring(x, y, 90, '#ffc933'); },
+    dice: (e, x, y) => { fx.word(`ROLLED ${e.roll}!`, x, y - 70, e.roll === 1 ? '#ff5d5d' : '#fff6e0', e.roll === 6 ? 70 : 42); line(e, x, y, '#fff6e0'); },
+    redbutton: (e, x, y, quiet) => {
+      fx.word('DO NOT PRESS!', x, y - 120, '#ff4d5e', 56); fx.word(DISASTERS[e.roll], x, y - 50, '#ffe066', 64); fx.ring(x, y, 14 * S, '#ff4d5e'); fx.confetti(70);
+      if (!quiet) { shake = 30; flash = Math.max(flash, .4); }
+    },
+  };
+  function passive(e, x, y) {
+    const shout = {mattress: ['FLUMP!', '#eadfc8'], bubblewrap: ['POP!', '#bff4ff'], trolley: ['SQUEEEAK!', '#ffe066'], umbrella: ['BOINK!', '#a5f5df'], stabiliser: ['WOBBLE!', '#ffc933'],
+      whoopee: ['PFFFFT!', '#9ad14b'], parkingboot: ['CLAMPED!', '#ffc933'], gnome: ['OI! OVER HERE!', '#ff8a80'], tape: ['TAPED!', '#cfd5e6'], crate: ['SURPRISE!', '#ffe066'],
+      hamster: ['SQUEAK SQUEAK!', '#e8a85a'], racket: ['RETURN!', '#a5f5df'], mousetrap: ['SNAP!', '#ff5d5d'], vacuum: ['SLURP!', '#cfd5e6'], sock: ['ZAP!', '#ffe066'],
+      recycler: ['+30', '#7dffb0'], ejector: ['EJECT!', '#ff8c42'], kickme: ['KICKED!', '#fff6a8'], porcupine: ['QUILLS!', '#f2d3a0'], crashdummy: ['👍', '#ffc933'],
+      jackbox: ['SURPRISE!', '#ff9ff3'], cat: ['ONE LIFE LEFT!', '#ffe066'], present: ['TAG!', '#d5bcff']}[e.type];
+    if (shout) fx.word(shout[0], x, y - 45, shout[1], e.type === 'crate' || e.type === 'cat' ? 56 : 32);
+    if (e.type === 'crate') { fx.confetti(40); fx.debris(x, y, '#c98b4a', 14); fx.word(PIECES[e.into].name.toUpperCase(), x, y - 100, '#fff6e0', 34); }
+    if (e.type === 'cat') { fx.feathers(x, y); fx.ring(x, y - 60, 60, '#ffe066'); fx.word('😇', x, y - 130, '#fff6e0', 60); }
+    if (e.type === 'sock') line(e, x, y, '#ffe066');
+    if (e.type === 'jackbox') line(e, x, y, '#ff9ff3');
+    if (e.type === 'recycler' && e.tx !== undefined) fx.sparks(e.tx * S, e.ty * S, 12, '#7dffb0');
+    if (e.type === 'sandbag') fx.smoke(x, y + 14, 1, 7, '#e0c48a');
+    if (e.type === 'mousetrap' || e.type === 'porcupine') fx.sparks(x, y, 16, '#fff6e0');
+    if (e.type === 'ejector') fx.smoke(x, y + 20, 14, 18);
+    if (e.type === 'bubblewrap') fx.sparks(x, y, 8, '#e8fdff');
   }
 
   // ---------- drawing the arena ----------
@@ -639,9 +699,15 @@
         if (body.frozen > state.time) for (const p of body.parts) box(p.x * S - S * .6, p.y * S - S * .6, S * 1.2, S * 1.2, 10, '#bff4ff66');
         if (body.reverse > state.time) for (const p of body.parts) circle(p.x * S, p.y * S, S * .72, '#ff5d5d30');
         if (body.shield > state.time) for (const p of body.parts) circle(p.x * S, p.y * S, S * .72, '#7ef0ff2e');
-        if (body.stun > state.time && Math.random() < .25) { const p = pick(body.parts); fx.sparks(p.x * S, p.y * S, 2, '#9ff0ff'); }
+        // A coloured haze says what is wrong with a whole bot.
+        for (const [key, color] of [['panic', '#ff8c4233'], ['wired', '#c98b4a44'], ['stink', '#9ad14b55'], ['voodoo', '#d273ff44'], ['remote', '#ff5d7344']]) {
+          if ((body[key]?.until ?? body[key]) > state.time) for (const p of body.parts) circle(p.x * S, p.y * S, S * .74, color);
+        }
+        if (body.main && (body.sneeze?.left && body.sneeze.next > state.time)) text('ah… ah…', body.x * S, body.y * S - 70, 20, '#fff6e0');
+        if (body.stun > state.time && !body.paused && Math.random() < .25) { const p = pick(body.parts); fx.sparks(p.x * S, p.y * S, 2, '#9ff0ff'); }
       }
     }
+    if (state) paintZones(state);
     fx.draw();
     if (state && follow) {
       // Name tags, and the button for each of your gadgets.
@@ -657,6 +723,29 @@
     ctx.restore();
   }
 
+  // Things lying about or hanging in the air: stink, trampolines, belts, portals and frozen time.
+  function paintZones(state) {
+    for (const z of state.zones) {
+      const x = z.x * S;
+      if (z.kind === 'stink') {
+        for (let i = 0; i < 7; i++) circle(x + Math.cos(i * 2.3 + seconds) * z.r * S * .55, z.y * S + Math.sin(i * 1.7 + seconds * 1.4) * z.r * S * .35, S * (.7 + (i % 3) * .25), '#9ad14b3d');
+      } else if (z.kind === 'bounce') {
+        ctx.save(); ctx.translate(x, GROUND - 12); ctx.scale(z.w * S / 66, .6); art.part('trampoline', 0, 0, 62, -1); ctx.restore();
+      } else if (z.kind === 'belt') {
+        box(x - z.w * S / 2, GROUND - 14, z.w * S, 18, 9, '#2d2736', 3);
+        ctx.strokeStyle = '#ffc933'; ctx.lineWidth = 5;
+        for (let u = (seconds * 140 * z.dir % 44 + 44) % 44; u < z.w * S - 20; u += 44) { const ax = x - z.w * S / 2 + u + 10; ctx.beginPath(); ctx.moveTo(ax - z.dir * 6, GROUND - 11); ctx.lineTo(ax + z.dir * 6, GROUND - 5); ctx.lineTo(ax - z.dir * 6, GROUND + 1); ctx.stroke(); }
+      } else {
+        for (const [px, py, color] of [[z.x, z.y, '#ff9a2e'], [z.tx, z.ty, '#3fa9ff']]) {
+          art.glow(px * S, py * S, S * 2, color + '77');
+          ctx.beginPath(); ctx.ellipse(px * S, py * S, S * .7, S * 1.4, 0, 0, Math.PI * 2); ctx.fillStyle = '#0b0714dd'; ctx.fill();
+          ctx.strokeStyle = color; ctx.lineWidth = 9; ctx.beginPath(); ctx.ellipse(px * S, py * S, S * .7, S * 1.4, 0, seconds * 5 % 6.28, seconds * 5 % 6.28 + 4.6); ctx.stroke();
+        }
+      }
+    }
+    if (state.bodies.some(b => b.paused)) { ctx.fillStyle = '#8fd0ff22'; ctx.fillRect(0, 0, state.w * S, GROUND); }
+  }
+
   function drawFightPart(state, p, dt) {
     const x = p.x * S, y = p.y * S, thrust = p.thrust > state.time, main = p.body.main;
     const swivel = main && p.aim !== undefined;
@@ -666,7 +755,11 @@
     }
     art.part(p.type, x, y, S, state.sides[p.team], swivel ? p.aim : p.body.a, swivel ? 0 : p.dir, {turns: PIECES[p.type].turns, super: p.super, flip: swivel && Math.cos(p.aim) < 0, spin: p.spin, thrust, burn: p.burn > state.time, hover: p.hover > state.time, since: state.time - p.swung,
       wear: p.type === 'ball' ? 0 : 1 - p.hp / p.max, hurt: p.hurt > state.time || p.hp < p.max * .35, dead: !main,
-      look: Math.sign(sim.foe(state, p.team).x - p.x)});
+      look: Math.sign(sim.foe(state, p.team).x - p.x),
+      // What the newer parts show about themselves.
+      bubbles: p.bubbles, used: p.used, stored: p.stored, charge: p.charge, full: p.full, fat: p.fat, wound: p.wound, shed: p.shed, copied: p.copied, roll: p.roll,
+      cooling: p.ready - state.time, swat: p.swat > state.time, thumbed: p.thumbed - state.time, painted: p.painted > state.time, gift: p.gift && p.gift.at - state.time,
+      anchored: p.body.anchored > state.time, spinning: p.body.dryer > state.time});
     if (p.tier && main && p.type !== 'ball') art.gem(x, y, S, p.tier);
     if (!dt) return;
     if (thrust && Math.random() < .7) fx.smoke(x - Math.cos(p.dir * Math.PI / 2 + p.body.a) * S * .9, y - Math.sin(p.dir * Math.PI / 2 + p.body.a) * S * .9, 1, 11);

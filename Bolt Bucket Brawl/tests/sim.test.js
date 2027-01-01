@@ -564,3 +564,22 @@ test('random bots stacked with the newest parts finish on every arena', () => {
     assert.ok(state.bodies.length < 400, 'shots are cleared up');
   }
 });
+
+// Loads art.js and audio.js against a canvas and a synth that only keep count, so a missing drawing or sound shows up here.
+test('every draftable part draws, previews, and has a sound or a button or crash of its own', () => {
+  const grad = {addColorStop() {}};
+  const ctx = new Proxy({measureText: () => ({width: 10}), createLinearGradient: () => grad, createRadialGradient: () => grad, getTransform: () => ({a: 1, b: 0})},
+    {get: (target, key) => key in target ? target[key] : () => {}, set: () => true});
+  let notes = 0;
+  global.window = {};
+  global.document = {createElement: () => ({getContext: () => ctx})};
+  global.playGameTone = () => notes++;
+  global.AudioContext = class { resume() {} };
+  require('../art.js');
+  require('../audio.js');
+  const art = window.brawlArt(ctx), audio = window.brawlAudio();
+  audio.wake();
+  for (const id of Object.keys(sim.PIECES)) art.part(id, 0, 0, 50, 0, 0, 0, {used: true, painted: true, gift: 2, copied: 'cannon', super: true, since: .1, charge: 1, stored: 3, fat: 1});
+  for (const id of Object.keys(sim.PIECES).filter(id => sim.PIECES[id].weight)) for (let time = 0; time < 8; time += .05) art.demo(id, 0, 0, 300, 160, time, sim.PIECES[id].turns);
+  for (const id of Object.keys(NEW)) { const before = notes; audio.play(id, 1); assert.ok(notes > before, `${id} has no sound`); }
+});
