@@ -359,7 +359,7 @@ function createMenuMirror(doc) {
         .filter(node => !node.disabled && node.getAttribute('aria-disabled') !== 'true' && visible(node));
       const items = [], extra = [];
       let heading = '';
-      for (const node of controls.slice(0, 30)) {
+      for (const node of controls.slice(0, 60)) {   // Bolt Bucket Brawl lists 34 parts on a tab
         const home = dialog ?? inMenu(node);
         const item = describe(node);
         if (!home) { extra.push(item); continue; }

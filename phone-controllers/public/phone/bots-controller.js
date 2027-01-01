@@ -291,12 +291,17 @@ export async function installBotsPhone({actions, setActionLabel, send, buzz}) {
       const loaded = info.buttons.map(list => {
         if (!list.length) return [''];
         const [type] = list[0];
-        return [PIECES[type].name + (list.length > 1 ? ` +${list.length - 1}` : ''), type, list.every(([, , ready]) => !ready)];
+        const used = list.every(([, , , spent]) => spent);
+        return [(used ? 'Used: ' : '') + PIECES[type].name + (list.length > 1 ? ` +${list.length - 1}` : ''), type, list.every(([, , ready]) => !ready)];
       });
       faces(loaded);
       const gadgets = info.buttons.flat().length;
       root.replaceChildren(title(gadgets ? 'FIRE!' : 'No gadgets this time'), note([info.wheels && `Your stick steers ${info.wheels} wheel${info.wheels > 1 ? 's' : ''}.`, info.aims && `Point the stick to aim ${info.aims} weapon${info.aims > 1 ? 's' : ''}.`].filter(Boolean).join(' ') || 'Watch the TV and cheer.'),
-        el('div', {className: 'row'}, ...info.buttons.flatMap(list => list.map(mini))));
+        el('div', {className: 'row'}, ...info.buttons.flatMap(list => list.map(([type, tier, , used]) => {
+        const node = mini([type, tier]);
+        if (used) { node.style.filter = 'grayscale(1)'; node.style.opacity = '.35'; node.alt = node.title = `Used: ${node.alt}`; }
+        return node;
+      }))));
     } else {
       faces(info.phase === 'menu' ? [['Start'], ['Lobby'], ['Change'], ['']] : info.phase === 'over' ? [['Again'], ['Menu']] : []);
       root.replaceChildren(title('BOLT BUCKET BRAWL'), note(info.phase === 'menu' ? 'Left and right pick your team.' : info.phase === 'over' ? 'What a mess.' : 'You are in next round.'));

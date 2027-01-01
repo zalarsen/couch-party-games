@@ -481,7 +481,7 @@
       if (part.owner !== seat.id || !sim.attached(fight, part)) continue;
       if (sim.aimable(part.type)) aims++;
       if (PIECES[part.type].speed) wheels++;
-      else if (isGadget(part.type)) buttons[part.key].push([part.type, part.tier, part.ready <= fight.time ? 1 : 0]);
+      else if (isGadget(part.type)) buttons[part.key].push([part.type, part.tier, part.ready <= fight.time && !part.used ? 1 : 0, part.used ? 1 : 0]);
     }
     return {...base, phase: 'fight', buttons, wheels, aims};
   }

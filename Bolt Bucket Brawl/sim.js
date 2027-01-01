@@ -72,26 +72,26 @@
     ghost:   {name: 'Bedsheet Ghost', kind: 'body', hp: 60, mass: .6, fire: 8, weight: 3, text: 'FIRE: drive right through them, haunting'},
     reverse: {name: 'Reverse Card', kind: 'body', hp: 70, mass: .8, fire: 11, weight: 3, text: 'FIRE: your damage goes back to them'},
     // ---- Common ----
-    mattress: {name: 'Old Mattress', kind: 'body', hp: 120, mass: 1.2, weight: 3, text: 'Softens crashes for it and its neighbours'},
-    bubblewrap: {name: 'Bubble Wrap', kind: 'body', hp: 60, mass: 0.6, weight: 3, text: 'Six bubbles soak six hits'},
-    trolley: {name: 'Wonky Trolley Wheel', kind: 'move', hp: 110, mass: 1, weight: 4, r: .5, speed: 13, text: 'Quick and strong. Veers when it squeaks'},
-    umbrella: {name: 'Umbrella', kind: 'body', hp: 90, mass: 0.5, weight: 3, text: 'Fall slowly. Sky junk bounces off'},
-    stabiliser: {name: 'Training Wheels', kind: 'move', hp: 100, mass: 0.8, weight: 3, r: .32, text: 'Keeps your bot the right way up'},
+    mattress: {name: 'Old Mattress', kind: 'body', hp: 70, mass: 0.9, weight: 3, text: 'Softens crashes for it and its neighbours'},
+    bubblewrap: {name: 'Bubble Wrap', kind: 'body', hp: 15, mass: 0.6, weight: 3, text: 'Six bubbles soak six hits'},
+    trolley: {name: 'Wonky Trolley Wheel', kind: 'move', hp: 170, mass: 1, weight: 4, r: .5, speed: 13, text: 'Quick and strong. Veers when it squeaks'},
+    umbrella: {name: 'Umbrella', kind: 'body', hp: 220, mass: 1.1, weight: 3, text: 'Fall slowly. Sky junk bounces off'},
+    stabiliser: {name: 'Training Wheels', kind: 'move', hp: 220, mass: 1.8, weight: 3, r: .32, text: 'Keeps your bot the right way up'},
     paintballoon: {name: 'Paint Balloon', kind: 'weapon', hp: 60, mass: 0.8, weight: 4, turns: true, aim: true, fire: 4, text: 'FIRE: painted parts take 50% more'},
-    lunch: {name: 'Packed Lunch', kind: 'body', hp: 80, mass: 0.8, weight: 3, fire: 1, once: true, text: 'FIRE once: your core eats, +45 health'},
+    lunch: {name: 'Packed Lunch', kind: 'body', hp: 80, mass: 0.8, weight: 3, fire: 1, once: true, text: 'FIRE once: your core eats, +60 health'},
     whoopee: {name: 'Whoopee Cushion', kind: 'body', hp: 90, mass: 0.6, weight: 3, text: 'Ram it: a stink that slows them'},
     parkingboot: {name: 'Parking Boot', kind: 'junk', hp: 90, mass: 1.4, weight: 3, any: true, text: 'Clamps touching wheels. Either bot'},
     boatanchor: {name: 'Boat Anchor', kind: 'move', hp: 150, mass: 2.2, weight: 3, fire: 5, text: 'FIRE: nothing can move your bot'},
     gnome: {name: 'Garden Gnome', kind: 'body', hp: 130, mass: 0.9, weight: 3, text: 'Enemy gadgets go for him first'},
     extinguisher: {name: 'Fire Extinguisher', kind: 'body', hp: 90, mass: 1, weight: 3, fire: 6, text: 'FIRE: washes every bad effect off'},
     sandbag: {name: 'Leaky Sandbag', kind: 'body', hp: 190, mass: 6, weight: 3, text: 'Very heavy, then leaks to nothing'},
-    tape: {name: 'Duct Tape', kind: 'body', hp: 70, mass: 0.5, weight: 3, text: 'Saves one neighbour from breaking'},
+    tape: {name: 'Duct Tape', kind: 'body', hp: 150, mass: 0.5, weight: 3, text: 'Saves one neighbour from breaking'},
     // ---- Rare ----
     crate: {name: 'Mystery Crate', kind: 'body', hp: 80, mass: 1, weight: 3, text: 'Bursts into a random part'},
     airhorn: {name: 'Air Horn', kind: 'weapon', hp: 65, mass: 0.8, weight: 3, fire: 8, text: 'FIRE: they panic and steer backwards'},
     hamster: {name: 'Hamster Wheel', kind: 'move', hp: 110, mass: 1.2, weight: 4, r: .62, speed: 8, text: 'Faster the longer it rolls one way'},
-    racket: {name: 'Tennis Racket', kind: 'weapon', hp: 90, mass: 0.9, weight: 3, turns: true, fire: 2.5, text: 'FIRE: swat shots back at them'},
-    espresso: {name: 'Double Espresso', kind: 'move', hp: 70, mass: 0.6, weight: 3, fire: 8, text: 'FIRE: wheels go wild, then crash'},
+    racket: {name: 'Tennis Racket', kind: 'weapon', hp: 150, mass: 0.9, weight: 3, turns: true, fire: 2.5, text: 'FIRE: swat shots back at them'},
+    espresso: {name: 'Double Espresso', kind: 'move', hp: 70, mass: 0.6, weight: 3, fire: 6, text: 'FIRE: wheels go wild, then crash'},
     mousetrap: {name: 'Giant Mousetrap', kind: 'weapon', hp: 100, mass: 1.2, weight: 3, text: 'Snaps the first thing that touches it'},
     vacuum: {name: 'Angry Vacuum', kind: 'weapon', hp: 90, mass: 1.3, weight: 3, turns: true, aim: true, fire: 4, text: 'Eats shots. FIRE: spits them back'},
     sock: {name: 'Woolly Sock', kind: 'weapon', hp: 70, mass: 0.5, weight: 3, text: 'Drive to charge, then zap on touch'},
@@ -103,27 +103,27 @@
     kickme: {name: 'Kick Me Sign', kind: 'junk', hp: 60, mass: 0.3, weight: 3, any: true, text: 'Gets knocked twice as far. Either bot'},
     dice: {name: 'Novelty Dice', kind: 'weapon', hp: 70, mass: 0.7, weight: 3, fire: 5, text: 'FIRE: roll it. 1 hurts, 6 is huge'},
     // ---- Epic ----
-    gum: {name: 'Bubble Gum', kind: 'body', hp: 70, mass: 0.5, weight: 3, fire: 7, text: 'FIRE: sticks your last lost part back'},
+    gum: {name: 'Bubble Gum', kind: 'body', hp: 130, mass: 0.5, weight: 3, fire: 5, text: 'FIRE: sticks your last lost part back'},
     helium: {name: 'Helium Hose', kind: 'weapon', hp: 70, mass: 0.9, weight: 3, turns: true, aim: true, fire: 6, text: 'FIRE: make them light and squeaky'},
-    voodoo: {name: 'Voodoo Doll', kind: 'weapon', hp: 60, mass: 0.5, weight: 3, fire: 9, text: 'FIRE: their hits reach their core'},
+    voodoo: {name: 'Voodoo Doll', kind: 'weapon', hp: 60, mass: 0.5, weight: 3, fire: 6, text: 'FIRE: their hits reach their core'},
     present: {name: 'Ticking Present', kind: 'weapon', hp: 80, mass: 1, weight: 3, turns: true, aim: true, fire: 7, text: 'FIRE: a bomb that passes on by touch'},
     bricks: {name: 'Brick Layer', kind: 'body', hp: 120, mass: 1.6, weight: 3, turns: true, fire: 8, text: 'FIRE: build a wall in front'},
     snowglobe: {name: 'Snow Globe', kind: 'weapon', hp: 70, mass: 0.9, weight: 3, fire: 10, text: 'FIRE: arena turns icy or moony'},
     opera: {name: 'Opera Singer', kind: 'weapon', hp: 80, mass: 1.3, weight: 3, fire: 7, text: 'FIRE: shatters badly hurt parts'},
     piggy: {name: 'Piggy Bank', kind: 'weapon', hp: 90, mass: 1.2, weight: 3, turns: true, aim: true, fire: 5, text: 'FIRE: spend damage dealt as coins'},
     dryer: {name: 'Tumble Dryer', kind: 'move', hp: 130, mass: 1.4, weight: 3, fire: 6, text: 'FIRE: spin! Your edges hit hard'},
-    porcupine: {name: 'Porcupine', kind: 'body', hp: 140, mass: 1.1, weight: 3, text: 'Shoots quills as it gets hurt'},
-    treadmill: {name: 'Runaway Treadmill', kind: 'move', hp: 90, mass: 1.3, weight: 3, turns: true, fire: 8, text: 'FIRE: a belt that carries everyone'},
+    porcupine: {name: 'Porcupine', kind: 'body', hp: 160, mass: 1.1, weight: 3, text: 'Shoots quills as it gets hurt'},
+    treadmill: {name: 'Runaway Treadmill', kind: 'move', hp: 160, mass: 1.3, weight: 3, turns: true, fire: 6, text: 'FIRE: a belt that carries everyone'},
     crashdummy: {name: 'Crash Test Dummy', kind: 'body', hp: 160, mass: 1.2, weight: 3, text: 'Takes half the hits on your core'},
     jackbox: {name: 'Jack-in-the-Box', kind: 'weapon', hp: 90, mass: 1.1, weight: 3, text: 'Pops out at them when it feels like it'},
     // ---- Legendary ----
-    copier: {name: 'Photocopier', kind: 'weapon', hp: 90, mass: 1.5, weight: 3, fire: 5, text: 'FIRE: their last gadget, but yours'},
-    portals: {name: 'Pair of Portals', kind: 'move', hp: 80, mass: 0.9, weight: 3, fire: 10, text: 'FIRE: a door behind them'},
+    copier: {name: 'Photocopier', kind: 'weapon', hp: 90, mass: 1.5, weight: 3, fire: 9, text: 'FIRE: their last gadget, but yours'},
+    portals: {name: 'Pair of Portals', kind: 'move', hp: 180, mass: 0.9, weight: 3, fire: 6, text: 'FIRE: a door behind them'},
     cat: {name: 'Nine Lives Cat', kind: 'body', hp: 80, mass: 0.7, weight: 3, text: 'Your core comes back once'},
-    remote: {name: 'Stolen Remote', kind: 'weapon', hp: 60, mass: 0.5, weight: 3, fire: 9, text: 'FIRE: your stick drives them'},
-    wand: {name: 'Magic Wand', kind: 'weapon', hp: 60, mass: 0.5, weight: 3, fire: 8, text: 'FIRE: their gadget is now a chicken'},
-    pausebutton: {name: 'Pause Button', kind: 'weapon', hp: 70, mass: 0.8, weight: 3, fire: 10, text: 'FIRE: everything else freezes in time'},
-    scales: {name: 'Scales of Justice', kind: 'weapon', hp: 80, mass: 1, weight: 3, fire: 1, once: true, text: 'FIRE once: core health evens out'},
+    remote: {name: 'Stolen Remote', kind: 'weapon', hp: 140, mass: 0.5, weight: 3, fire: 6, text: 'FIRE: your stick drives them'},
+    wand: {name: 'Magic Wand', kind: 'weapon', hp: 60, mass: 0.5, weight: 3, fire: 5, text: 'FIRE: their gadget is now a chicken'},
+    pausebutton: {name: 'Pause Button', kind: 'weapon', hp: 160, mass: 0.8, weight: 3, fire: 7, text: 'FIRE: everything else freezes in time'},
+    scales: {name: 'Scales of Justice', kind: 'weapon', hp: 170, mass: 1, weight: 3, fire: 1, once: true, text: 'FIRE once: core health evens out'},
     redbutton: {name: 'Big Red Button', kind: 'weapon', hp: 70, mass: 0.9, weight: 3, fire: 1, once: true, text: 'FIRE once: DO NOT PRESS'},
     // Things the parts above throw or leave behind.
     splat:   {name: 'Paint', hp: 9999, mass: .6, r: .3, weight: 0},
@@ -187,13 +187,13 @@
   // How hard each part hits, out of five; parts not listed don't.
   const PUNCH = {monster: 1, rocket: 1, spike: 4, saw: 4, glove: 2, flipper: 1, hammer: 5, flail: 4, bomb: 5, anvil: 1, cannon: 3, harpoon: 2, zapper: 3, bumper: 1, drill: 4, cactus: 2, flamer: 3, laser: 4, boombox: 1, mine: 3, bees: 3, blackhole: 4, flip: 3, duck: 5, raccoon: 4,
     popcorn: 3, banana: 3, bowling: 5, freezer: 2, firework: 3, glue: 1, pinata: 2, fangs: 3, goose: 3, jackhammer: 4, cloud: 4, reverse: 2, studded: 2, glasscannon: 5,
-    paintballoon: 1, mousetrap: 3, vacuum: 2, sock: 3, dice: 3, present: 4, piggy: 3, porcupine: 2, opera: 3, jackbox: 3, dryer: 3};
+    paintballoon: 1, mousetrap: 3, voodoo: 1, snowglobe: 1, vacuum: 2, sock: 3, dice: 3, present: 4, piggy: 3, porcupine: 2, opera: 3, jackbox: 3, dryer: 3};
   // How hard each part hits, in words, for the draft.
   const HITS = {spike: 'Ram damage x4.5', saw: '70 damage a second', drill: '45 a second, 120 on armour', glove: '16 a punch', flipper: '8 a fling', hammer: '34 a swing',
     flail: 'Heavy swinging hits', bomb: '85 blast', cannon: '20 blast, on a fuse', harpoon: '10, then reels', zapper: '18 to up to 4 parts', flamer: '26 damage a second', laser: '24 down the line',
     boombox: '7 and a big shove', mine: '50 blast', popcorn: '9 a kernel, 5 kernels', banana: 'Hits out and back', bowling: 'Very heavy hit', freezer: '14 and a 1.6s freeze',
     firework: '16 blast, after lift-off', glasscannon: '30 blast, 4 missiles', cactus: '24 damage a second', studded: '35 damage a second', fangs: '34 a second, heals 20',
-    cloud: '22 a bolt, 3 bolts', paintballoon: 'Paint: +50% damage taken', mousetrap: '45 a snap', vacuum: '12 a lump', sock: 'Up to 40 a zap', dice: '18 to 60', present: '50 blast', piggy: 'Up to 60 in coins', porcupine: '10 a quill', opera: 'Finishes parts under 35%', jackbox: '40 a pop', dryer: 'Spinning edges hit x3', jackhammer: '9 to every grounded part', pinata: '20 sting, heals 25', raccoon: 'Tears off a part', blackhole: '20 damage a second', goose: 'Pecks on every hop', bees: '5 a second to all'};
+    cloud: '22 a bolt, 3 bolts', paintballoon: 'Paint: +50% damage taken', mousetrap: '30 a snap', voodoo: '10 a pin', wand: '30 a zap', snowglobe: '8 a rattle', vacuum: '12 a lump', sock: 'Up to 40 a zap', dice: '18 to 60', present: '50 blast', piggy: 'Up to 60 in coins', porcupine: '10 a quill', opera: 'Finishes parts under 35%', jackbox: '40 a pop', dryer: 'Spinning edges hit x3', jackhammer: '9 to every grounded part', pinata: '20 sting, heals 25', raccoon: 'Tears off a part', blackhole: '20 damage a second', goose: 'Pecks on every hop', bees: '5 a second to all'};
   // A super rare part: more health, double damage and reload, plus its own madness in the fight.
   const toughness = (type, boosted) => boosted ? PIECES[type].kind === 'body' ? 3 : 2 : 1;
   const VOLLEY = ['cannon', 'popcorn', 'banana', 'bowling', 'firework', 'glasscannon', 'goose', 'mine', 'duck'];
@@ -476,7 +476,7 @@
       if (tape) {
         tape.uses--;
         if (!tape.uses) tape.used = true;
-        part.hp = part.max * (tape.super ? .5 : .25);
+        part.hp = part.max * (tape.super ? 1 : .5);
         tell(state, tape);
         return;
       }
@@ -571,7 +571,7 @@
     if (!spec.fire || p.used || p.ready > state.time || !attached(state, p) || !always && (stunned(state, p.body) || p.body.jam > state.time)) return;
     if (cpu && GADGETS[p.type]?.worth && !GADGETS[p.type].worth(state, p)) return;   // a CPU saves its one-shots
     const cells = p.body.parts.reduce((sum, q) => sum + (q.type === 'battery' ? 1 : 0), 0);
-    p.ready = state.time + spec.fire / (1 + .6 * cells) / p.boost;
+    p.ready = state.time + spec.fire / (1 + .6 * cells) / p.boost / (p.type !== 'espresso' && p.body.wired > state.time ? 2 : 1);
     p.swung = state.time;
     const event = {type: p.type, part: p, x: p.x, y: p.y};
     state.events.push(event);
@@ -773,7 +773,7 @@
   const cushion = (state, p) => {
     const soft = p.body.parts.find(q => q.type === 'mattress' && q.hp > 0 && Math.abs(q.gx - p.gx) + Math.abs(q.gy - p.gy) <= 1);
     nag(state, soft);
-    return soft ? soft.super ? .2 : .4 : 1;
+    return soft ? soft.super ? .4 : .65 : 1;
   };
   const BAD = ['slip', 'jam', 'stun', 'frozen', 'flip', 'glued', 'bees', 'voodoo', 'remote', 'panic', 'stink', 'sneeze', 'crash'];
 
@@ -797,7 +797,7 @@
     },
     lunch: {
       worth: (state, p) => share(state.cores[p.team]) < .6,
-      press(state, p) { const core = state.cores[p.team]; core.hp = Math.min(core.max, core.hp + 45 * p.boost); },
+      press(state, p) { const core = state.cores[p.team]; core.hp = Math.min(core.max, core.hp + 60 * p.boost); },
     },
     extinguisher: {
       worth: (state, p) => BAD.some(k => p.body[k] > state.time || p.body[k]?.until > state.time) || p.body.parts.some(q => q.fuse || q.gift),
@@ -827,14 +827,14 @@
         }
       },
     },
-    espresso: {press(state, p, {body, long}) { body.wired = state.time + 3 * long; body.crash = body.wired + 1; }},
+    espresso: {press(state, p, {body, long}) { body.wired = state.time + 3 * long; body.crash = body.wired + 1; body.ram = {until: body.wired, by: 1.7}; }},
     mousetrap: {
       touch(state, a, b, k) {
         if (!b.body.main || a.ready > state.time) return;
-        a.ready = state.time + 5 / a.boost;
+        a.ready = state.time + 9 / a.boost;
         a.swung = state.time;
         tell(state, a);
-        damage(state, b, 45, k.x, k.y, a.owner);
+        damage(state, b, 30, k.x, k.y, a.owner);
       },
     },
     vacuum: {
@@ -894,6 +894,7 @@
         const wound = Math.min(8, state.time - (p.last ?? 0));
         p.last = state.time;
         body.vx += way(state, p) * (4 + wound * 2.2) * (p.super ? 1.5 : 1); body.vy -= 3;
+        body.ram = {until: state.time + .9, by: 1 + wound / 4};
       },
       tick(state, p) { p.wound = Math.min(1, (state.time - (p.last ?? 0)) / 8); },
     },
@@ -920,7 +921,7 @@
           const part = makePart(type, p.team, {dir: old.dir, key: old.key, owner: old.owner, gx: old.gx, gy: old.gy, super: old.super, boost: old.boost, uses: 1,
             lx: n.lx + old.gx - n.gx, ly: n.ly + old.gy - n.gy});
           part.max = old.max;
-          part.hp = old.max * (p.super ? 1 : .5);
+          part.hp = old.max * (p.super ? 1 : .75);
           part.body = body;
           body.parts.push(part);
           state.parts.push(part);
@@ -937,7 +938,8 @@
         const q = nearest(state, p, 99);
         if (!q) return miss();
         event.tx = q.x; event.ty = q.y;
-        q.body.voodoo = {until: state.time + (p.super ? 6 : 4), share: p.super ? .7 : .4};
+        q.body.voodoo = {until: state.time + (p.super ? 6 : 4), share: p.super ? 1 : .6};
+        damage(state, q, 10, q.x, q.y, p.owner);
       },
     },
     present: {press(state, p, {angle}) { fling(state, p, 'gift', angle, 15, 2.5, 1); }},
@@ -959,6 +961,7 @@
         if (ice) state.grip = .18; else state.gravity = state.base.gravity * .4;
         state.shift = state.time + (p.super ? 8 : 5);
         event.ice = ice;
+        for (const other of enemies(state, p)) for (const q of [...other.parts]) damage(state, q, q.type === 'core' ? 14 : 8, q.x, q.y, p.owner);
       },
     },
     opera: {
@@ -1036,22 +1039,27 @@
         const q = nearest(state, p, 99);
         if (!q) return miss();
         event.tx = q.x; event.ty = q.y;
-        for (const other of p.super ? enemies(state, p) : [q.body]) other.remote = {until: state.time + 2, by: p.owner};
+        for (const other of p.super ? enemies(state, p) : [q.body]) {
+          other.remote = {until: state.time + 2, by: p.owner};
+          for (const gun of other.parts) if (PIECES[gun.type].fire) gun.ready = Math.max(gun.ready, state.time + 2);
+        }
       },
     },
     wand: {
       press(state, p, {event, miss}) {
-        const q = state.parts.filter(o => o.body.main && !o.wand && o.hp > 0 && PIECES[o.type].fire && !allied(state, p.team, o.team))
-          .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+        const q = state.parts.filter(o => o.body.main && !o.wand && o.hp > 0 && o.type !== 'core' && !allied(state, p.team, o.team))
+          .sort((a, b) => Number(!PIECES[a.type].fire) - Number(!PIECES[b.type].fire) || Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
         if (!q) return miss();
         event.tx = q.x; event.ty = q.y;
+        damage(state, q, 30, q.x, q.y, p.owner);   // the zap lands first; the chicken keeps what is left
+        if (q.hp <= 0) return;
         q.wand = {type: q.type, hp: q.hp, max: q.max, r: q.r, round: q.round, m0: q.m0, until: state.time + (p.super ? 8 : 5)};
         Object.assign(q, {type: 'chicken', r: .45, round: true});
       },
     },
     pausebutton: {
       press(state, p, {body}) {
-        const length = p.super ? 2 : 1.2;
+        const length = p.super ? 2.6 : 1.6;
         for (const other of state.bodies) {
           if (other === body || other.fixed) continue;
           other.held = {vx: other.vx, vy: other.vy, w: other.w};
@@ -1570,7 +1578,7 @@
     const sharp = live && a.type === 'spike' ? 1 + 3.5 * aimed(a, k.x, k.y) : a.type === 'ball' ? 1.5 : a.type === 'shot' ? 1.2 : a.type === 'bigduck' ? 1.1 : a.type === 'nana' ? 1.4 : a.type === 'bowl' ? .9 : a.type === 'honker' ? .8 : a.type === 'rocket' && a.thrust > state.time ? 3 : 1;
     const weight = body => body.parts.reduce((mass, p) => mass - (p.type === 'anvil' ? p.m : 0), body.mass);   // dead weight adds no punch
     const heft = Math.max(.7, Math.min(1.5, .5 + .5 * weight(a.body) / weight(b.body)));
-    damage(state, b, Math.min(closing - 3, 14) * 5 * sharp * heft * (a.type === 'beach' ? .3 : 1) * (a.body.dryer > state.time ? 3 : 1) * cushion(state, b), k.x, k.y, a.owner);
+    damage(state, b, Math.min(closing - 3, 14) * 5 * sharp * heft * (a.type === 'beach' ? .3 : 1) * (a.body.dryer > state.time ? 3 : 1) * (a.body.ram?.until > state.time ? a.body.ram.by : 1) * cushion(state, b), k.x, k.y, a.owner);
     if (a.type === 'shot') a.body.until = Math.min(a.body.until, state.time + .12);
   }
 
