@@ -8,23 +8,26 @@ export function installHostMenu({send, neutral, buzz, lobby}) {
     .hm-open { justify-self: center; border: 2px solid #10131c; border-radius: 99px; background: #ffd166; color: #10131c; min-height: 44px; padding: 0 12px; font: 800 .85rem system-ui, sans-serif; white-space: nowrap; }
     .hm-chip { position: fixed; z-index: 40; left: 50%; translate: -50% 0; bottom: max(10px, env(safe-area-inset-bottom)); border-radius: 99px; white-space: nowrap; margin: 0; padding: 6px 14px; background: #10131ce6; color: #fff; font: 800 .85rem system-ui, sans-serif; pointer-events: none; }
     .hm-sheet { position: fixed; inset: 0; z-index: 50; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: #10131c; color: #fff; font-family: system-ui, sans-serif; }
-    .hm-sheet header { display: block; padding: max(14px, env(safe-area-inset-top)) 16px 8px; }
-    .hm-sheet header small { display: block; color: #ffd166; font-weight: 800; }
-    .hm-sheet h2 { margin: 2px 0 0; font-size: 1.5rem; line-height: 1.15; }
-    .hm-list { overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); align-content: start; gap: 10px; padding: 8px 16px 16px; }
-    .hm-list button, .hm-foot button { font: 700 1.05rem system-ui, sans-serif; min-height: 56px; border-radius: 14px; border: 2px solid #454d63; background: #222839; color: #fff; padding: 10px 14px; touch-action: manipulation; }
+    .hm-sheet header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: max(10px, env(safe-area-inset-top)) 16px 10px; border-bottom: 1px solid #2c3350; }
+    .hm-sheet header small { color: #ffd166; font-size: .75rem; font-weight: 800; }
+    .hm-sheet header h2 { grid-column: 2; width: auto; max-width: none; margin: 0; font-size: 1.15rem; letter-spacing: .02em; white-space: nowrap; }
+    .hm-list { overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); align-content: start; gap: 6px; padding: 8px 16px; }
+    .hm-list button, .hm-foot button { font: 700 .9rem/1.15 system-ui, sans-serif; min-height: 44px; margin: 0; border-radius: 10px; border: 2px solid transparent; background: #222839; color: #fff; padding: 4px 12px; touch-action: manipulation; }
     .hm-list button { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; }
     .hm-list button b { color: #a9f0bf; text-align: right; }
     .hm-list button[aria-pressed="true"] { border-color: #a9f0bf; background: #1f3a37; }
-    .hm-foot button.primary { flex: 1.5; background: #ffd166; border-color: #ffd166; color: #10131c; font-size: 1.2rem; }
+    /* One row per setting: a quiet label, then equal-sized choices with the picked one filled in. */
+    .hm-setting { grid-column: 1 / -1; display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); align-items: center; gap: 10px; }
+    .hm-setting > span { color: #9aa4bd; font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .hm-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); gap: 6px; }
+    .hm-list .hm-options button { justify-content: center; text-align: center; padding: 4px 6px; font-size: .82rem; color: #c7cde0; }
+    .hm-list .hm-options button[aria-pressed="true"] { background: #ffd166; border-color: #ffd166; color: #10131c; font-weight: 800; }
+    /* Under the settings, everything else is secondary. */
+    .hm-list .hm-setting ~ button { margin-top: 6px; background: transparent; border-color: #353d55; }
     .hm-list button:active, .hm-foot button:active { transform: scale(.97); }
-    .hm-setting { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    .hm-sheet header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; padding-top: max(8px, env(safe-area-inset-top)); }
-    .hm-sheet header h2 { width: auto; max-width: none; margin: 0; font-size: 1.15rem; white-space: nowrap; }
-    .hm-setting > span { flex: 0 0 4.5rem; color: #ffd166; font-weight: 800; }
-    .hm-list .hm-setting button { justify-content: center; min-height: 40px; padding: 4px 10px; font-size: .85rem; }
-    .hm-foot { display: flex; gap: 10px; padding: 10px 16px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid #2c3350; }
-    .hm-foot button { flex: 1; }
+    .hm-foot { display: flex; gap: 8px; padding: 10px 16px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid #2c3350; }
+    .hm-foot button { flex: 1; min-height: 48px; background: transparent; border-color: #454d63; color: #c7cde0; }
+    .hm-foot button.primary { flex: 2; background: #ffd166; border-color: #ffd166; color: #10131c; font-size: 1.15rem; font-weight: 900; }
     .hm-cover { position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: #10131cf5; color: #fff; font: 800 1.2rem system-ui, sans-serif; }
     .hm-cover i { width: 46px; height: 46px; border-radius: 50%; border: 5px solid #ffffff30; border-top-color: #ffd166; animation: hm-spin .8s linear infinite; }
     .hm-cover button { font: inherit; min-height: 52px; padding: 0 24px; border-radius: 99px; border: 0; background: #ffd166; color: #10131c; }
@@ -88,11 +91,13 @@ export function installHostMenu({send, neutral, buzz, lobby}) {
         const row = make('div', 'hm-setting');
         row.setAttribute('role', 'group');
         row.setAttribute('aria-label', item.label);
-        row.append(make('span', '', item.label), ...item.options.map((option, at) => {
+        const choices = make('div', 'hm-options');
+        choices.append(...item.options.map((option, at) => {
           const choice = tapButton(option, () => pick(item.id, at));
           choice.setAttribute('aria-pressed', String(at === item.at));
           return choice;
         }));
+        row.append(make('span', '', item.label), choices);
         return row;
       }
       const node = tapButton('', () => pick(item.id), item.main ? 'primary' : '');

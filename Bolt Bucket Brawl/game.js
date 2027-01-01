@@ -988,7 +988,9 @@
       for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (type !== 'wrench' && sim.canPlace(bots[team], x, y, type)) options.push([x, y]);
       if (options.length) sim.place(bots[team], ...pick(options), type, team * 2, 'demo');
     }
-    return Object.assign(sim.createFight(bots, {arena: pick(Object.keys(sim.ARENAS)), fan: fanPower}), {linger: 3});
+    // The menu's backdrop is the arena you have chosen; World tour shows them all in turn.
+    const shown = chosen('arena') === 'tour' ? pick(Object.keys(sim.ARENAS)) : chosen('arena');
+    return Object.assign(sim.createFight(bots, {arena: shown, fan: fanPower}), {linger: 3});
   }
 
   // ---------- menu ----------
@@ -1014,6 +1016,7 @@
   function change(setting) {
     if (setting.key === 'parts') return openParts();
     setting.at = (setting.at + 1) % setting.options.length;
+    if (setting.key === 'arena') demo = null;   // a fresh backdrop
     sounds.play('turn');
     renderSettings();
   }
