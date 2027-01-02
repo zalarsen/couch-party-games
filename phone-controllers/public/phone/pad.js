@@ -35,6 +35,7 @@ const games = {
     hint: 'Hold Use to repair. Levers: A red, B blue, X yellow.'},
   air: {title: 'Live on Air', actions: [], hint: 'Your production desk will appear here.'},
   bankrupt: {title: 'Bankrupt Buddies', actions: [], hint: 'Your hand is private. Watch the shared screen.'},
+  inside: {title: 'Inside Job', actions: [], hint: 'Your bids are secret. Watch the shared screen.'},
   // Left and right are drawn by synergize-controller.js (they drive the stick's x axis); jump is button 0, ability button 2.
   synergize: {title: 'Synergize', actions: [[0, 'Jump'], [2, 'Ability']], hint: 'Watch the shared screen.'},
   // Text-answer games: answer-controller.js draws everything (see ANSWER-PROTOCOL.md).
@@ -115,6 +116,7 @@ let paradoxController;
 let masqueradeController;
 let keepoutController;
 let bankruptController;
+let insideController;
 let synergizeController;
 let wobbleController;
 let botsController;
@@ -289,7 +291,7 @@ function setAxis(x) {
 // Portrait phones show the pad turned a quarter-turn clockwise (see pad.css), so a finger
 // moving down the glass moves right across the pad. Map screen deltas into pad axes.
 function padRotated() {
-  return portrait.matches && gameKey !== 'air' && gameKey !== 'bankrupt';
+  return portrait.matches && gameKey !== 'air' && gameKey !== 'bankrupt' && gameKey !== 'inside';
 }
 function couchPadVector(dx, dy) {
   return padRotated() ? {x: dy, y: -dx} : {x: dx, y: dy};
@@ -874,7 +876,7 @@ async function connect() {
       if(status!=='connected') bedrockController?.reset();
       if(status!=='connected') ringoutController?.reset();
       if (status !== 'connected') cafeController?.update(null);
-      if (status === 'connected' && !['cafe','air','bankrupt','feud','krillion'].includes(gameKey)) openDirectLink();
+      if (status === 'connected' && !['cafe','air','bankrupt','feud','krillion','inside'].includes(gameKey)) openDirectLink();
     });
     pad.on('message', data => {
       if (data && Object.hasOwn(data, 'couchHaptic')) buzz(data.couchHaptic);
@@ -948,6 +950,7 @@ async function connect() {
        masquerade: masqueradeController?.update,
        keepout: keepoutController?.update,
        bankrupt: bankruptController?.update,
+       inside: insideController?.update,
        synergize: synergizeController?.update,
        wobble: wobbleController?.update,
        bots: botsController?.update,
@@ -958,7 +961,7 @@ async function connect() {
     });
     if (gameKey === 'hoops') updateHoops();
     roomStatus('connected');
-    if (['cafe','air','bankrupt','feud','krillion'].includes(gameKey)) return;
+    if (['cafe','air','bankrupt','feud','krillion','inside'].includes(gameKey)) return;
     openDirectLink();
     const probe = () => {
       send({inputPing: performance.now()});
@@ -1164,6 +1167,14 @@ if (validCode && (lobby || game)) {
       connect();
     }).catch(error => {
       $('status').textContent = 'Hand unavailable. Refresh to retry.';
+      console.error(error);
+    });
+  } else if (gameKey === 'inside') {
+    import('./inside-controller.js').then(({installInsidePhone}) => {
+      insideController = installInsidePhone({send});
+      connect();
+    }).catch(error => {
+      $('status').textContent = 'Controller unavailable. Refresh to retry.';
       console.error(error);
     });
   } else if (gameKey === 'masquerade') {

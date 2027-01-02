@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inside Job | Couch Party Games</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./style.css">
+<script src="../game-runtime.js" defer></script>
+<script src="/joinstick-host.js" data-game="inside" defer></script>
+<script src="./sim.js" defer></script>
+<script src="./art.js" defer></script>
+<script src="./audio.js" defer></script>
+<script src="./stage.js" defer></script>
+<script src="./game.js" defer></script>
+</head>
+<body>
+<main id="table" hidden>
+  <header id="top">
+    <h1>INSIDE JOB</h1>
+    <span id="t-round"></span>
+    <span id="t-left"></span>
+    <span id="t-timer" role="timer" hidden></span>
+  </header>
+  <div id="map"></div>
+  <ol id="crews" aria-label="Crews"></ol>
+  <ol id="fixers" aria-label="Fixers, in the order they are resolved"></ol>
+  <section id="stage" class="away" aria-label="Reveal" hidden>
+    <div id="st-bg"></div>
+    <div id="st-lights" aria-hidden="true"><i></i><i></i></div>
+    <header id="st-head">
+      <ol id="st-progress" aria-hidden="true"></ol>
+      <h2 id="st-name"></h2>
+      <p id="st-reward"></p>
+    </header>
+    <p id="st-banner" hidden></p>
+    <div id="st-fixer"><div id="st-bust"></div><p id="st-say" hidden></p></div>
+    <ol id="st-bidders"></ol>
+    <p id="st-result" aria-live="polite"></p>
+    <div id="st-fx" aria-hidden="true"></div>
+  </section>
+  <section id="card" aria-live="polite" hidden></section>
+</main>
+
+<section id="menu" class="panel" aria-labelledby="menu-title">
+  <h2 id="menu-title">INSIDE JOB</h2>
+  <p class="tag">Bribe. Blackmail. Strong-arm. Take the city.</p>
+  <div id="lineup"></div>
+  <div id="lobby-row">
+    <div id="invite" hidden><img id="qr" alt="QR code to join with your phone"><strong id="code"></strong></div>
+    <ul id="roster" aria-label="Crews at the table"></ul>
+  </div>
+  <p id="hint"></p>
+  <div class="row settings">
+    <button id="crew-count" type="button"></button>
+    <button id="length" type="button"></button>
+    <button id="bid-time" type="button"></button>
+    <button class="music" type="button"></button>
+    <button class="sfx" type="button"></button>
+    <button class="motion" type="button"></button>
+  </div>
+  <button id="start" class="big" type="button">Start</button>
+</section>
+
+<section id="tutorial" class="panel" aria-labelledby="tut-title" hidden>
+  <h2 id="tut-title"></h2>
+  <div id="tut-art" class="slide-art"></div>
+  <p id="tut-text"></p>
+  <div id="tut-dots" aria-hidden="true"></div>
+  <div class="row">
+    <button id="tut-next" class="big" type="button">Next</button>
+    <button id="tut-skip" type="button">Skip tutorial</button>
+  </div>
+</section>
+
+<section id="finale" class="panel" aria-labelledby="winner" hidden>
+  <h2 id="winner"></h2>
+  <ol id="podium"></ol>
+  <ul id="awards" aria-label="Awards"></ul>
+  <p id="credits">All art, music and sound made for this game.</p>
+  <div class="row">
+    <button id="again" class="big" type="button">Play again</button>
+    <button id="lobby" type="button">Back to lobby</button>
+  </div>
+</section>
+
+<section id="paused" class="panel" aria-labelledby="paused-title" hidden>
+  <h2 id="paused-title">Paused</h2>
+  <div class="row settings">
+    <button class="music" type="button"></button>
+    <button class="sfx" type="button"></button>
+    <button class="motion" type="button"></button>
+  </div>
+  <div class="row" id="kicks"></div>
+  <div class="row">
+    <button id="resume" class="big" type="button">Resume</button>
+    <button id="quit" type="button">Quit to lobby</button>
+  </div>
+</section>
+
+<p id="choosing" class="banner" hidden></p>
+<div id="fx" aria-hidden="true"></div>
+<div id="live" class="sr" aria-live="polite"></div>
+<nav class="corner"><button id="pause" type="button" hidden>Pause</button><button id="skip" type="button" hidden>Skip</button><a href="../">← All games</a></nav>
+</body>
+</html>

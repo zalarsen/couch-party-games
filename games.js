@@ -356,5 +356,20 @@ window.couchGames = [
     "files": ["sim.js", "art.js", "audio.js", "game.js", "style.css"],
     "controller": {"title": "Bolt Bucket Brawl", "move": "Cursor", "actions": [[0, "Start"], [1, "Toss"], [2, "Turn"], [3, "Button"], [9, "Pause"]],
       "hint": "Draft parts, drag them on, then steer, aim and fire."}
+  },
+  {
+    "key": "inside",
+    "title": "Inside Job",
+    "folder": "Inside Job",
+    "genre": "Secret-bid city takeover",
+    "players": "1–6 players",
+    "details": "Phones required · CPU crews fill seats · 20–30 min",
+    "pad": "1–6 · Rival heist crews",
+    "accent": "#ffd166",
+    "cover": "covers/insidejob.svg",
+    "coverAlt": "Cartoon noir city fixers under a moonlit skyline below the words Inside Job",
+    "coverSize": [960, 450],
+    "files": ["sim.js", "art.js", "audio.js", "stage.js", "game.js", "style.css"],
+    "controller": {"title": "Inside Job", "actions": [], "hint": "Your bids are secret. Watch the shared screen."}
   }
 ];

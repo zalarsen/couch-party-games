@@ -260,6 +260,9 @@
         if (data.cafeCancel === true) player.heartbeat = -Infinity;
         if (data.cafe && room.connected(slot)) cafeMessage?.(player.index, data.cafe);
         break;
+      case 'inside':
+        if (data.inside && room.connected(slot)) studioMessage?.(player.index, data.inside);
+        break;
       case 'bankrupt':
         if (data.bankrupt && room.connected(slot)) studioMessage?.(player.index, data.bankrupt);
         break;
